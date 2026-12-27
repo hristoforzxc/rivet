@@ -1,0 +1,25 @@
+ARC-AGI-2 public evaluation subset for Rivet
+Copyright 2019 ARC Prize Foundation. Apache License 2.0 (see LICENSE).
+
+This is a public subset diagnostic. It produces no official competition score.
+Public tasks may have been seen in training. The eight puzzles form an ordered
+prefix, so their scores cannot estimate performance on the full or private sets.
+
+Source: https://github.com/arcprize/ARC-AGI-2/tree/f3283f727488ad98fe575ea6a5ac981e4a188e49/data/evaluation
+Format: https://github.com/arcprize/ARC-AGI-2/blob/f3283f727488ad98fe575ea6a5ac981e4a188e49/readme.md
+Tree: https://api.github.com/repos/arcprize/ARC-AGI-2/git/trees/f3283f727488ad98fe575ea6a5ac981e4a188e49?recursive=1
+
+To reproduce the selection, take all 120 direct *.json blobs in data/evaluation
+from the untruncated tree and sort by filename stem as ASCII text. The manifest's
+sorted_paths_sha256 covers the full list of repository-relative paths, each
+followed by one LF, including the last. Select the first eight without filtering.
+The ninth is 195c6913.json. The files in evaluation/ and the root LICENSE were
+copied verbatim from https://raw.githubusercontent.com/arcprize/ARC-AGI-2/<commit>/
+using the upstream paths. Their sizes and Git blob IDs were checked against the
+tree. The manifest gives SHA-256 digests of the original bytes.
+
+Rivet builds a separate puzzle.json with the demonstration pairs and only the
+inputs of the test pairs. Keep these source records and the judge outside the
+candidate workspace. Each puzzle earns one pass only when the single prediction
+for every test input matches all dimensions and cells in order. There are 11
+test inputs across the eight puzzles. No second guesses or partial credit.

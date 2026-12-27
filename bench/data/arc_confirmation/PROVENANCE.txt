@@ -1,0 +1,18 @@
+ARC-AGI-2 public evaluation subset for Rivet, third sample
+Copyright 2019 ARC Prize Foundation. Apache License 2.0 (see LICENSE).
+
+Repository https://github.com/arcprize/ARC-AGI-2
+Commit f3283f727488ad98fe575ea6a5ac981e4a188e49
+Tree afab62b97f29dd2341f401d4af70491e14da35c2
+
+The third sample excludes both previous public samples of eight. Sort the
+104 remaining IDs by SHA-256 of the eight ASCII characters of the ID, with
+no suffix or newline, breaking ties by ID. Take the first eight. No contents
+or scores enter selection. The digest of each ordered list of IDs includes
+one LF after each name. The two previous manifests fix the exclusion sets.
+
+The manifest records untouched repository file sizes, Git blob IDs and
+SHA-256 hashes. The candidate receives only train pairs and test inputs.
+One prediction is allowed per test input. Every grid must be exactly right
+for a task to pass. A public sample may have appeared in pretraining.
+These results describe only this sample and these client configurations.

@@ -1,0 +1,2564 @@
+[
+  {
+    "number": 2,
+    "signature": "def similar_elements(test_tup1, test_tup2):",
+    "description": "Write a function to find the shared elements from the given two lists.",
+    "tests": "from solution import similar_elements\nassert set(similar_elements((3, 4, 5, 6),(5, 7, 4, 10))) == set((4, 5))\nassert set(similar_elements((1, 2, 3, 4),(5, 4, 3, 7))) == set((3, 4))\nassert set(similar_elements((11, 12, 14, 13),(17, 15, 14, 13))) == set((13, 14))\n"
+  },
+  {
+    "number": 3,
+    "signature": "def is_not_prime(n):",
+    "description": "Write a python function to identify non-prime numbers.",
+    "tests": "from solution import is_not_prime\nassert is_not_prime(2) == False\nassert is_not_prime(10) == True\nassert is_not_prime(35) == True\nassert is_not_prime(37) == False\n"
+  },
+  {
+    "number": 4,
+    "signature": "def heap_queue_largest(nums, n):",
+    "description": "Write a function to find the n largest integers from a given list of numbers, returned in descending order.",
+    "tests": "from solution import heap_queue_largest\nassert heap_queue_largest( [25, 35, 22, 85, 14, 65, 75, 22, 58],3)==[85, 75, 65]\nassert heap_queue_largest( [25, 35, 22, 85, 14, 65, 75, 22, 58],2)==[85, 75]\nassert heap_queue_largest( [25, 35, 22, 85, 14, 65, 75, 22, 58],5)==[85, 75, 65, 58, 35]\n"
+  },
+  {
+    "number": 6,
+    "signature": "def differ_At_One_Bit_Pos(a, b):",
+    "description": "Write a python function to check whether the two numbers differ at one bit position only or not.",
+    "tests": "from solution import differ_At_One_Bit_Pos\nassert differ_At_One_Bit_Pos(13,9) == True\nassert differ_At_One_Bit_Pos(15,8) == False\nassert differ_At_One_Bit_Pos(2,4) == False\nassert differ_At_One_Bit_Pos(2, 3) == True\nassert differ_At_One_Bit_Pos(5, 1) == True\nassert differ_At_One_Bit_Pos(1, 5) == True\n"
+  },
+  {
+    "number": 7,
+    "signature": "def find_char_long(text):",
+    "description": "Write a function to find all words which are at least 4 characters long in a string.",
+    "tests": "from solution import find_char_long\nassert set(find_char_long('Please move back to stream')) == set(['Please', 'move', 'back', 'stream'])\nassert set(find_char_long('Jing Eco and Tech')) == set(['Jing', 'Tech'])\nassert set(find_char_long('Jhingai wulu road Zone 3')) == set(['Jhingai', 'wulu', 'road', 'Zone'])\n"
+  },
+  {
+    "number": 8,
+    "signature": "def square_nums(nums):",
+    "description": "Write a function to find squares of individual elements in a list.",
+    "tests": "from solution import square_nums\nassert square_nums([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])==[1, 4, 9, 16, 25, 36, 49, 64, 81, 100]\nassert square_nums([10,20,30])==([100,400,900])\nassert square_nums([12,15])==([144,225])\n"
+  },
+  {
+    "number": 9,
+    "signature": "def find_Rotations(str):",
+    "description": "Write a python function to find the minimum number of rotations (greater than 0) required to get the same string.",
+    "tests": "from solution import find_Rotations\nassert find_Rotations(\"aaaa\") == 1\nassert find_Rotations(\"ab\") == 2\nassert find_Rotations(\"abc\") == 3\n"
+  },
+  {
+    "number": 11,
+    "signature": "def remove_Occ(s, ch):",
+    "description": "Write a python function to remove first and last occurrence of a given character from the string.",
+    "tests": "from solution import remove_Occ\nassert remove_Occ(\"hello\",\"l\") == \"heo\"\nassert remove_Occ(\"abcda\",\"a\") == \"bcd\"\nassert remove_Occ(\"PHP\",\"P\") == \"H\"\n"
+  },
+  {
+    "number": 12,
+    "signature": "def sort_matrix(M):",
+    "description": "Write a function to sort a given matrix in ascending order according to the sum of its rows.",
+    "tests": "from solution import sort_matrix\nassert sort_matrix([[1, 2, 3], [2, 4, 5], [1, 1, 1]])==[[1, 1, 1], [1, 2, 3], [2, 4, 5]]\nassert sort_matrix([[1, 2, 3], [-2, 4, -5], [1, -1, 1]])==[[-2, 4, -5], [1, -1, 1], [1, 2, 3]]\nassert sort_matrix([[5,8,9],[6,4,3],[2,1,4]])==[[2, 1, 4], [6, 4, 3], [5, 8, 9]]\n"
+  },
+  {
+    "number": 14,
+    "signature": "def find_Volume(l, b, h):",
+    "description": "Write a python function to find the volume of a triangular prism.",
+    "tests": "from solution import find_Volume\nassert find_Volume(10,8,6) == 240\nassert find_Volume(3,2,2) == 6\nassert find_Volume(1,2,1) == 1\n"
+  },
+  {
+    "number": 16,
+    "signature": "def text_lowercase_underscore(text):",
+    "description": "Write a function to that returns true if the input string contains sequences of lowercase letters joined with an underscore and false otherwise.",
+    "tests": "from solution import text_lowercase_underscore\nassert text_lowercase_underscore(\"aab_cbbbc\")==(True)\nassert text_lowercase_underscore(\"aab_Abbbc\")==(False)\nassert text_lowercase_underscore(\"Aaab_abbbc\")==(False)\n"
+  },
+  {
+    "number": 17,
+    "signature": "def square_perimeter(a):",
+    "description": "Write a function that returns the perimeter of a square given its side length as input.",
+    "tests": "from solution import square_perimeter\nassert square_perimeter(10)==40\nassert square_perimeter(5)==20\nassert square_perimeter(4)==16\n"
+  },
+  {
+    "number": 18,
+    "signature": "def remove_dirty_chars(string, second_string):",
+    "description": "Write a function to remove characters from the first string which are present in the second string.",
+    "tests": "from solution import remove_dirty_chars\nassert remove_dirty_chars(\"probasscurve\", \"pros\") == 'bacuve'\nassert remove_dirty_chars(\"digitalindia\", \"talent\") == 'digiidi'\nassert remove_dirty_chars(\"exoticmiles\", \"toxic\") == 'emles'\n"
+  },
+  {
+    "number": 19,
+    "signature": "def test_duplicate(arraynums):",
+    "description": "Write a function to find whether a given array of integers contains any duplicate element.",
+    "tests": "from solution import test_duplicate\nassert test_duplicate(([1,2,3,4,5]))==False\nassert test_duplicate(([1,2,3,4, 4]))==True\nassert test_duplicate([1,1,2,2,3,3,4,4,5])==True\n"
+  },
+  {
+    "number": 20,
+    "signature": "def is_woodall(x):",
+    "description": "Write a function to check if the given number is woodball or not.",
+    "tests": "from solution import is_woodall\nassert is_woodall(383) == True\nassert is_woodall(254) == False\nassert is_woodall(200) == False\n"
+  },
+  {
+    "number": 56,
+    "signature": "def check(n):",
+    "description": "Write a python function to check if a given number is one less than twice its reverse.",
+    "tests": "from solution import check\nassert check(70) == False\nassert check(23) == False\nassert check(73) == True\n"
+  },
+  {
+    "number": 57,
+    "signature": "def find_Max_Num(arr):",
+    "description": "Write a python function to find the largest number that can be formed with the given list of digits.",
+    "tests": "from solution import find_Max_Num\nassert find_Max_Num([1,2,3]) == 321\nassert find_Max_Num([4,5,6,1]) == 6541\nassert find_Max_Num([1,2,3,9]) == 9321\n"
+  },
+  {
+    "number": 58,
+    "signature": "def opposite_Signs(x, y):",
+    "description": "Write a python function to check whether the given two integers have opposite sign or not.",
+    "tests": "from solution import opposite_Signs\nassert opposite_Signs(1,-2) == True\nassert opposite_Signs(3,2) == False\nassert opposite_Signs(-10,-10) == False\nassert opposite_Signs(-2,2) == True\n"
+  },
+  {
+    "number": 59,
+    "signature": "def is_octagonal(n):",
+    "description": "Write a function to find the nth octagonal number.",
+    "tests": "from solution import is_octagonal\nassert is_octagonal(5) == 65\nassert is_octagonal(10) == 280\nassert is_octagonal(15) == 645\n"
+  },
+  {
+    "number": 61,
+    "signature": "def count_Substrings(s):",
+    "description": "Write a python function to count the number of substrings with the sum of digits equal to their length.",
+    "tests": "from solution import count_Substrings\nassert count_Substrings('112112') == 6\nassert count_Substrings('111') == 6\nassert count_Substrings('1101112') == 12\n"
+  },
+  {
+    "number": 62,
+    "signature": "def smallest_num(xs):",
+    "description": "Write a python function to find smallest number in a list.",
+    "tests": "from solution import smallest_num\nassert smallest_num([10, 20, 1, 45, 99]) == 1\nassert smallest_num([1, 2, 3]) == 1\nassert smallest_num([45, 46, 50, 60]) == 45\n"
+  },
+  {
+    "number": 63,
+    "signature": "def max_difference(test_list):",
+    "description": "Write a function to find the maximum difference between available pairs in the given tuple list.",
+    "tests": "from solution import max_difference\nassert max_difference([(3, 5), (1, 7), (10, 3), (1, 2)]) == 7\nassert max_difference([(4, 6), (2, 17), (9, 13), (11, 12)]) == 15\nassert max_difference([(12, 35), (21, 27), (13, 23), (41, 22)]) == 23\n"
+  },
+  {
+    "number": 64,
+    "signature": "def subject_marks(subjectmarks):",
+    "description": "Write a function to sort a list of tuples using the second value of each tuple.",
+    "tests": "from solution import subject_marks\nassert subject_marks([('English', 88), ('Science', 90), ('Maths', 97), ('Social sciences', 82)])==[('Social sciences', 82), ('English', 88), ('Science', 90), ('Maths', 97)]\nassert subject_marks([('Telugu',49),('Hindhi',54),('Social',33)])==([('Social',33),('Telugu',49),('Hindhi',54)])\nassert subject_marks([('Physics',96),('Chemistry',97),('Biology',45)])==([('Biology',45),('Physics',96),('Chemistry',97)])\n"
+  },
+  {
+    "number": 65,
+    "signature": "def recursive_list_sum(data_list):",
+    "description": "Write a function to flatten a list and sum all of its elements.",
+    "tests": "from solution import recursive_list_sum\nassert recursive_list_sum(([1, 2, [3,4],[5,6]]))==21\nassert recursive_list_sum(([7, 10, [15,14],[19,41]]))==106\nassert recursive_list_sum(([10, 20, [30,40],[50,60]]))==210\n"
+  },
+  {
+    "number": 66,
+    "signature": "def pos_count(list):",
+    "description": "Write a python function to count the number of positive numbers in a list.",
+    "tests": "from solution import pos_count\nassert pos_count([1,-2,3,-4]) == 2\nassert pos_count([3,4,5,-1]) == 3\nassert pos_count([1,2,3,4]) == 4\n"
+  },
+  {
+    "number": 67,
+    "signature": "def bell_number(n):",
+    "description": "Write a function to find the number of ways to partition a set of Bell numbers.",
+    "tests": "from solution import bell_number\nassert bell_number(2)==2\nassert bell_number(10)==115975\nassert bell_number(56)==6775685320645824322581483068371419745979053216268760300\n"
+  },
+  {
+    "number": 68,
+    "signature": "def is_Monotonic(A):",
+    "description": "Write a python function to check whether the given array is monotonic or not.",
+    "tests": "from solution import is_Monotonic\nassert is_Monotonic([6, 5, 4, 4]) == True\nassert is_Monotonic([1, 2, 2, 3]) == True\nassert is_Monotonic([1, 3, 2]) == False\n"
+  },
+  {
+    "number": 69,
+    "signature": "def is_sublist(l, s):",
+    "description": "Write a function to check whether a list contains the given sublist or not.",
+    "tests": "from solution import is_sublist\nassert is_sublist([2,4,3,5,7],[3,7])==False\nassert is_sublist([2,4,3,5,7],[4,3])==True\nassert is_sublist([2,4,3,5,7],[1,6])==False\n"
+  },
+  {
+    "number": 70,
+    "signature": "def get_equal(Input):",
+    "description": "Write a function to find whether all the given tuples have equal length or not.",
+    "tests": "from solution import get_equal\nassert get_equal([(11, 22, 33), (44, 55, 66)]) == True\nassert get_equal([(1, 2, 3), (4, 5, 6, 7)]) == False\nassert get_equal([(1, 2), (3, 4)]) == True\n"
+  },
+  {
+    "number": 71,
+    "signature": "def comb_sort(nums):",
+    "description": "Write a function to sort a list of elements.",
+    "tests": "from solution import comb_sort\nassert comb_sort([5, 15, 37, 25, 79]) == [5, 15, 25, 37, 79]\nassert comb_sort([41, 32, 15, 19, 22]) == [15, 19, 22, 32, 41]\nassert comb_sort([99, 15, 13, 47]) == [13, 15, 47, 99]\n"
+  },
+  {
+    "number": 72,
+    "signature": "def dif_Square(n):",
+    "description": "Write a python function to check whether the given number can be represented as the difference of two squares or not.",
+    "tests": "from solution import dif_Square\nassert dif_Square(5) == True\nassert dif_Square(10) == False\nassert dif_Square(15) == True\n"
+  },
+  {
+    "number": 74,
+    "signature": "def is_samepatterns(colors, patterns):",
+    "description": "Write a function to check whether it follows the sequence given in the patterns array.",
+    "tests": "from solution import is_samepatterns\nassert is_samepatterns([\"red\",\"green\",\"green\"], [\"a\", \"b\", \"b\"])==True\nassert is_samepatterns([\"red\",\"green\",\"greenn\"], [\"a\",\"b\",\"b\"])==False\nassert is_samepatterns([\"red\",\"green\",\"greenn\"], [\"a\",\"b\"])==False\n"
+  },
+  {
+    "number": 75,
+    "signature": "def find_tuples(test_list, K):",
+    "description": "Write a function to find tuples which have all elements divisible by k from the given list of tuples.",
+    "tests": "from solution import find_tuples\nassert find_tuples([(6, 24, 12), (7, 9, 6), (12, 18, 21)], 6) == [(6, 24, 12)]\nassert find_tuples([(5, 25, 30), (4, 2, 3), (7, 8, 9)], 5) == [(5, 25, 30)]\nassert find_tuples([(7, 9, 16), (8, 16, 4), (19, 17, 18)], 4) == [(8, 16, 4)]\n"
+  },
+  {
+    "number": 77,
+    "signature": "def is_Diff(n):",
+    "description": "Write a python function to find whether a number is divisible by 11.",
+    "tests": "from solution import is_Diff\nassert is_Diff (12345) == False\nassert is_Diff(1212112) == True\nassert is_Diff(1212) == False\n"
+  },
+  {
+    "number": 79,
+    "signature": "def word_len(s):",
+    "description": "Write a python function to check whether the length of the word is odd or not.",
+    "tests": "from solution import word_len\nassert word_len(\"Hadoop\") == False\nassert word_len(\"great\") == True\nassert word_len(\"structure\") == True\n"
+  },
+  {
+    "number": 80,
+    "signature": "def tetrahedral_number(n):",
+    "description": "Write a function to find the nth tetrahedral number.",
+    "tests": "from solution import tetrahedral_number\nassert tetrahedral_number(5) == 35\nassert tetrahedral_number(6) == 56\nassert tetrahedral_number(7) == 84\n"
+  },
+  {
+    "number": 82,
+    "signature": "def volume_sphere(r):",
+    "description": "Write a function to find the volume of a sphere.",
+    "tests": "import math\nfrom solution import volume_sphere\nassert math.isclose(volume_sphere(10), 4188.790204786391, rel_tol=0.001)\nassert math.isclose(volume_sphere(25), 65449.84694978735, rel_tol=0.001)\nassert math.isclose(volume_sphere(20), 33510.32163829113, rel_tol=0.001)\n"
+  },
+  {
+    "number": 83,
+    "signature": "def get_Char(strr):",
+    "description": "Write a python function to find the character made by adding the ASCII value of all the characters of the given string modulo 26.",
+    "tests": "from solution import get_Char\nassert get_Char(\"abc\") == \"f\"\nassert get_Char(\"gfg\") == \"t\"\nassert get_Char(\"ab\") == \"c\"\n"
+  },
+  {
+    "number": 84,
+    "signature": "def sequence(n):",
+    "description": "Write a function to find the nth number in the newman conway sequence.",
+    "tests": "from solution import sequence\nassert sequence(10) == 6\nassert sequence(2) == 1\nassert sequence(3) == 2\n"
+  },
+  {
+    "number": 85,
+    "signature": "def surfacearea_sphere(r):",
+    "description": "Write a function to find the surface area of a sphere.",
+    "tests": "import math\nfrom solution import surfacearea_sphere\nassert math.isclose(surfacearea_sphere(10), 1256.6370614359173, rel_tol=0.001)\nassert math.isclose(surfacearea_sphere(15), 2827.4333882308138, rel_tol=0.001)\nassert math.isclose(surfacearea_sphere(20), 5026.548245743669, rel_tol=0.001)\n"
+  },
+  {
+    "number": 86,
+    "signature": "def centered_hexagonal_number(n):",
+    "description": "Write a function to find nth centered hexagonal number.",
+    "tests": "from solution import centered_hexagonal_number\nassert centered_hexagonal_number(10) == 271\nassert centered_hexagonal_number(2) == 7\nassert centered_hexagonal_number(9) == 217\n"
+  },
+  {
+    "number": 87,
+    "signature": "def merge_dictionaries_three(dict1, dict2, dict3):",
+    "description": "Write a function to merge three dictionaries into a single dictionary.",
+    "tests": "from solution import merge_dictionaries_three\nassert merge_dictionaries_three({ \"R\": \"Red\", \"B\": \"Black\", \"P\": \"Pink\" }, { \"G\": \"Green\", \"W\": \"White\" },{ \"O\": \"Orange\", \"W\": \"White\", \"B\": \"Black\" })=={'B': 'Black', 'R': 'Red', 'P': 'Pink', 'G': 'Green', 'W': 'White', 'O': 'Orange'}\nassert merge_dictionaries_three({ \"R\": \"Red\", \"B\": \"Black\", \"P\": \"Pink\" }, { \"G\": \"Green\", \"W\": \"White\" },{\"L\":\"lavender\",\"B\":\"Blue\"})=={'W': 'White', 'P': 'Pink', 'B': 'Black', 'R': 'Red', 'G': 'Green', 'L': 'lavender'}\nassert merge_dictionaries_three({ \"R\": \"Red\", \"B\": \"Black\", \"P\": \"Pink\" },{\"L\":\"lavender\",\"B\":\"Blue\"},{ \"G\": \"Green\", \"W\": \"White\" })=={'B': 'Black', 'P': 'Pink', 'R': 'Red', 'G': 'Green', 'L': 'lavender', 'W': 'White'}\n"
+  },
+  {
+    "number": 88,
+    "signature": "def freq_count(list1):",
+    "description": "Write a function to get the frequency of all the elements in a list, returned as a dictionary.",
+    "tests": "from solution import freq_count\nassert freq_count([10,10,10,10,20,20,20,20,40,40,50,50,30])==({10: 4, 20: 4, 40: 2, 50: 2, 30: 1})\nassert freq_count([1,2,3,4,3,2,4,1,3,1,4])==({1:3, 2:2,3:3,4:3})\nassert freq_count([5,6,7,4,9,10,4,5,6,7,9,5])==({10:1,5:3,6:2,7:2,4:2,9:2})\n"
+  },
+  {
+    "number": 89,
+    "signature": "def closest_num(N):",
+    "description": "Write a function to find the closest smaller number than n.",
+    "tests": "from solution import closest_num\nassert closest_num(11) == 10\nassert closest_num(7) == 6\nassert closest_num(12) == 11\n"
+  },
+  {
+    "number": 90,
+    "signature": "def len_log(list1):",
+    "description": "Write a python function to find the length of the longest word.",
+    "tests": "from solution import len_log\nassert len_log([\"python\",\"PHP\",\"bigdata\"]) == 7\nassert len_log([\"a\",\"ab\",\"abc\"]) == 3\nassert len_log([\"small\",\"big\",\"tall\"]) == 5\n"
+  },
+  {
+    "number": 91,
+    "signature": "def find_substring(str1, sub_str):",
+    "description": "Write a function to check if a string is present as a substring in a given list of string values.",
+    "tests": "from solution import find_substring\nassert find_substring([\"red\", \"black\", \"white\", \"green\", \"orange\"],\"ack\")==True\nassert find_substring([\"red\", \"black\", \"white\", \"green\", \"orange\"],\"abc\")==False\nassert find_substring([\"red\", \"black\", \"white\", \"green\", \"orange\"],\"ange\")==True\n"
+  },
+  {
+    "number": 92,
+    "signature": "def is_undulating(n):",
+    "description": "Write a function to check whether the given number is undulating or not.",
+    "tests": "from solution import is_undulating\nassert is_undulating(1212121) == True\nassert is_undulating(1991) == False\nassert is_undulating(121) == True\n"
+  },
+  {
+    "number": 93,
+    "signature": "def power(a, b):",
+    "description": "Write a function to calculate the value of 'a' to the power 'b'.",
+    "tests": "from solution import power\nassert power(3,4) == 81\nassert power(2,3) == 8\nassert power(5,5) == 3125\n"
+  },
+  {
+    "number": 94,
+    "signature": "def index_minimum(test_list):",
+    "description": "Given a list of tuples, write a function that returns the first value of the tuple with the smallest second value.",
+    "tests": "from solution import index_minimum\nassert index_minimum([('Rash', 143), ('Manjeet', 200), ('Varsha', 100)]) == 'Varsha'\nassert index_minimum([('Yash', 185), ('Dawood', 125), ('Sanya', 175)]) == 'Dawood'\nassert index_minimum([('Sai', 345), ('Salman', 145), ('Ayesha', 96)]) == 'Ayesha'\n"
+  },
+  {
+    "number": 95,
+    "signature": "def Find_Min_Length(lst):",
+    "description": "Write a python function to find the length of the smallest list in a list of lists.",
+    "tests": "from solution import Find_Min_Length\nassert Find_Min_Length([[1],[1,2]]) == 1\nassert Find_Min_Length([[1,2],[1,2,3],[1,2,3,4]]) == 2\nassert Find_Min_Length([[3,3,3],[4,4,4,4]]) == 3\n"
+  },
+  {
+    "number": 96,
+    "signature": "def divisor(n):",
+    "description": "Write a python function to find the number of divisors of a given integer.",
+    "tests": "from solution import divisor\nassert divisor(15) == 4\nassert divisor(12) == 6\nassert divisor(9) == 3\n"
+  },
+  {
+    "number": 97,
+    "signature": "def frequency_lists(list1):",
+    "description": "Write a function to find frequency of each element in a flattened list of lists, returned in a dictionary.",
+    "tests": "from solution import frequency_lists\nassert frequency_lists([[1, 2, 3, 2], [4, 5, 6, 2], [7, 8, 9, 5]])=={1: 1, 2: 3, 3: 1, 4: 1, 5: 2, 6: 1, 7: 1, 8: 1, 9: 1}\nassert frequency_lists([[1,2,3,4],[5,6,7,8],[9,10,11,12]])=={1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1,10:1,11:1,12:1}\nassert frequency_lists([[20,30,40,17],[18,16,14,13],[10,20,30,40]])=={20:2,30:2,40:2,17: 1,18:1, 16: 1,14: 1,13: 1, 10: 1}\n"
+  },
+  {
+    "number": 98,
+    "signature": "def multiply_num(numbers):",
+    "description": "Write a function to multiply all the numbers in a list and divide with the length of the list.",
+    "tests": "import math\nfrom solution import multiply_num\nassert math.isclose(multiply_num((8, 2, 3, -1, 7)), -67.2, rel_tol=0.001)\nassert math.isclose(multiply_num((-10,-20,-30)), -2000.0, rel_tol=0.001)\nassert math.isclose(multiply_num((19,15,18)), 1710.0, rel_tol=0.001)\n"
+  },
+  {
+    "number": 99,
+    "signature": "def decimal_to_binary(n):",
+    "description": "Write a function to convert the given decimal number to its binary equivalent, represented as a string with no leading zeros.",
+    "tests": "from solution import decimal_to_binary\nassert decimal_to_binary(8) == '1000'\nassert decimal_to_binary(18) == '10010'\nassert decimal_to_binary(7) == '111'\n"
+  },
+  {
+    "number": 100,
+    "signature": "def next_smallest_palindrome(num):",
+    "description": "Write a function to find the next smallest palindrome of a specified integer, returned as an integer.",
+    "tests": "from solution import next_smallest_palindrome\nassert next_smallest_palindrome(99)==101\nassert next_smallest_palindrome(1221)==1331\nassert next_smallest_palindrome(120)==121\n"
+  },
+  {
+    "number": 101,
+    "signature": "def kth_element(arr, k):",
+    "description": "Write a function to find the kth element in the given array using 1-based indexing.",
+    "tests": "from solution import kth_element\nassert kth_element([12,3,5,7,19], 2) == 3\nassert kth_element([17,24,8,23], 3) == 8\nassert kth_element([16,21,25,36,4], 4) == 36\n"
+  },
+  {
+    "number": 102,
+    "signature": "def snake_to_camel(word):",
+    "description": "Write a function to convert a snake case string to camel case string.",
+    "tests": "from solution import snake_to_camel\nassert snake_to_camel('python_program')=='PythonProgram'\nassert snake_to_camel('python_language')==('PythonLanguage')\nassert snake_to_camel('programming_language')==('ProgrammingLanguage')\n"
+  },
+  {
+    "number": 103,
+    "signature": "def eulerian_num(n, m):",
+    "description": "Write a function to find the Eulerian number a(n, m).",
+    "tests": "from solution import eulerian_num\nassert eulerian_num(3, 1) == 4\nassert eulerian_num(4, 1) == 11\nassert eulerian_num(5, 3) == 26\n"
+  },
+  {
+    "number": 104,
+    "signature": "def sort_sublists(input_list):",
+    "description": "Write a function to sort each sublist of strings in a given list of lists.",
+    "tests": "from solution import sort_sublists\nassert sort_sublists(([\"green\", \"orange\"], [\"black\", \"white\"], [\"white\", \"black\", \"orange\"]))==[['green', 'orange'], ['black', 'white'], ['black', 'orange', 'white']]\nassert sort_sublists(([\" red \",\"green\" ],[\"blue \",\" black\"],[\" orange\",\"brown\"]))==[[' red ', 'green'], [' black', 'blue '], [' orange', 'brown']]\nassert sort_sublists(([\"zilver\",\"gold\"], [\"magnesium\",\"aluminium\"], [\"steel\", \"bronze\"]))==[['gold', 'zilver'],['aluminium', 'magnesium'], ['bronze', 'steel']]\n"
+  },
+  {
+    "number": 105,
+    "signature": "def count(lst):",
+    "description": "Write a python function to count true booleans in the given list.",
+    "tests": "from solution import count\nassert count([True,False,True]) == 2\nassert count([False,False]) == 0\nassert count([True,True,True]) == 3\n"
+  },
+  {
+    "number": 106,
+    "signature": "def add_lists(test_list, test_tup):",
+    "description": "Write a function to append the given list to the given tuples.",
+    "tests": "from solution import add_lists\nassert add_lists([5, 6, 7], (9, 10)) == (9, 10, 5, 6, 7)\nassert add_lists([6, 7, 8], (10, 11)) == (10, 11, 6, 7, 8)\nassert add_lists([7, 8, 9], (11, 12)) == (11, 12, 7, 8, 9)\n"
+  },
+  {
+    "number": 108,
+    "signature": "def merge_sorted_list(num1, num2, num3):",
+    "description": "Write a function to merge three lists into a single sorted list.",
+    "tests": "from solution import merge_sorted_list\nassert merge_sorted_list([25, 24, 15, 4, 5, 29, 110],[19, 20, 11, 56, 25, 233, 154],[24, 26, 54, 48])==[4, 5, 11, 15, 19, 20, 24, 24, 25, 25, 26, 29, 48, 54, 56, 110, 154, 233]\nassert merge_sorted_list([1, 3, 5, 6, 8, 9], [2, 5, 7, 11], [1, 4, 7, 8, 12])==[1, 1, 2, 3, 4, 5, 5, 6, 7, 7, 8, 8, 9, 11, 12]\nassert merge_sorted_list([18, 14, 10, 9, 8, 7, 9, 3, 2, 4, 1],[25, 35, 22, 85, 14, 65, 75, 25, 58],[12, 74, 9, 50, 61, 41])==[1, 2, 3, 4, 7, 8, 9, 9, 9, 10, 12, 14, 14, 18, 22, 25, 25, 35, 41, 50, 58, 61, 65, 74, 75, 85]\n"
+  },
+  {
+    "number": 109,
+    "signature": "def odd_Equivalent(s, n):",
+    "description": "Write a python function to find the number of numbers with an odd value when rotating a binary string the given number of times.",
+    "tests": "from solution import odd_Equivalent\nassert odd_Equivalent(\"011001\",6) == 3\nassert odd_Equivalent(\"11011\",5) == 4\nassert odd_Equivalent(\"1010\",4) == 2\n"
+  },
+  {
+    "number": 111,
+    "signature": "def common_in_nested_lists(nestedlist):",
+    "description": "Write a function to find the common elements in given nested lists.",
+    "tests": "from solution import common_in_nested_lists\nassert set(common_in_nested_lists([[12, 18, 23, 25, 45], [7, 12, 18, 24, 28], [1, 5, 8, 12, 15, 16, 18]]))==set([18, 12])\nassert set(common_in_nested_lists([[12, 5, 23, 25, 45], [7, 11, 5, 23, 28], [1, 5, 8, 18, 23, 16]]))==set([5,23])\nassert set(common_in_nested_lists([[2, 3,4, 1], [4, 5], [6,4, 8],[4, 5], [6, 8,4]]))==set([4])\n"
+  },
+  {
+    "number": 113,
+    "signature": "def check_integer(text):",
+    "description": "Write a function to check if a string represents an integer or not.",
+    "tests": "from solution import check_integer\nassert check_integer(\"python\")==False\nassert check_integer(\"1\")==True\nassert check_integer(\"12345\")==True\n"
+  },
+  {
+    "number": 115,
+    "signature": "def empty_dit(list1):",
+    "description": "Write a function to check whether all dictionaries in a list are empty or not.",
+    "tests": "from solution import empty_dit\nassert empty_dit([{},{},{}])==True\nassert empty_dit([{1,2},{},{}])==False\nassert empty_dit({})==True\n"
+  },
+  {
+    "number": 116,
+    "signature": "def tuple_to_int(nums):",
+    "description": "Write a function to convert a given tuple of positive integers into a single integer.",
+    "tests": "from solution import tuple_to_int\nassert tuple_to_int((1,2,3))==123\nassert tuple_to_int((4,5,6))==456\nassert tuple_to_int((5,6,7))==567\n"
+  },
+  {
+    "number": 117,
+    "signature": "def list_to_float(test_list):",
+    "description": "Write a function to convert all possible convertible elements in a list of lists to floats.",
+    "tests": "from solution import list_to_float\nassert list_to_float( [(\"3\", \"4\"), (\"1\", \"26.45\"), (\"7.32\", \"8\"), (\"4\", \"8\")] ) == [(3.0, 4.0), (1.0, 26.45), (7.32, 8.0), (4.0, 8.0)]\nassert list_to_float( [(\"4\", \"4\"), (\"2\", \"27\"), (\"4.12\", \"9\"), (\"7\", \"11\")] ) == [(4.0, 4.0), (2.0, 27.0), (4.12, 9.0), (7.0, 11.0)]\nassert list_to_float( [(\"6\", \"78\"), (\"5\", \"26.45\"), (\"1.33\", \"4\"), (\"82\", \"13\")] ) == [(6.0, 78.0), (5.0, 26.45), (1.33, 4.0), (82.0, 13.0)]\n"
+  },
+  {
+    "number": 118,
+    "signature": "def string_to_list(string):",
+    "description": "Write a function to convert a string to a list of strings split on the space character.",
+    "tests": "from solution import string_to_list\nassert string_to_list(\"python programming\")==['python','programming']\nassert string_to_list(\"lists tuples strings\")==['lists','tuples','strings']\nassert string_to_list(\"write a program\")==['write','a','program']\n"
+  },
+  {
+    "number": 119,
+    "signature": "def search(arr):",
+    "description": "Write a python function to find the element that appears only once in a sorted array.",
+    "tests": "from solution import search\nassert search([1,1,2,2,3]) == 3\nassert search([1,1,3,3,4,4,5,5,7,7,8]) == 8\nassert search([1,2,2,3,3,4,4]) == 1\n"
+  },
+  {
+    "number": 120,
+    "signature": "def max_product_tuple(list1):",
+    "description": "Write a function to find the maximum absolute product between numbers in pairs of tuples within a given list.",
+    "tests": "from solution import max_product_tuple\nassert max_product_tuple([(2, 7), (2, 6), (1, 8), (4, 9)] )==36\nassert max_product_tuple([(10,20), (15,2), (5,10)] )==200\nassert max_product_tuple([(11,44), (10,15), (20,5), (12, 9)] )==484\n"
+  },
+  {
+    "number": 123,
+    "signature": "def amicable_numbers_sum(limit):",
+    "description": "Write a function to sum all amicable numbers from 1 to a specified number.",
+    "tests": "from solution import amicable_numbers_sum\nassert amicable_numbers_sum(999)==504\nassert amicable_numbers_sum(9999)==31626\nassert amicable_numbers_sum(99)==0\n"
+  },
+  {
+    "number": 124,
+    "signature": "def angle_complex(a, b):",
+    "description": "Write a function to get the angle of a complex number.",
+    "tests": "import math\nfrom solution import angle_complex\nassert math.isclose(angle_complex(0,1j), 1.5707963267948966, rel_tol=0.001)\nassert math.isclose(angle_complex(2,1j), 0.4636476090008061, rel_tol=0.001)\nassert math.isclose(angle_complex(0,2j), 1.5707963267948966, rel_tol=0.001)\n"
+  },
+  {
+    "number": 125,
+    "signature": "def find_length(string):",
+    "description": "Write a function to find the maximum difference between the number of 0s and number of 1s in any sub-string of the given binary string.",
+    "tests": "from solution import find_length\nassert find_length(\"11000010001\") == 6\nassert find_length(\"10111\") == 1\nassert find_length(\"11011101100101\") == 2\n"
+  },
+  {
+    "number": 126,
+    "signature": "def sum(a, b):",
+    "description": "Write a python function to find the sum of common divisors of two given numbers.",
+    "tests": "from solution import sum\nassert sum(10,15) == 6\nassert sum(100,150) == 93\nassert sum(4,6) == 3\n"
+  },
+  {
+    "number": 127,
+    "signature": "def multiply_int(x, y):",
+    "description": "Write a function to multiply two integers.",
+    "tests": "from solution import multiply_int\nassert multiply_int(10,20)==200\nassert multiply_int(5,10)==50\nassert multiply_int(4,8)==32\n"
+  },
+  {
+    "number": 128,
+    "signature": "def long_words(n, str):",
+    "description": "Write a function to find words that are longer than n characters from a given list of words.",
+    "tests": "from solution import long_words\nassert long_words(3,\"python is a programming language\")==['python','programming','language']\nassert long_words(2,\"writing a program\")==['writing','program']\nassert long_words(5,\"sorting list\")==['sorting']\n"
+  },
+  {
+    "number": 129,
+    "signature": "def magic_square_test(my_matrix):",
+    "description": "Write a function to calculate whether the matrix is a magic square.",
+    "tests": "from solution import magic_square_test\nassert magic_square_test([[7, 12, 1, 14], [2, 13, 8, 11], [16, 3, 10, 5], [9, 6, 15, 4]])==True\nassert magic_square_test([[2, 7, 6], [9, 5, 1], [4, 3, 8]])==True\nassert magic_square_test([[2, 7, 6], [9, 5, 1], [4, 3, 7]])==False\n"
+  },
+  {
+    "number": 130,
+    "signature": "def max_occurrences(nums):",
+    "description": "Write a function to find the item with maximum frequency in a given list.",
+    "tests": "from solution import max_occurrences\nassert max_occurrences([2,3,8,4,7,9,8,2,6,5,1,6,1,2,3,2,4,6,9,1,2])==2\nassert max_occurrences([2,3,8,4,7,9,8,7,9,15,14,10,12,13,16,18])==8\nassert max_occurrences([10,20,20,30,40,90,80,50,30,20,50,10])==20\n"
+  },
+  {
+    "number": 131,
+    "signature": "def reverse_vowels(str1):",
+    "description": "Write a python function to reverse only the vowels of a given string (where y is not a vowel).",
+    "tests": "from solution import reverse_vowels\nassert reverse_vowels(\"Python\") == \"Python\"\nassert reverse_vowels(\"USA\") == \"ASU\"\nassert reverse_vowels(\"ab\") == \"ab\"\n"
+  },
+  {
+    "number": 132,
+    "signature": "def tup_string(tup1):",
+    "description": "Write a function to convert a tuple to a string.",
+    "tests": "from solution import tup_string\nassert tup_string(('e', 'x', 'e', 'r', 'c', 'i', 's', 'e', 's'))==(\"exercises\")\nassert tup_string(('p','y','t','h','o','n'))==(\"python\")\nassert tup_string(('p','r','o','g','r','a','m'))==(\"program\")\n"
+  },
+  {
+    "number": 133,
+    "signature": "def sum_negativenum(nums):",
+    "description": "Write a function to calculate the sum of the negative numbers of a given list of numbers.",
+    "tests": "from solution import sum_negativenum\nassert sum_negativenum([2, 4, -6, -9, 11, -12, 14, -5, 17])==-32\nassert sum_negativenum([10,15,-14,13,-18,12,-20])==-52\nassert sum_negativenum([19, -65, 57, 39, 152,-639, 121, 44, 90, -190])==-894\n"
+  },
+  {
+    "number": 135,
+    "signature": "def hexagonal_num(n):",
+    "description": "Write a function to find the nth hexagonal number.",
+    "tests": "from solution import hexagonal_num\nassert hexagonal_num(10) == 190\nassert hexagonal_num(5) == 45\nassert hexagonal_num(7) == 91\n"
+  },
+  {
+    "number": 137,
+    "signature": "def zero_count(nums):",
+    "description": "Write a function to find the ratio of zeroes to non-zeroes in an array of integers.",
+    "tests": "import math\nfrom solution import zero_count\nassert math.isclose(zero_count([0, 1, 2, -1, -5, 6, 0, -3, -2, 3, 4, 6, 8]), 0.181818, rel_tol=0.001)\nassert math.isclose(zero_count([2, 1, 2, -1, -5, 6, 4, -3, -2, 3, 4, 6, 8]), 0.00, rel_tol=0.001)\nassert math.isclose(zero_count([2, 4, -6, -9, 11, -12, 14, -5, 17]), 0.00, rel_tol=0.001)\n"
+  },
+  {
+    "number": 138,
+    "signature": "def is_Sum_Of_Powers_Of_Two(n):",
+    "description": "Write a python function to check whether the given number can be represented as sum of non-zero powers of 2 or not.",
+    "tests": "from solution import is_Sum_Of_Powers_Of_Two\nassert is_Sum_Of_Powers_Of_Two(10) == True\nassert is_Sum_Of_Powers_Of_Two(7) == False\nassert is_Sum_Of_Powers_Of_Two(14) == True\n"
+  },
+  {
+    "number": 139,
+    "signature": "def circle_circumference(r):",
+    "description": "Write a function to find the circumference of a circle.",
+    "tests": "import math\nfrom solution import circle_circumference\nassert math.isclose(circle_circumference(10), 62.830000000000005, rel_tol=0.001)\nassert math.isclose(circle_circumference(5), 31.415000000000003, rel_tol=0.001)\nassert math.isclose(circle_circumference(4), 25.132, rel_tol=0.001)\n"
+  },
+  {
+    "number": 140,
+    "signature": "def extract_singly(test_list):",
+    "description": "Write a function to flatten the list of lists into a single set of numbers.",
+    "tests": "from solution import extract_singly\nassert set(extract_singly([(3, 4, 5), (4, 5, 7), (1, 4)])) == set([3, 4, 5, 7, 1])\nassert set(extract_singly([(1, 2, 3), (4, 2, 3), (7, 8)])) == set([1, 2, 3, 4, 7, 8])\nassert set(extract_singly([(7, 8, 9), (10, 11, 12), (10, 11)])) == set([7, 8, 9, 10, 11, 12])\n"
+  },
+  {
+    "number": 141,
+    "signature": "def pancake_sort(nums):",
+    "description": "Write a function to sort a list of elements.",
+    "tests": "from solution import pancake_sort\nassert pancake_sort([15, 79, 25, 38, 69]) == [15, 25, 38, 69, 79]\nassert pancake_sort([98, 12, 54, 36, 85]) == [12, 36, 54, 85, 98]\nassert pancake_sort([41, 42, 32, 12, 23]) == [12, 23, 32, 41, 42]\n"
+  },
+  {
+    "number": 142,
+    "signature": "def count_samepair(list1, list2, list3):",
+    "description": "Write a function to count number items that are identical in the same position of three given lists.",
+    "tests": "from solution import count_samepair\nassert count_samepair([1,2,3,4,5,6,7,8],[2,2,3,1,2,6,7,9],[2,1,3,1,2,6,7,9])==3\nassert count_samepair([1,2,3,4,5,6,7,8],[2,2,3,1,2,6,7,8],[2,1,3,1,2,6,7,8])==4\nassert count_samepair([1,2,3,4,2,6,7,8],[2,2,3,1,2,6,7,8],[2,1,3,1,2,6,7,8])==5\n"
+  },
+  {
+    "number": 143,
+    "signature": "def find_lists(Input):",
+    "description": "Write a function to find number of lists present in the given tuple.",
+    "tests": "from solution import find_lists\nassert find_lists(([1, 2, 3, 4], [5, 6, 7, 8])) == 2\nassert find_lists(([1, 2], [3, 4], [5, 6]))  == 3\nassert find_lists(([9, 8, 7, 6, 5, 4, 3, 2, 1])) == 1\n"
+  },
+  {
+    "number": 145,
+    "signature": "def max_Abs_Diff(arr):",
+    "description": "Write a python function to find the maximum difference between any two elements in a given array.",
+    "tests": "from solution import max_Abs_Diff\nassert max_Abs_Diff((2,1,5,3)) == 4\nassert max_Abs_Diff((9,3,2,5,1)) == 8\nassert max_Abs_Diff((3,2,1)) == 2\n"
+  },
+  {
+    "number": 160,
+    "signature": "def find_solution(a, b, n):",
+    "description": "Write a function that returns integers x and y that satisfy ax + by = n as a tuple, or return None if no solution exists.",
+    "tests": "from solution import find_solution\nassert find_solution(2, 3, 7) == (2, 1)\nassert find_solution(4, 2, 7) == None\nassert find_solution(1, 13, 17) == (4, 1)\n"
+  },
+  {
+    "number": 161,
+    "signature": "def remove_elements(list1, list2):",
+    "description": "Write a function to remove all elements from a given list present in another list.",
+    "tests": "from solution import remove_elements\nassert remove_elements([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [2, 4, 6, 8]) == [1, 3, 5, 7, 9, 10]\nassert remove_elements([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [1, 3, 5, 7]) == [2, 4, 6, 8, 9, 10]\nassert remove_elements([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [5, 7]) == [1, 2, 3, 4, 6, 8, 9, 10]\n"
+  },
+  {
+    "number": 162,
+    "signature": "def sum_series(n):",
+    "description": "Write a function to calculate the sum (n - 2*i) from i=0 to n // 2, for instance n + (n-2) + (n-4)... (until n-x =< 0).",
+    "tests": "from solution import sum_series\nassert sum_series(6) == 12\nassert sum_series(10) == 30\nassert sum_series(9) == 25\n"
+  },
+  {
+    "number": 163,
+    "signature": "def area_polygon(s, l):",
+    "description": "Write a function to calculate the area of a regular polygon given the length and number of its sides.",
+    "tests": "import math\nfrom solution import area_polygon\nassert math.isclose(area_polygon(4, 20), 400., rel_tol=0.001)\nassert math.isclose(area_polygon(10, 15), 1731.197, rel_tol=0.001)\nassert math.isclose(area_polygon(9, 7), 302.909, rel_tol=0.001)\n"
+  },
+  {
+    "number": 164,
+    "signature": "def are_equivalent(num1, num2):",
+    "description": "Write a function to determine if the sum of the divisors of two integers are the same.",
+    "tests": "from solution import are_equivalent\nassert are_equivalent(36, 57) == False\nassert are_equivalent(2, 4) == False\nassert are_equivalent(23, 47) == True\n"
+  },
+  {
+    "number": 165,
+    "signature": "def count_char_position(str1):",
+    "description": "Write a function to count the number of characters in a string that occur at the same position in the string as in the English alphabet (case insensitive).",
+    "tests": "from solution import count_char_position\nassert count_char_position(\"xbcefg\") == 2\nassert count_char_position(\"ABcED\") == 3\nassert count_char_position(\"AbgdeF\") == 5\n"
+  },
+  {
+    "number": 166,
+    "signature": "def find_even_pair(A):",
+    "description": "Write a function that counts the number of pairs of integers in a list that xor to an even number.",
+    "tests": "from solution import find_even_pair\nassert find_even_pair([5, 4, 7, 2, 1]) == 4\nassert find_even_pair([7, 2, 8, 1, 0, 5, 11]) == 9\nassert find_even_pair([1, 2, 3]) == 1\n"
+  },
+  {
+    "number": 167,
+    "signature": "def next_power_of_2(n):",
+    "description": "Write a python function to find the smallest power of 2 greater than or equal to n.",
+    "tests": "from solution import next_power_of_2\nassert next_power_of_2(0) == 1\nassert next_power_of_2(5) == 8\nassert next_power_of_2(17) == 32\n"
+  },
+  {
+    "number": 168,
+    "signature": "def frequency(a, x):",
+    "description": "Write a function to count the number of occurrences of a number in a given list.",
+    "tests": "from solution import frequency\nassert frequency([1,2,3], 4) == 0\nassert frequency([1,2,2,3,3,3,4], 3) == 3\nassert frequency([0,1,2,3,1,2], 1) == 2\n"
+  },
+  {
+    "number": 170,
+    "signature": "def sum_range_list(list1, m, n):",
+    "description": "Write a function to find the sum of numbers in a list within a range specified by two indices.",
+    "tests": "from solution import sum_range_list\nassert sum_range_list([2,1,5,6,8,3,4,9,10,11,8,12], 8, 10) == 29\nassert sum_range_list([2,1,5,6,8,3,4,9,10,11,8,12], 5, 7) == 16\nassert sum_range_list([2,1,5,6,8,3,4,9,10,11,8,12], 7, 10) == 38\n"
+  },
+  {
+    "number": 171,
+    "signature": "def perimeter_pentagon(a):",
+    "description": "Write a function to find the perimeter of a regular pentagon from the length of its sides.",
+    "tests": "from solution import perimeter_pentagon\nassert perimeter_pentagon(5) == 25\nassert perimeter_pentagon(10) == 50\nassert perimeter_pentagon(15) == 75\n"
+  },
+  {
+    "number": 172,
+    "signature": "def count_occurance(s):",
+    "description": "Write a function to count the number of occurence of the string 'std' in a given string.",
+    "tests": "from solution import count_occurance\nassert count_occurance(\"letstdlenstdporstd\") == 3\nassert count_occurance(\"truststdsolensporsd\") == 1\nassert count_occurance(\"makestdsostdworthit\") == 2\nassert count_occurance(\"stds\") == 1\nassert count_occurance(\"\") == 0\n"
+  },
+  {
+    "number": 222,
+    "signature": "def check_type(test_tuple):",
+    "description": "Write a function to check if all the elements in tuple have same data type or not.",
+    "tests": "from solution import check_type\nassert check_type((5, 6, 7, 3, 5, 6) ) == True\nassert check_type((1, 2, \"4\") ) == False\nassert check_type((3, 2, 1, 4, 5) ) == True\n"
+  },
+  {
+    "number": 223,
+    "signature": "def is_majority(arr, n, x):",
+    "description": "Write a function that takes in a sorted array, its length (n), and an element and returns whether the element is the majority element in the given sorted array. (The majority element is the element that occurs more than n/2 times.)",
+    "tests": "from solution import is_majority\nassert is_majority([1, 2, 3, 3, 3, 3, 10], 7, 3) == True\nassert is_majority([1, 1, 2, 4, 4, 4, 6, 6], 8, 4) == False\nassert is_majority([1, 1, 1, 2, 2], 5, 1) == True\nassert is_majority([1, 1, 2, 2], 5, 1) == False\n"
+  },
+  {
+    "number": 224,
+    "signature": "def count_Set_Bits(n):",
+    "description": "Write a python function to count the number of set bits (binary digits with value 1) in a given number.",
+    "tests": "from solution import count_Set_Bits\nassert count_Set_Bits(2) == 1\nassert count_Set_Bits(4) == 1\nassert count_Set_Bits(6) == 2\n"
+  },
+  {
+    "number": 226,
+    "signature": "def odd_values_string(str):",
+    "description": "Write a python function to remove the characters which have odd index values of a given string.",
+    "tests": "from solution import odd_values_string\nassert odd_values_string('abcdef') == 'ace'\nassert odd_values_string('python') == 'pto'\nassert odd_values_string('data') == 'dt'\nassert odd_values_string('lambs') == 'lms'\n"
+  },
+  {
+    "number": 227,
+    "signature": "def min_of_three(a, b, c):",
+    "description": "Write a function to find minimum of three numbers.",
+    "tests": "from solution import min_of_three\nassert min_of_three(10,20,0)==0\nassert min_of_three(19,15,18)==15\nassert min_of_three(-10,-20,-30)==-30\n"
+  },
+  {
+    "number": 228,
+    "signature": "def all_Bits_Set_In_The_Given_Range(n, l, r):",
+    "description": "Write a python function to check whether all the bits are unset in the given range or not.",
+    "tests": "from solution import all_Bits_Set_In_The_Given_Range\nassert all_Bits_Set_In_The_Given_Range(4,1,2) == True\nassert all_Bits_Set_In_The_Given_Range(17,2,4) == True\nassert all_Bits_Set_In_The_Given_Range(39,4,6) == False\n"
+  },
+  {
+    "number": 229,
+    "signature": "def re_arrange_array(arr, n):",
+    "description": "Write a function that takes in an array and an integer n, and re-arranges the first n elements of the given array so that all negative elements appear before positive ones, and where the relative order among negative and positive elements is preserved.",
+    "tests": "from solution import re_arrange_array\nassert re_arrange_array([-1, 2, -3, 4, 5, 6, -7, 8, 9], 9) == [-1, -3, -7, 4, 5, 6, 2, 8, 9]\nassert re_arrange_array([12, -14, -26, 13, 15], 5) == [-14, -26, 12, 13, 15]\nassert re_arrange_array([10, 24, 36, -42, -39, -78, 85], 7) == [-42, -39, -78, 10, 24, 36, 85]\n"
+  },
+  {
+    "number": 230,
+    "signature": "def replace_blank(str1, char):",
+    "description": "Write a function that takes in a string and character, replaces blank spaces in the string with the character, and returns the string.",
+    "tests": "from solution import replace_blank\nassert replace_blank(\"hello people\",'@')==(\"hello@people\")\nassert replace_blank(\"python program language\",'$')==(\"python$program$language\")\nassert replace_blank(\"blank space\",\"-\")==(\"blank-space\")\n"
+  },
+  {
+    "number": 232,
+    "signature": "def larg_nnum(list1, n):",
+    "description": "Write a function that takes in a list and an integer n and returns a list containing the n largest items from the list.",
+    "tests": "from solution import larg_nnum\nassert set(larg_nnum([10, 20, 50, 70, 90, 20, 50, 40, 60, 80, 100],2))==set([100,90])\nassert set(larg_nnum([10, 20, 50, 70, 90, 20, 50, 40, 60, 80, 100],5))==set([100,90,80,70,60])\nassert set(larg_nnum([10, 20, 50, 70, 90, 20, 50, 40, 60, 80, 100],3))==set([100,90,80])\n"
+  },
+  {
+    "number": 233,
+    "signature": "def lateralsuface_cylinder(r, h):",
+    "description": "Write a function to find the lateral surface area of a cylinder.",
+    "tests": "import math\nfrom solution import lateralsuface_cylinder\nassert math.isclose(lateralsuface_cylinder(10,5), 314.15000000000003, rel_tol=0.001)\nassert math.isclose(lateralsuface_cylinder(4,5), 125.66000000000001, rel_tol=0.001)\nassert math.isclose(lateralsuface_cylinder(4,10), 251.32000000000002, rel_tol=0.001)\n"
+  },
+  {
+    "number": 234,
+    "signature": "def volume_cube(l):",
+    "description": "Write a function to find the volume of a cube given its side length.",
+    "tests": "from solution import volume_cube\nassert volume_cube(3)==27\nassert volume_cube(2)==8\nassert volume_cube(5)==125\n"
+  },
+  {
+    "number": 235,
+    "signature": "def even_bit_set_number(n):",
+    "description": "Write a python function to set all even bits of a given number.",
+    "tests": "from solution import even_bit_set_number\nassert even_bit_set_number(10) == 10\nassert even_bit_set_number(20) == 30\nassert even_bit_set_number(30) == 30\n"
+  },
+  {
+    "number": 237,
+    "signature": "def check_occurences(test_list):",
+    "description": "Write a function that takes in a list of tuples and returns a dictionary mapping each unique tuple to the number of times it occurs in the list.",
+    "tests": "from solution import check_occurences\nassert check_occurences([(3, 1), (1, 3), (2, 5), (5, 2), (6, 3)] ) == {(1, 3): 2, (2, 5): 2, (3, 6): 1}\nassert check_occurences([(4, 2), (2, 4), (3, 6), (6, 3), (7, 4)] ) == {(2, 4): 2, (3, 6): 2, (4, 7): 1}\nassert check_occurences([(13, 2), (11, 23), (12, 25), (25, 12), (16, 23)] ) == {(2, 13): 1, (11, 23): 1, (12, 25): 2, (16, 23): 1}\n"
+  },
+  {
+    "number": 238,
+    "signature": "def number_of_substrings(str):",
+    "description": "Write a python function to count the number of non-empty substrings of a given string.",
+    "tests": "from solution import number_of_substrings\nassert number_of_substrings(\"abc\") == 6\nassert number_of_substrings(\"abcd\") == 10\nassert number_of_substrings(\"abcde\") == 15\n"
+  },
+  {
+    "number": 239,
+    "signature": "def get_total_number_of_sequences(m, n):",
+    "description": "Write a function that takes in positive integers m and n and finds the number of possible sequences of length n, such that each element is a positive integer and is greater than or equal to twice the previous element but less than or equal to m.",
+    "tests": "from solution import get_total_number_of_sequences\nassert get_total_number_of_sequences(10, 4) == 4\nassert get_total_number_of_sequences(5, 2) == 6\nassert get_total_number_of_sequences(16, 3) == 84\n"
+  },
+  {
+    "number": 240,
+    "signature": "def replace_list(list1, list2):",
+    "description": "Write a function that takes in two lists and replaces the last element of the first list with the elements of the second list.",
+    "tests": "from solution import replace_list\nassert replace_list([1, 3, 5, 7, 9, 10],[2, 4, 6, 8])==[1, 3, 5, 7, 9, 2, 4, 6, 8]\nassert replace_list([1,2,3,4,5],[5,6,7,8])==[1,2,3,4,5,6,7,8]\nassert replace_list([\"red\",\"blue\",\"green\"],[\"yellow\"])==[\"red\",\"blue\",\"yellow\"]\n"
+  },
+  {
+    "number": 242,
+    "signature": "def count_charac(str1):",
+    "description": "Write a function to count the total number of characters in a string.",
+    "tests": "from solution import count_charac\nassert count_charac(\"python programming\")==18\nassert count_charac(\"language\")==8\nassert count_charac(\"words\")==5\n"
+  },
+  {
+    "number": 244,
+    "signature": "def next_Perfect_Square(N):",
+    "description": "Write a python function to find the next perfect square greater than a given number.",
+    "tests": "from solution import next_Perfect_Square\nassert next_Perfect_Square(35) == 36\nassert next_Perfect_Square(6) == 9\nassert next_Perfect_Square(9) == 16\n"
+  },
+  {
+    "number": 245,
+    "signature": "def max_sum(arr):",
+    "description": "Write a function that takes an array and finds the maximum sum of a bitonic subsequence for the given array, where a sequence is bitonic if it is first increasing and then decreasing.",
+    "tests": "from solution import max_sum\nassert max_sum([1, 15, 51, 45, 33, 100, 12, 18, 9]) == 194\nassert max_sum([80, 60, 30, 40, 20, 10]) == 210\nassert max_sum([2, 3 ,14, 16, 21, 23, 29, 30]) == 138\n"
+  },
+  {
+    "number": 246,
+    "signature": "def babylonian_squareroot(number):",
+    "description": "Write a function for computing square roots using the babylonian method.",
+    "tests": "import math\nfrom solution import babylonian_squareroot\nassert math.isclose(babylonian_squareroot(10), 3.162277660168379, rel_tol=0.001)\nassert math.isclose(babylonian_squareroot(2), 1.414213562373095, rel_tol=0.001)\nassert math.isclose(babylonian_squareroot(9), 3.0, rel_tol=0.001)\n"
+  },
+  {
+    "number": 247,
+    "signature": "def lps(str):",
+    "description": "Write a function to find the length of the longest palindromic subsequence in the given string.",
+    "tests": "from solution import lps\nassert lps(\"TENS FOR TENS\") == 5\nassert lps(\"CARDIO FOR CARDS\") == 7\nassert lps(\"PART OF THE JOURNEY IS PART\") == 9\n"
+  },
+  {
+    "number": 248,
+    "signature": "def harmonic_sum(n):",
+    "description": "Write a function that takes in an integer n and calculates the harmonic sum of n-1.",
+    "tests": "import math\nfrom solution import harmonic_sum\nassert math.isclose(harmonic_sum(7), 2.5928571428571425, rel_tol=0.001)\nassert math.isclose(harmonic_sum(4), 2.083333333333333, rel_tol=0.001)\nassert math.isclose(harmonic_sum(19), 3.547739657143682, rel_tol=0.001)\n"
+  },
+  {
+    "number": 249,
+    "signature": "def intersection_array(array_nums1, array_nums2):",
+    "description": "Write a function to find the intersection of two arrays.",
+    "tests": "from solution import intersection_array\nassert intersection_array([1, 2, 3, 5, 7, 8, 9, 10],[1, 2, 4, 8, 9])==[1, 2, 8, 9]\nassert intersection_array([1, 2, 3, 5, 7, 8, 9, 10],[3,5,7,9])==[3,5,7,9]\nassert intersection_array([1, 2, 3, 5, 7, 8, 9, 10],[10,20,30,40])==[10]\n"
+  },
+  {
+    "number": 250,
+    "signature": "def count_X(tup, x):",
+    "description": "Write a python function that takes in a tuple and an element and counts the occcurences of the element in the tuple.",
+    "tests": "from solution import count_X\nassert count_X((10, 8, 5, 2, 10, 15, 10, 8, 5, 8, 8, 2),4) == 0\nassert count_X((10, 8, 5, 2, 10, 15, 10, 8, 5, 8, 8, 2),10) == 3\nassert count_X((10, 8, 5, 2, 10, 15, 10, 8, 5, 8, 8, 2),8) == 4\n"
+  },
+  {
+    "number": 251,
+    "signature": "def insert_element(list, element):",
+    "description": "Write a function that takes in a list and an element and inserts the element before each element in the list, and returns the resulting list.",
+    "tests": "from solution import insert_element\nassert insert_element(['Red', 'Green', 'Black'] ,'c')==['c', 'Red', 'c', 'Green', 'c', 'Black']\nassert insert_element(['python', 'java'] ,'program')==['program', 'python', 'program', 'java']\nassert insert_element(['happy', 'sad'] ,'laugh')==['laugh', 'happy', 'laugh', 'sad']\n"
+  },
+  {
+    "number": 252,
+    "signature": "def convert(numbers):",
+    "description": "Write a python function to convert complex numbers to polar coordinates.",
+    "tests": "from solution import convert\nassert convert(1) == (1.0, 0.0)\nassert convert(4) == (4.0,0.0)\nassert convert(5) == (5.0,0.0)\n"
+  },
+  {
+    "number": 253,
+    "signature": "def count_integer(list1):",
+    "description": "Write a python function that returns the number of integer elements in a given list.",
+    "tests": "from solution import count_integer\nassert count_integer([1,2,'abc',1.2]) == 2\nassert count_integer([1,2,3]) == 3\nassert count_integer([1,1.2,4,5.1]) == 2\n"
+  },
+  {
+    "number": 255,
+    "signature": "def combinations_colors(l, n):",
+    "description": "Write a function that takes in a list and length n, and generates all combinations (with repetition) of the elements of the list and returns a list with a tuple for each combination.",
+    "tests": "from solution import combinations_colors\nassert combinations_colors( [\"Red\",\"Green\",\"Blue\"],1)==[('Red',), ('Green',), ('Blue',)]\nassert combinations_colors( [\"Red\",\"Green\",\"Blue\"],2)==[('Red', 'Red'), ('Red', 'Green'), ('Red', 'Blue'), ('Green', 'Green'), ('Green', 'Blue'), ('Blue', 'Blue')]\nassert combinations_colors( [\"Red\",\"Green\",\"Blue\"],3)==[('Red', 'Red', 'Red'), ('Red', 'Red', 'Green'), ('Red', 'Red', 'Blue'), ('Red', 'Green', 'Green'), ('Red', 'Green', 'Blue'), ('Red', 'Blue', 'Blue'), ('Green', 'Green', 'Green'), ('Green', 'Green', 'Blue'), ('Green', 'Blue', 'Blue'), ('Blue', 'Blue', 'Blue')]\n"
+  },
+  {
+    "number": 256,
+    "signature": "def count_Primes_nums(n):",
+    "description": "Write a python function that takes in a non-negative number and returns the number of prime numbers less than the given non-negative number.",
+    "tests": "from solution import count_Primes_nums\nassert count_Primes_nums(5) == 2\nassert count_Primes_nums(10) == 4\nassert count_Primes_nums(100) == 25\n"
+  },
+  {
+    "number": 257,
+    "signature": "def swap_numbers(a, b):",
+    "description": "Write a function that takes in two numbers and returns a tuple with the second number and then the first number.",
+    "tests": "from solution import swap_numbers\nassert swap_numbers(10,20)==(20,10)\nassert swap_numbers(15,17)==(17,15)\nassert swap_numbers(100,200)==(200,100)\n"
+  },
+  {
+    "number": 259,
+    "signature": "def maximize_elements(test_tup1, test_tup2):",
+    "description": "Write a function to maximize the given two tuples.",
+    "tests": "from solution import maximize_elements\nassert maximize_elements(((1, 3), (4, 5), (2, 9), (1, 10)), ((6, 7), (3, 9), (1, 1), (7, 3))) == ((6, 7), (4, 9), (2, 9), (7, 10))\nassert maximize_elements(((2, 4), (5, 6), (3, 10), (2, 11)), ((7, 8), (4, 10), (2, 2), (8, 4))) == ((7, 8), (5, 10), (3, 10), (8, 11))\nassert maximize_elements(((3, 5), (6, 7), (4, 11), (3, 12)), ((8, 9), (5, 11), (3, 3), (9, 5))) == ((8, 9), (6, 11), (4, 11), (9, 12))\n"
+  },
+  {
+    "number": 260,
+    "signature": "def newman_prime(n):",
+    "description": "Write a function to find the nth newman–shanks–williams prime number.",
+    "tests": "from solution import newman_prime\nassert newman_prime(3) == 7\nassert newman_prime(4) == 17\nassert newman_prime(5) == 41\n"
+  },
+  {
+    "number": 261,
+    "signature": "def division_elements(test_tup1, test_tup2):",
+    "description": "Write a function that takes in two tuples and performs mathematical division operation element-wise across the given tuples.",
+    "tests": "from solution import division_elements\nassert division_elements((10, 4, 6, 9),(5, 2, 3, 3)) == (2, 2, 2, 3)\nassert division_elements((12, 6, 8, 16),(6, 3, 4, 4)) == (2, 2, 2, 4)\nassert division_elements((20, 14, 36, 18),(5, 7, 6, 9)) == (4, 2, 6, 2)\n"
+  },
+  {
+    "number": 262,
+    "signature": "def split_two_parts(list1, L):",
+    "description": "Write a function that takes in a list and an integer L and splits the given list into two parts where the length of the first part of the list is L, and returns the resulting lists in a tuple.",
+    "tests": "from solution import split_two_parts\nassert split_two_parts([1,1,2,3,4,4,5,1],3)==([1, 1, 2], [3, 4, 4, 5, 1])\nassert split_two_parts(['a', 'b', 'c', 'd'],2)==(['a', 'b'], ['c', 'd'])\nassert split_two_parts(['p', 'y', 't', 'h', 'o', 'n'],4)==(['p', 'y', 't', 'h'], ['o', 'n'])\n"
+  },
+  {
+    "number": 264,
+    "signature": "def dog_age(h_age):",
+    "description": "Write a function to calculate a dog's age in dog's years.",
+    "tests": "from solution import dog_age\nassert dog_age(12)==61\nassert dog_age(15)==73\nassert dog_age(24)==109\n"
+  },
+  {
+    "number": 265,
+    "signature": "def list_split(S, step):",
+    "description": "Write a function that takes in a list and an integer n and splits a list for every nth element, returning a list of the resulting lists.",
+    "tests": "from solution import list_split\nassert list_split(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n'],3)==[['a', 'd', 'g', 'j', 'm'], ['b', 'e', 'h', 'k', 'n'], ['c', 'f', 'i', 'l']]\nassert list_split([1,2,3,4,5,6,7,8,9,10,11,12,13,14],3)==[[1,4,7,10,13], [2,5,8,11,14], [3,6,9,12]]\nassert list_split(['python','java','C','C++','DBMS','SQL'],2)==[['python', 'C', 'DBMS'], ['java', 'C++', 'SQL']]\n"
+  },
+  {
+    "number": 266,
+    "signature": "def lateralsurface_cube(l):",
+    "description": "Write a function to find the lateral surface area of a cube given its side length.",
+    "tests": "from solution import lateralsurface_cube\nassert lateralsurface_cube(5)==100\nassert lateralsurface_cube(9)==324\nassert lateralsurface_cube(10)==400\n"
+  },
+  {
+    "number": 267,
+    "signature": "def square_Sum(n):",
+    "description": "Write a python function that takes in an integer n and returns the sum of the squares of the first n odd natural numbers.",
+    "tests": "from solution import square_Sum\nassert square_Sum(2) == 10\nassert square_Sum(3) == 35\nassert square_Sum(4) == 84\n"
+  },
+  {
+    "number": 268,
+    "signature": "def find_star_num(n):",
+    "description": "Write a function to find the n'th star number.",
+    "tests": "from solution import find_star_num\nassert find_star_num(3) == 37\nassert find_star_num(4) == 73\nassert find_star_num(5) == 121\n"
+  },
+  {
+    "number": 269,
+    "signature": "def ascii_value(k):",
+    "description": "Write a function to find the ascii value of a character.",
+    "tests": "from solution import ascii_value\nassert ascii_value('A')==65\nassert ascii_value('R')==82\nassert ascii_value('S')==83\n"
+  },
+  {
+    "number": 270,
+    "signature": "def sum_even_and_even_index(arr):",
+    "description": "Write a python function to find the sum of even numbers at even positions of a list.",
+    "tests": "from solution import sum_even_and_even_index\nassert sum_even_and_even_index([5, 6, 12, 1, 18, 8]) == 30\nassert sum_even_and_even_index([3, 20, 17, 9, 2, 10, 18, 13, 6, 18]) == 26\nassert sum_even_and_even_index([5, 6, 12, 1]) == 12\n"
+  },
+  {
+    "number": 271,
+    "signature": "def even_Power_Sum(n):",
+    "description": "Write a python function that takes in an integer n and finds the sum of the first n even natural numbers that are raised to the fifth power.",
+    "tests": "from solution import even_Power_Sum\nassert even_Power_Sum(2) == 1056\nassert even_Power_Sum(3) == 8832\nassert even_Power_Sum(1) == 32\n"
+  },
+  {
+    "number": 272,
+    "signature": "def rear_extract(test_list):",
+    "description": "Write a function that takes in a list of tuples and returns a list containing the rear element of each tuple.",
+    "tests": "from solution import rear_extract\nassert rear_extract([(1, 'Rash', 21), (2, 'Varsha', 20), (3, 'Kil', 19)]) == [21, 20, 19]\nassert rear_extract([(1, 'Sai', 36), (2, 'Ayesha', 25), (3, 'Salman', 45)]) == [36, 25, 45]\nassert rear_extract([(1, 'Sudeep', 14), (2, 'Vandana', 36), (3, 'Dawood', 56)]) == [14, 36, 56]\n"
+  },
+  {
+    "number": 273,
+    "signature": "def substract_elements(test_tup1, test_tup2):",
+    "description": "Write a function that takes in two tuples and subtracts the elements of the first tuple by the elements of the second tuple with the same index.",
+    "tests": "from solution import substract_elements\nassert substract_elements((10, 4, 5), (2, 5, 18)) == (8, -1, -13)\nassert substract_elements((11, 2, 3), (24, 45 ,16)) == (-13, -43, -13)\nassert substract_elements((7, 18, 9), (10, 11, 12)) == (-3, 7, -3)\n"
+  },
+  {
+    "number": 274,
+    "signature": "def even_binomial_Coeff_Sum(n):",
+    "description": "Write a python function that takes in a positive integer n and finds the sum of even index binomial coefficients.",
+    "tests": "from solution import even_binomial_Coeff_Sum\nassert even_binomial_Coeff_Sum(4) == 8\nassert even_binomial_Coeff_Sum(6) == 32\nassert even_binomial_Coeff_Sum(2) == 2\n"
+  },
+  {
+    "number": 276,
+    "signature": "def volume_cylinder(r, h):",
+    "description": "Write a function that takes in the radius and height of a cylinder and returns the the volume.",
+    "tests": "import math\nfrom solution import volume_cylinder\nassert math.isclose(volume_cylinder(10,5), 1570.7500000000002, rel_tol=0.001)\nassert math.isclose(volume_cylinder(4,5), 251.32000000000002, rel_tol=0.001)\nassert math.isclose(volume_cylinder(4,10), 502.64000000000004, rel_tol=0.001)\n"
+  },
+  {
+    "number": 277,
+    "signature": "def dict_filter(dict, n):",
+    "description": "Write a function that takes in a dictionary and integer n and filters the dictionary to only include entries with values greater than or equal to n.",
+    "tests": "from solution import dict_filter\nassert dict_filter({'Cierra Vega': 175, 'Alden Cantrell': 180, 'Kierra Gentry': 165, 'Pierre Cox': 190},170)=={'Cierra Vega': 175, 'Alden Cantrell': 180, 'Pierre Cox': 190}\nassert dict_filter({'Cierra Vega': 175, 'Alden Cantrell': 180, 'Kierra Gentry': 165, 'Pierre Cox': 190},180)=={ 'Alden Cantrell': 180, 'Pierre Cox': 190}\nassert dict_filter({'Cierra Vega': 175, 'Alden Cantrell': 180, 'Kierra Gentry': 165, 'Pierre Cox': 190},190)=={ 'Pierre Cox': 190}\n"
+  },
+  {
+    "number": 278,
+    "signature": "def count_first_elements(test_tup):",
+    "description": "Write a function to find the number of elements that occurs before the tuple element in the given tuple.",
+    "tests": "from solution import count_first_elements\nassert count_first_elements((1, 5, 7, (4, 6), 10) ) == 3\nassert count_first_elements((2, 9, (5, 7), 11) ) == 2\nassert count_first_elements((11, 15, 5, 8, (2, 3), 8) ) == 4\n"
+  },
+  {
+    "number": 279,
+    "signature": "def is_num_decagonal(n):",
+    "description": "Write a function to find the nth decagonal number.",
+    "tests": "from solution import is_num_decagonal\nassert is_num_decagonal(3) == 27\nassert is_num_decagonal(7) == 175\nassert is_num_decagonal(10) == 370\n"
+  },
+  {
+    "number": 280,
+    "signature": "def sequential_search(dlist, item):",
+    "description": "Write a function that takes in an array and element and returns a tuple containing a boolean that indicates if the element is in the array and the index position of the element (or -1 if the element is not found).",
+    "tests": "from solution import sequential_search\nassert sequential_search([11,23,58,31,56,77,43,12,65,19],31) == (True, 3)\nassert sequential_search([12, 32, 45, 62, 35, 47, 44, 61],61) == (True, 7)\nassert sequential_search([9, 10, 17, 19, 22, 39, 48, 56],48) == (True, 6)\n"
+  },
+  {
+    "number": 281,
+    "signature": "def all_unique(test_list):",
+    "description": "Write a python function to check if the elements of a given list are unique or not.",
+    "tests": "from solution import all_unique\nassert all_unique([1,2,3]) == True\nassert all_unique([1,2,1,2]) == False\nassert all_unique([1,2,3,4,5]) == True\n"
+  },
+  {
+    "number": 282,
+    "signature": "def sub_list(nums1, nums2):",
+    "description": "Write a function to subtract two lists element-wise.",
+    "tests": "from solution import sub_list\nassert sub_list([1, 2, 3],[4,5,6])==[-3,-3,-3]\nassert sub_list([1,2],[3,4])==[-2,-2]\nassert sub_list([90,120],[50,70])==[40,50]\n"
+  },
+  {
+    "number": 283,
+    "signature": "def validate(n):",
+    "description": "Write a python function takes in an integer and check whether the frequency of each digit in the integer is less than or equal to the digit itself.",
+    "tests": "from solution import validate\nassert validate(1234) == True\nassert validate(51241) == False\nassert validate(321) == True\n"
+  },
+  {
+    "number": 284,
+    "signature": "def check_element(list, element):",
+    "description": "Write a function that takes in a list and element and checks whether all items in the list are equal to the given element.",
+    "tests": "from solution import check_element\nassert check_element([\"green\", \"orange\", \"black\", \"white\"],'blue')==False\nassert check_element([1,2,3,4],7)==False\nassert check_element([\"green\", \"green\", \"green\", \"green\"],'green')==True\n"
+  },
+  {
+    "number": 285,
+    "signature": "def text_match_two_three(text):",
+    "description": "Write a function that checks whether a string contains the 'a' character followed by two or three 'b' characters.",
+    "tests": "from solution import text_match_two_three\nassert text_match_two_three(\"ac\")==(False)\nassert text_match_two_three(\"dc\")==(False)\nassert text_match_two_three(\"abbbba\")==(True)\n"
+  },
+  {
+    "number": 286,
+    "signature": "def max_sub_array_sum_repeated(a, n, k):",
+    "description": "Write a function to find the largest sum of a contiguous array in the modified array which is formed by repeating the given array k times.",
+    "tests": "from solution import max_sub_array_sum_repeated\nassert max_sub_array_sum_repeated([10, 20, -30, -1], 4, 3) == 30\nassert max_sub_array_sum_repeated([-1, 10, 20], 3, 2) == 59\nassert max_sub_array_sum_repeated([-1, -2, -3], 3, 3) == -1\n"
+  },
+  {
+    "number": 287,
+    "signature": "def square_Sum(n):",
+    "description": "Write a python function takes in an integer n and returns the sum of squares of first n even natural numbers.",
+    "tests": "from solution import square_Sum\nassert square_Sum(2) == 20\nassert square_Sum(3) == 56\nassert square_Sum(4) == 120\n"
+  },
+  {
+    "number": 290,
+    "signature": "def max_length(list1):",
+    "description": "Write a function to find the list of maximum length in a list of lists.",
+    "tests": "from solution import max_length\nassert max_length([[0], [1, 3], [5, 7], [9, 11], [13, 15, 17]])==(3, [13, 15, 17])\nassert max_length([[1], [5, 7], [10, 12, 14,15]])==(4, [10, 12, 14,15])\nassert max_length([[5], [15,20,25]])==(3, [15,20,25])\n"
+  },
+  {
+    "number": 291,
+    "signature": "def count_no_of_ways(n, k):",
+    "description": "Write a function to find out the number of ways of painting the fence such that at most 2 adjacent posts have the same color for the given fence with n posts and k colors.",
+    "tests": "from solution import count_no_of_ways\nassert count_no_of_ways(2, 4) == 16\nassert count_no_of_ways(3, 2) == 6\nassert count_no_of_ways(4, 4) == 228\n"
+  },
+  {
+    "number": 292,
+    "signature": "def find(n, m):",
+    "description": "Write a python function to find quotient of two numbers (rounded down to the nearest integer).",
+    "tests": "from solution import find\nassert find(10,3) == 3\nassert find(4,2) == 2\nassert find(20,5) == 4\n"
+  },
+  {
+    "number": 293,
+    "signature": "def otherside_rightangle(w, h):",
+    "description": "Write a function to find the third side of a right angled triangle.",
+    "tests": "from solution import otherside_rightangle\nassert otherside_rightangle(7,8)==10.63014581273465\nassert otherside_rightangle(3,4)==5\nassert otherside_rightangle(7,15)==16.55294535724685\n"
+  },
+  {
+    "number": 294,
+    "signature": "def max_val(listval):",
+    "description": "Write a function to find the maximum value in a given heterogeneous list.",
+    "tests": "from solution import max_val\nassert max_val(['Python', 3, 2, 4, 5, 'version'])==5\nassert max_val(['Python', 15, 20, 25])==25\nassert max_val(['Python', 30, 20, 40, 50, 'version'])==50\n"
+  },
+  {
+    "number": 295,
+    "signature": "def sum_div(number):",
+    "description": "Write a function to return the sum of all divisors of a number.",
+    "tests": "from solution import sum_div\nassert sum_div(8)==7\nassert sum_div(12)==16\nassert sum_div(7)==1\n"
+  },
+  {
+    "number": 296,
+    "signature": "def get_Inv_Count(arr):",
+    "description": "Write a python function to count inversions in an array.",
+    "tests": "from solution import get_Inv_Count\nassert get_Inv_Count([1,20,6,4,5]) == 5\nassert get_Inv_Count([1,2,1]) == 1\nassert get_Inv_Count([1,2,5,6,1]) == 3\n"
+  },
+  {
+    "number": 297,
+    "signature": "def flatten_list(list1):",
+    "description": "Write a function to flatten a given nested list structure.",
+    "tests": "from solution import flatten_list\nassert flatten_list([0, 10, [20, 30], 40, 50, [60, 70, 80], [90, 100, 110, 120]])==[0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120]\nassert flatten_list([[10, 20], [40], [30, 56, 25], [10, 20], [33], [40]])==[10, 20, 40, 30, 56, 25, 10, 20, 33, 40]\nassert flatten_list([[1,2,3], [4,5,6], [10,11,12], [7,8,9]])==[1, 2, 3, 4, 5, 6, 10, 11, 12, 7, 8, 9]\n"
+  },
+  {
+    "number": 299,
+    "signature": "def max_aggregate(stdata):",
+    "description": "Write a function to calculate the maximum aggregate from the list of tuples.",
+    "tests": "from solution import max_aggregate\nassert max_aggregate([('Juan Whelan',90),('Sabah Colley',88),('Peter Nichols',7),('Juan Whelan',122),('Sabah Colley',84)])==('Juan Whelan', 212)\nassert max_aggregate([('Juan Whelan',50),('Sabah Colley',48),('Peter Nichols',37),('Juan Whelan',22),('Sabah Colley',14)])==('Juan Whelan', 72)\nassert max_aggregate([('Juan Whelan',10),('Sabah Colley',20),('Peter Nichols',30),('Juan Whelan',40),('Sabah Colley',50)])==('Sabah Colley', 70)\n"
+  },
+  {
+    "number": 300,
+    "signature": "def count_binary_seq(n):",
+    "description": "Write a function to find the count of all binary sequences of length 2n such that sum of first n bits is same as sum of last n bits.",
+    "tests": "import math\nfrom solution import count_binary_seq\nassert math.isclose(count_binary_seq(1), 2.0, rel_tol=0.001)\nassert math.isclose(count_binary_seq(2), 6.0, rel_tol=0.001)\nassert math.isclose(count_binary_seq(3), 20.0, rel_tol=0.001)\n"
+  },
+  {
+    "number": 301,
+    "signature": "def dict_depth(d):",
+    "description": "Write a function to find the depth of a dictionary.",
+    "tests": "from solution import dict_depth\nassert dict_depth({'a':1, 'b': {'c': {'d': {}}}})==4\nassert dict_depth({'a':1, 'b': {'c':'python'}})==2\nassert dict_depth({1: 'Sun', 2: {3: {4:'Mon'}}})==3\n"
+  },
+  {
+    "number": 304,
+    "signature": "def find_Element(arr, ranges, rotations, index):",
+    "description": "Write a python function to find element at a given index after number of rotations.",
+    "tests": "from solution import find_Element\nassert find_Element([1,2,3,4,5],[[0,2],[0,3]],2,1) == 3\nassert find_Element([1,2,3,4],[[0,1],[0,2]],1,2) == 3\nassert find_Element([1,2,3,4,5,6],[[0,1],[0,2]],1,1) == 1\n"
+  },
+  {
+    "number": 305,
+    "signature": "def start_withp(words):",
+    "description": "Write a function to return two words from a list of words starting with letter 'p'.",
+    "tests": "from solution import start_withp\nassert start_withp([\"Python PHP\", \"Java JavaScript\", \"c c++\"])==('Python', 'PHP')\nassert start_withp([\"Python Programming\",\"Java Programming\"])==('Python','Programming')\nassert start_withp([\"Pqrst Pqr\",\"qrstuv\"])==('Pqrst','Pqr')\n"
+  },
+  {
+    "number": 306,
+    "signature": "def max_sum_increasing_subseq(a, n, index, k):",
+    "description": "Write a function to find the maximum sum of increasing subsequence from prefix until ith index and also including a given kth element which is after i, i.e., k > i .",
+    "tests": "from solution import max_sum_increasing_subseq\nassert max_sum_increasing_subseq([1, 101, 2, 3, 100, 4, 5 ], 7, 4, 6) == 11\nassert max_sum_increasing_subseq([1, 101, 2, 3, 100, 4, 5 ], 7, 2, 5) == 7\nassert max_sum_increasing_subseq([11, 15, 19, 21, 26, 28, 31], 7, 2, 4) == 71\n"
+  },
+  {
+    "number": 307,
+    "signature": "def colon_tuplex(tuplex, m, n):",
+    "description": "Write a function to get a colon of a tuple.",
+    "tests": "from solution import colon_tuplex\nassert colon_tuplex((\"HELLO\", 5, [], True) ,2,50)==(\"HELLO\", 5, [50], True)\nassert colon_tuplex((\"HELLO\", 5, [], True) ,2,100)==((\"HELLO\", 5, [100],True))\nassert colon_tuplex((\"HELLO\", 5, [], True) ,2,500)==(\"HELLO\", 5, [500], True)\n"
+  },
+  {
+    "number": 308,
+    "signature": "def large_product(nums1, nums2, N):",
+    "description": "Write a function to find the specified number of largest products from two given lists, selecting one factor from each list.",
+    "tests": "from solution import large_product\nassert large_product([1, 2, 3, 4, 5, 6],[3, 6, 8, 9, 10, 6],3)==[60, 54, 50]\nassert large_product([1, 2, 3, 4, 5, 6],[3, 6, 8, 9, 10, 6],4)==[60, 54, 50, 48]\nassert large_product([1, 2, 3, 4, 5, 6],[3, 6, 8, 9, 10, 6],5)==[60, 54, 50, 48, 45]\n"
+  },
+  {
+    "number": 309,
+    "signature": "def maximum(a, b):",
+    "description": "Write a python function to find the maximum of two numbers.",
+    "tests": "from solution import maximum\nassert maximum(5,10) == 10\nassert maximum(-1,-2) == -1\nassert maximum(9,7) == 9\n"
+  },
+  {
+    "number": 310,
+    "signature": "def string_to_tuple(str1):",
+    "description": "Write a function to convert a given string to a tuple of characters.",
+    "tests": "from solution import string_to_tuple\nassert string_to_tuple(\"python 3.0\")==('p', 'y', 't', 'h', 'o', 'n', '3', '.', '0')\nassert string_to_tuple(\"item1\")==('i', 't', 'e', 'm', '1')\nassert string_to_tuple(\"15.10\")==('1', '5', '.', '1', '0')\n"
+  },
+  {
+    "number": 311,
+    "signature": "def set_left_most_unset_bit(n):",
+    "description": "Write a python function to set the left most unset bit.",
+    "tests": "from solution import set_left_most_unset_bit\nassert set_left_most_unset_bit(10) == 14\nassert set_left_most_unset_bit(12) == 14\nassert set_left_most_unset_bit(15) == 15\n"
+  },
+  {
+    "number": 312,
+    "signature": "def volume_cone(r, h):",
+    "description": "Write a function to find the volume of a cone.",
+    "tests": "import math\nfrom solution import volume_cone\nassert math.isclose(volume_cone(5,12), 314.15926535897927, rel_tol=0.001)\nassert math.isclose(volume_cone(10,15), 1570.7963267948965, rel_tol=0.001)\nassert math.isclose(volume_cone(19,17), 6426.651371693521, rel_tol=0.001)\n"
+  },
+  {
+    "number": 388,
+    "signature": "def highest_Power_of_2(n):",
+    "description": "Write a python function to find the highest power of 2 that is less than or equal to n.",
+    "tests": "from solution import highest_Power_of_2\nassert highest_Power_of_2(10) == 8\nassert highest_Power_of_2(19) == 16\nassert highest_Power_of_2(32) == 32\n"
+  },
+  {
+    "number": 389,
+    "signature": "def find_lucas(n):",
+    "description": "Write a function to find the n'th lucas number.",
+    "tests": "from solution import find_lucas\nassert find_lucas(9) == 76\nassert find_lucas(4) == 7\nassert find_lucas(3) == 4\n"
+  },
+  {
+    "number": 390,
+    "signature": "def add_string(list_, string):",
+    "description": "Write a function to apply a given format string to all of the elements in a list.",
+    "tests": "from solution import add_string\nassert add_string([1,2,3,4],'temp{0}')==['temp1', 'temp2', 'temp3', 'temp4']\nassert add_string(['a','b','c','d'], 'python{0}')==[ 'pythona', 'pythonb', 'pythonc', 'pythond']\nassert add_string([5,6,7,8],'string{0}')==['string5', 'string6', 'string7', 'string8']\n"
+  },
+  {
+    "number": 391,
+    "signature": "def convert_list_dictionary(l1, l2, l3):",
+    "description": "Write a function to convert more than one list to nested dictionary.",
+    "tests": "from solution import convert_list_dictionary\nassert convert_list_dictionary([\"S001\", \"S002\", \"S003\", \"S004\"],[\"Adina Park\", \"Leyton Marsh\", \"Duncan Boyle\", \"Saim Richards\"] ,[85, 98, 89, 92])==[{'S001': {'Adina Park': 85}}, {'S002': {'Leyton Marsh': 98}}, {'S003': {'Duncan Boyle': 89}}, {'S004': {'Saim Richards': 92}}]\nassert convert_list_dictionary([\"abc\",\"def\",\"ghi\",\"jkl\"],[\"python\",\"program\",\"language\",\"programs\"],[100,200,300,400])==[{'abc':{'python':100}},{'def':{'program':200}},{'ghi':{'language':300}},{'jkl':{'programs':400}}]\nassert convert_list_dictionary([\"A1\",\"A2\",\"A3\",\"A4\"],[\"java\",\"C\",\"C++\",\"DBMS\"],[10,20,30,40])==[{'A1':{'java':10}},{'A2':{'C':20}},{'A3':{'C++':30}},{'A4':{'DBMS':40}}]\n"
+  },
+  {
+    "number": 392,
+    "signature": "def get_max_sum(n):",
+    "description": "Write a function to find the maximum sum possible by using the given equation f(n) = max( (f(n/2) + f(n/3) + f(n/4) + f(n/5)), n).",
+    "tests": "from solution import get_max_sum\nassert get_max_sum(60) == 106\nassert get_max_sum(10) == 12\nassert get_max_sum(2) == 2\n"
+  },
+  {
+    "number": 393,
+    "signature": "def max_length_list(input_list):",
+    "description": "Write a function to find the list with maximum length.",
+    "tests": "from solution import max_length_list\nassert max_length_list([[0], [1, 3], [5, 7], [9, 11], [13, 15, 17]])==(3, [13, 15, 17])\nassert max_length_list([[1,2,3,4,5],[1,2,3,4],[1,2,3],[1,2],[1]])==(5,[1,2,3,4,5])\nassert max_length_list([[3,4,5],[6,7,8,9],[10,11,12]])==(4,[6,7,8,9])\n"
+  },
+  {
+    "number": 394,
+    "signature": "def check_distinct(test_tup):",
+    "description": "Write a function to check if given tuple contains no duplicates.",
+    "tests": "from solution import check_distinct\nassert check_distinct((1, 4, 5, 6, 1, 4)) == False\nassert check_distinct((1, 4, 5, 6)) == True\nassert check_distinct((2, 3, 4, 5, 6)) == True\n"
+  },
+  {
+    "number": 395,
+    "signature": "def first_non_repeating_character(str1):",
+    "description": "Write a python function to find the first non-repeated character in a given string.",
+    "tests": "from solution import first_non_repeating_character\nassert first_non_repeating_character(\"abcabc\") == None\nassert first_non_repeating_character(\"abc\") == \"a\"\nassert first_non_repeating_character(\"ababc\") == \"c\"\n"
+  },
+  {
+    "number": 396,
+    "signature": "def check_char(string):",
+    "description": "Write a function to check whether the given string starts and ends with the same character or not.",
+    "tests": "from solution import check_char\nassert check_char(\"abba\") == \"Valid\"\nassert check_char(\"a\") == \"Valid\"\nassert check_char(\"abcd\") == \"Invalid\"\n"
+  },
+  {
+    "number": 397,
+    "signature": "def median_numbers(a, b, c):",
+    "description": "Write a function to find the median of three numbers.",
+    "tests": "from solution import median_numbers\nassert median_numbers(25,55,65)==55.0\nassert median_numbers(20,10,30)==20.0\nassert median_numbers(15,45,75)==45.0\n"
+  },
+  {
+    "number": 398,
+    "signature": "def sum_of_digits(nums):",
+    "description": "Write a function to compute the sum of digits of each number of a given list.",
+    "tests": "from solution import sum_of_digits\nassert sum_of_digits([10,2,56])==14\nassert sum_of_digits([[10,20,4,5,'b',70,'a']])==19\nassert sum_of_digits([10,20,-4,5,-70])==19\n"
+  },
+  {
+    "number": 399,
+    "signature": "def bitwise_xor(test_tup1, test_tup2):",
+    "description": "Write a function to perform the mathematical bitwise xor operation across the given tuples.",
+    "tests": "from solution import bitwise_xor\nassert bitwise_xor((10, 4, 6, 9), (5, 2, 3, 3)) == (15, 6, 5, 10)\nassert bitwise_xor((11, 5, 7, 10), (6, 3, 4, 4)) == (13, 6, 3, 14)\nassert bitwise_xor((12, 6, 8, 11), (7, 4, 5, 6)) == (11, 2, 13, 13)\n"
+  },
+  {
+    "number": 400,
+    "signature": "def extract_freq(test_list):",
+    "description": "Write a function to extract the number of unique tuples in the given list.",
+    "tests": "from solution import extract_freq\nassert extract_freq([(3, 4), (1, 2), (4, 3), (5, 6)] ) == 3\nassert extract_freq([(4, 15), (2, 3), (5, 4), (6, 7)] ) == 4\nassert extract_freq([(5, 16), (2, 3), (6, 5), (6, 9)] ) == 4\n"
+  },
+  {
+    "number": 401,
+    "signature": "def add_nested_tuples(test_tup1, test_tup2):",
+    "description": "Write a function to perform index wise addition of tuple elements in the given two nested tuples.",
+    "tests": "from solution import add_nested_tuples\nassert add_nested_tuples(((1, 3), (4, 5), (2, 9), (1, 10)), ((6, 7), (3, 9), (1, 1), (7, 3))) == ((7, 10), (7, 14), (3, 10), (8, 13))\nassert add_nested_tuples(((2, 4), (5, 6), (3, 10), (2, 11)), ((7, 8), (4, 10), (2, 2), (8, 4))) == ((9, 12), (9, 16), (5, 12), (10, 15))\nassert add_nested_tuples(((3, 5), (6, 7), (4, 11), (3, 12)), ((8, 9), (5, 11), (3, 3), (9, 5))) == ((11, 14), (11, 18), (7, 14), (12, 17))\n"
+  },
+  {
+    "number": 404,
+    "signature": "def minimum(a, b):",
+    "description": "Write a python function to find the minimum of two numbers.",
+    "tests": "from solution import minimum\nassert minimum(1,2) == 1\nassert minimum(-5,-4) == -5\nassert minimum(0,0) == 0\n"
+  },
+  {
+    "number": 405,
+    "signature": "def check_tuplex(tuplex, tuple1):",
+    "description": "Write a function to check whether an element exists within a tuple.",
+    "tests": "from solution import check_tuplex\nassert check_tuplex((\"w\", 3, \"r\", \"e\", \"s\", \"o\", \"u\", \"r\", \"c\", \"e\"),'r')==True\nassert check_tuplex((\"w\", 3, \"r\", \"e\", \"s\", \"o\", \"u\", \"r\", \"c\", \"e\"),'5')==False\nassert check_tuplex((\"w\", 3, \"r\", \"e\", \"s\", \"o\", \"u\", \"r\", \"c\",\"e\"),3)==True\n"
+  },
+  {
+    "number": 406,
+    "signature": "def find_Parity(x):",
+    "description": "Write a python function to find whether the parity of a given number is odd.",
+    "tests": "from solution import find_Parity\nassert find_Parity(12) == False\nassert find_Parity(7) == True\nassert find_Parity(10) == False\n"
+  },
+  {
+    "number": 407,
+    "signature": "def rearrange_bigger(n):",
+    "description": "Write a function to create the next bigger number by rearranging the digits of a given number.",
+    "tests": "from solution import rearrange_bigger\nassert rearrange_bigger(12)==21\nassert rearrange_bigger(10)==False\nassert rearrange_bigger(102)==120\n"
+  },
+  {
+    "number": 408,
+    "signature": "def k_smallest_pairs(nums1, nums2, k):",
+    "description": "Write a function to find k number of smallest pairs which consist of one element from the first array and one element from the second array.",
+    "tests": "from solution import k_smallest_pairs\nassert k_smallest_pairs([1,3,7],[2,4,6],2)==[[1, 2], [1, 4]]\nassert k_smallest_pairs([1,3,7],[2,4,6],1)==[[1, 2]]\nassert k_smallest_pairs([1,3,7],[2,4,6],7)==[[1, 2], [1, 4], [3, 2], [1, 6], [3, 4], [3, 6], [7, 2]]\n"
+  },
+  {
+    "number": 409,
+    "signature": "def min_product_tuple(list1):",
+    "description": "Write a function to find the minimum product from the pairs of tuples within a given list.",
+    "tests": "from solution import min_product_tuple\nassert min_product_tuple([(2, 7), (2, 6), (1, 8), (4, 9)] )==8\nassert min_product_tuple([(10,20), (15,2), (5,10)] )==30\nassert min_product_tuple([(11,44), (10,15), (20,5), (12, 9)] )==100\n"
+  },
+  {
+    "number": 410,
+    "signature": "def min_val(listval):",
+    "description": "Write a function to find the minimum value in a given heterogeneous list.",
+    "tests": "from solution import min_val\nassert min_val(['Python', 3, 2, 4, 5, 'version'])==2\nassert min_val(['Python', 15, 20, 25])==15\nassert min_val(['Python', 30, 20, 40, 50, 'version'])==20\n"
+  },
+  {
+    "number": 411,
+    "signature": "def snake_to_camel(word):",
+    "description": "Write a function to convert the given snake case string to camel case string.",
+    "tests": "from solution import snake_to_camel\nassert snake_to_camel('android_tv') == 'AndroidTv'\nassert snake_to_camel('google_pixel') == 'GooglePixel'\nassert snake_to_camel('apple_watch') == 'AppleWatch'\n"
+  },
+  {
+    "number": 412,
+    "signature": "def remove_odd(l):",
+    "description": "Write a python function to remove odd numbers from a given list.",
+    "tests": "from solution import remove_odd\nassert remove_odd([1,2,3]) == [2]\nassert remove_odd([2,4,6]) == [2,4,6]\nassert remove_odd([10,20,3]) == [10,20]\n"
+  },
+  {
+    "number": 413,
+    "signature": "def extract_nth_element(list1, n):",
+    "description": "Write a function to extract the nth element from a given list of tuples.",
+    "tests": "from solution import extract_nth_element\nassert extract_nth_element([('Greyson Fulton', 98, 99), ('Brady Kent', 97, 96), ('Wyatt Knott', 91, 94), ('Beau Turnbull', 94, 98)] ,0)==['Greyson Fulton', 'Brady Kent', 'Wyatt Knott', 'Beau Turnbull']\nassert extract_nth_element([('Greyson Fulton', 98, 99), ('Brady Kent', 97, 96), ('Wyatt Knott', 91, 94), ('Beau Turnbull', 94, 98)] ,2)==[99, 96, 94, 98]\nassert extract_nth_element([('Greyson Fulton', 98, 99), ('Brady Kent', 97, 96), ('Wyatt Knott', 91, 94), ('Beau Turnbull', 94, 98)],1)==[98, 97, 91, 94]\n"
+  },
+  {
+    "number": 414,
+    "signature": "def overlapping(list1, list2):",
+    "description": "Write a python function to check whether any value in a sequence exists in a sequence or not.",
+    "tests": "from solution import overlapping\nassert overlapping([1,2,3,4,5],[6,7,8,9]) == False\nassert overlapping([1,2,3],[4,5,6]) == False\nassert overlapping([1,4,5],[1,4,5]) == True\n"
+  },
+  {
+    "number": 415,
+    "signature": "def max_Product(arr):",
+    "description": "Write a python function to find a pair with highest product from a given array of integers.",
+    "tests": "from solution import max_Product\nassert max_Product([1,2,3,4,7,0,8,4]) == (7,8)\nassert max_Product([0,-1,-2,-4,5,0,-6]) == (-4,-6)\nassert max_Product([1,2,3]) == (2,3)\n"
+  },
+  {
+    "number": 417,
+    "signature": "def group_tuples(Input):",
+    "description": "Write a function to find common first element in given list of tuple.",
+    "tests": "from solution import group_tuples\nassert group_tuples([('x', 'y'), ('x', 'z'), ('w', 't')]) == [('x', 'y', 'z'), ('w', 't')]\nassert group_tuples([('a', 'b'), ('a', 'c'), ('d', 'e')]) == [('a', 'b', 'c'), ('d', 'e')]\nassert group_tuples([('f', 'g'), ('f', 'g'), ('h', 'i')]) == [('f', 'g', 'g'), ('h', 'i')]\n"
+  },
+  {
+    "number": 418,
+    "signature": "def Find_Max(lst):",
+    "description": "Write a python function to find the element of a list having maximum length.",
+    "tests": "from solution import Find_Max\nassert Find_Max([['A'],['A','B'],['A','B','C']]) == ['A','B','C']\nassert Find_Max([[1],[1,2],[1,2,3]]) == [1,2,3]\nassert Find_Max([[1,1],[1,2,3],[1,5,6,1]]) == [1,5,6,1]\n"
+  },
+  {
+    "number": 419,
+    "signature": "def round_and_sum(list1):",
+    "description": "Write a function to round every number of a given list of numbers and print the total sum multiplied by the length of the list.",
+    "tests": "from solution import round_and_sum\nassert round_and_sum([22.4, 4.0, -16.22, -9.10, 11.00, -12.22, 14.20, -5.20, 17.50])==243\nassert round_and_sum([5,2,9,24.3,29])==345\nassert round_and_sum([25.0,56.7,89.2])==513\n"
+  },
+  {
+    "number": 420,
+    "signature": "def cube_Sum(n):",
+    "description": "Write a python function to find the cube sum of first n even natural numbers.",
+    "tests": "from solution import cube_Sum\nassert cube_Sum(2) == 72\nassert cube_Sum(3) == 288\nassert cube_Sum(4) == 800\n"
+  },
+  {
+    "number": 421,
+    "signature": "def concatenate_tuple(test_tup):",
+    "description": "Write a function to concatenate each element of tuple by the delimiter.",
+    "tests": "from solution import concatenate_tuple\nassert concatenate_tuple((\"ID\", \"is\", 4, \"UTS\") ) == 'ID-is-4-UTS'\nassert concatenate_tuple((\"QWE\", \"is\", 4, \"RTY\") ) == 'QWE-is-4-RTY'\nassert concatenate_tuple((\"ZEN\", \"is\", 4, \"OP\") ) == 'ZEN-is-4-OP'\n"
+  },
+  {
+    "number": 422,
+    "signature": "def find_Average_Of_Cube(n):",
+    "description": "Write a python function to find the average of cubes of first n natural numbers.",
+    "tests": "from solution import find_Average_Of_Cube\nassert find_Average_Of_Cube(2) == 4.5\nassert find_Average_Of_Cube(3) == 12\nassert find_Average_Of_Cube(1) == 1\n"
+  },
+  {
+    "number": 424,
+    "signature": "def extract_rear(test_tuple):",
+    "description": "Write a function to extract only the rear index element of each string in the given tuple.",
+    "tests": "from solution import extract_rear\nassert extract_rear(('Mers', 'for', 'Vers') ) == ['s', 'r', 's']\nassert extract_rear(('Avenge', 'for', 'People') ) == ['e', 'r', 'e']\nassert extract_rear(('Gotta', 'get', 'go') ) == ['a', 't', 'o']\n"
+  },
+  {
+    "number": 425,
+    "signature": "def count_element_in_list(list1, x):",
+    "description": "Write a function to count the number of sublists containing a particular element.",
+    "tests": "from solution import count_element_in_list\nassert count_element_in_list([[1, 3], [5, 7], [1, 11], [1, 15, 7]],1)==3\nassert count_element_in_list([['A', 'B'], ['A', 'C'], ['A', 'D', 'E'], ['B', 'C', 'D']],'A')==3\nassert count_element_in_list([['A', 'B'], ['A', 'C'], ['A', 'D', 'E'], ['B', 'C', 'D']],'E')==1\n"
+  },
+  {
+    "number": 426,
+    "signature": "def filter_oddnumbers(nums):",
+    "description": "Write a function to filter odd numbers.",
+    "tests": "from solution import filter_oddnumbers\nassert filter_oddnumbers([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])==[1,3,5,7,9]\nassert filter_oddnumbers([10,20,45,67,84,93])==[45,67,93]\nassert filter_oddnumbers([5,7,9,8,6,4,3])==[5,7,9,3]\n"
+  },
+  {
+    "number": 427,
+    "signature": "def change_date_format(dt):",
+    "description": "Write a function to convert a date of yyyy-mm-dd format to dd-mm-yyyy format.",
+    "tests": "from solution import change_date_format\nassert change_date_format(\"2026-01-02\") == '02-01-2026'\nassert change_date_format(\"2020-11-13\") == '13-11-2020'\nassert change_date_format(\"2021-04-26\") == '26-04-2021'\n"
+  },
+  {
+    "number": 428,
+    "signature": "def shell_sort(my_list):",
+    "description": "Write a function to sort the given array by using shell sort.",
+    "tests": "from solution import shell_sort\nassert shell_sort([12, 23, 4, 5, 3, 2, 12, 81, 56, 95]) == [2, 3, 4, 5, 12, 12, 23, 56, 81, 95]\nassert shell_sort([24, 22, 39, 34, 87, 73, 68]) == [22, 24, 34, 39, 68, 73, 87]\nassert shell_sort([32, 30, 16, 96, 82, 83, 74]) == [16, 30, 32, 74, 82, 83, 96]\n"
+  },
+  {
+    "number": 429,
+    "signature": "def and_tuples(test_tup1, test_tup2):",
+    "description": "Write a function to extract the elementwise and tuples from the given two tuples.",
+    "tests": "from solution import and_tuples\nassert and_tuples((10, 4, 6, 9), (5, 2, 3, 3)) == (0, 0, 2, 1)\nassert and_tuples((1, 2, 3, 4), (5, 6, 7, 8)) == (1, 2, 3, 0)\nassert and_tuples((8, 9, 11, 12), (7, 13, 14, 17)) == (0, 9, 10, 0)\n"
+  },
+  {
+    "number": 430,
+    "signature": "def parabola_directrix(a, b, c):",
+    "description": "Write a function to find the directrix of a parabola.",
+    "tests": "from solution import parabola_directrix\nassert parabola_directrix(5,3,2)==-198\nassert parabola_directrix(9,8,4)==-2336\nassert parabola_directrix(2,4,6)==-130\n"
+  },
+  {
+    "number": 431,
+    "signature": "def common_element(list1, list2):",
+    "description": "Write a function that takes two lists and returns true if they have at least one common element.",
+    "tests": "from solution import common_element\nassert common_element([1,2,3,4,5], [5,6,7,8,9])==True\nassert common_element([1,2,3,4,5], [6,7,8,9])==None\nassert common_element(['a','b','c'], ['d','b','e'])==True\n"
+  },
+  {
+    "number": 432,
+    "signature": "def median_trapezium(base1, base2, height):",
+    "description": "Write a function to find the median length of a trapezium.",
+    "tests": "from solution import median_trapezium\nassert median_trapezium(15,25,35)==20\nassert median_trapezium(10,20,30)==15\nassert median_trapezium(6,9,4)==7.5\n"
+  },
+  {
+    "number": 433,
+    "signature": "def check_greater(arr, number):",
+    "description": "Write a function to check whether the entered number is greater than the elements of the given array.",
+    "tests": "from solution import check_greater\nassert check_greater([1, 2, 3, 4, 5], 4) == False\nassert check_greater([2, 3, 4, 5, 6], 8) == True\nassert check_greater([9, 7, 4, 8, 6, 1], 11) == True\n"
+  },
+  {
+    "number": 434,
+    "signature": "def text_match_one(text):",
+    "description": "Write a function that matches a string that has an a followed by one or more b's.",
+    "tests": "from solution import text_match_one\nassert text_match_one(\"ac\")==False\nassert text_match_one(\"dc\")==False\nassert text_match_one(\"abba\")==True\n"
+  },
+  {
+    "number": 435,
+    "signature": "def last_Digit(n):",
+    "description": "Write a python function to find the last digit of a given number.",
+    "tests": "from solution import last_Digit\nassert last_Digit(123) == 3\nassert last_Digit(25) == 5\nassert last_Digit(30) == 0\n"
+  },
+  {
+    "number": 436,
+    "signature": "def neg_nos(list1):",
+    "description": "Write a python function to return the negative numbers in a list.",
+    "tests": "from solution import neg_nos\nassert neg_nos([-1,4,5,-6]) == [-1,-6]\nassert neg_nos([-1,-2,3,4]) == [-1,-2]\nassert neg_nos([-7,-6,8,9]) == [-7,-6]\n"
+  },
+  {
+    "number": 437,
+    "signature": "def remove_odd(str1):",
+    "description": "Write a function to remove odd characters in a string.",
+    "tests": "from solution import remove_odd\nassert remove_odd(\"python\")==(\"yhn\")\nassert remove_odd(\"program\")==(\"rga\")\nassert remove_odd(\"language\")==(\"agae\")\n"
+  },
+  {
+    "number": 438,
+    "signature": "def count_bidirectional(test_list):",
+    "description": "Write a function to count bidirectional tuple pairs.",
+    "tests": "from solution import count_bidirectional\nassert count_bidirectional([(5, 6), (1, 2), (6, 5), (9, 1), (6, 5), (2, 1)] ) == 3\nassert count_bidirectional([(5, 6), (1, 3), (6, 5), (9, 1), (6, 5), (2, 1)] ) == 2\nassert count_bidirectional([(5, 6), (1, 2), (6, 5), (9, 2), (6, 5), (2, 1)] ) == 4\n"
+  },
+  {
+    "number": 439,
+    "signature": "def multiple_to_single(L):",
+    "description": "Write a function to join a list of multiple integers into a single integer.",
+    "tests": "from solution import multiple_to_single\nassert multiple_to_single([11, 33, 50])==113350\nassert multiple_to_single([-1,2,3,4,5,6])==-123456\nassert multiple_to_single([10,15,20,25])==10152025\n"
+  },
+  {
+    "number": 440,
+    "signature": "def find_adverb_position(text):",
+    "description": "Write a function to find the first adverb and their positions in a given sentence.",
+    "tests": "from solution import find_adverb_position\nassert find_adverb_position(\"clearly!! we can see the sky\")==(0, 7, 'clearly')\nassert find_adverb_position(\"seriously!! there are many roses\")==(0, 9, 'seriously')\nassert find_adverb_position(\"unfortunately!! sita is going to home\")==(0, 13, 'unfortunately')\n"
+  },
+  {
+    "number": 441,
+    "signature": "def surfacearea_cube(l):",
+    "description": "Write a function to find the surface area of a cube of a given size.",
+    "tests": "from solution import surfacearea_cube\nassert surfacearea_cube(5)==150\nassert surfacearea_cube(3)==54\nassert surfacearea_cube(10)==600\n"
+  },
+  {
+    "number": 442,
+    "signature": "def positive_count(nums):",
+    "description": "Write a function to find the ration of positive numbers in an array of integers.",
+    "tests": "from solution import positive_count\nassert positive_count([0, 1, 2, -1, -5, 6, 0, -3, -2, 3, 4, 6, 8])==0.54\nassert positive_count([2, 1, 2, -1, -5, 6, 4, -3, -2, 3, 4, 6, 8])==0.69\nassert positive_count([2, 4, -6, -9, 11, -12, 14, -5, 17])==0.56\n"
+  },
+  {
+    "number": 443,
+    "signature": "def largest_neg(list1):",
+    "description": "Write a python function to find the largest negative number from the given list.",
+    "tests": "from solution import largest_neg\nassert largest_neg([1,2,3,-4,-6]) == -6\nassert largest_neg([1,2,3,-8,-9]) == -9\nassert largest_neg([1,2,3,4,-1]) == -1\n"
+  },
+  {
+    "number": 444,
+    "signature": "def trim_tuple(test_list, K):",
+    "description": "Write a function to trim each tuple by k in the given tuple list.",
+    "tests": "from solution import trim_tuple\nassert trim_tuple([(5, 3, 2, 1, 4), (3, 4, 9, 2, 1),(9, 1, 2, 3, 5), (4, 8, 2, 1, 7)], 2) == '[(2,), (9,), (2,), (2,)]'\nassert trim_tuple([(5, 3, 2, 1, 4), (3, 4, 9, 2, 1), (9, 1, 2, 3, 5), (4, 8, 2, 1, 7)], 1) == '[(3, 2, 1), (4, 9, 2), (1, 2, 3), (8, 2, 1)]'\nassert trim_tuple([(7, 8, 4, 9), (11, 8, 12, 4),(4, 1, 7, 8), (3, 6, 9, 7)], 1) == '[(8, 4), (8, 12), (1, 7), (6, 9)]'\n"
+  },
+  {
+    "number": 445,
+    "signature": "def index_multiplication(test_tup1, test_tup2):",
+    "description": "Write a function to perform index wise multiplication of tuple elements in the given two tuples.",
+    "tests": "from solution import index_multiplication\nassert index_multiplication(((1, 3), (4, 5), (2, 9), (1, 10)),((6, 7), (3, 9), (1, 1), (7, 3)) ) == ((6, 21), (12, 45), (2, 9), (7, 30))\nassert index_multiplication(((2, 4), (5, 6), (3, 10), (2, 11)),((7, 8), (4, 10), (2, 2), (8, 4)) ) == ((14, 32), (20, 60), (6, 20), (16, 44))\nassert index_multiplication(((3, 5), (6, 7), (4, 11), (3, 12)),((8, 9), (5, 11), (3, 3), (9, 5)) ) == ((24, 45), (30, 77), (12, 33), (27, 60))\n"
+  },
+  {
+    "number": 446,
+    "signature": "def count_Occurrence(tup, lst):",
+    "description": "Write a python function to count the occurence of all elements of list in a tuple.",
+    "tests": "from solution import count_Occurrence\nassert count_Occurrence(('a', 'a', 'c', 'b', 'd'),['a', 'b'] ) == 3\nassert count_Occurrence((1, 2, 3, 1, 4, 6, 7, 1, 4),[1, 4, 7]) == 6\nassert count_Occurrence((1,2,3,4,5,6),[1,2]) == 2\n"
+  },
+  {
+    "number": 447,
+    "signature": "def cube_nums(nums):",
+    "description": "Write a function to find cubes of individual elements in a list.",
+    "tests": "from solution import cube_nums\nassert cube_nums([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])==[1, 8, 27, 64, 125, 216, 343, 512, 729, 1000]\nassert cube_nums([10,20,30])==([1000, 8000, 27000])\nassert cube_nums([12,15])==([1728, 3375])\n"
+  },
+  {
+    "number": 448,
+    "signature": "def cal_sum(n):",
+    "description": "Write a function to calculate the sum of perrin numbers.",
+    "tests": "from solution import cal_sum\nassert cal_sum(9) == 49\nassert cal_sum(10) == 66\nassert cal_sum(11) == 88\n"
+  },
+  {
+    "number": 450,
+    "signature": "def extract_string(str, l):",
+    "description": "Write a function to extract specified size of strings from a given list of string values.",
+    "tests": "from solution import extract_string\nassert extract_string(['Python', 'list', 'exercises', 'practice', 'solution'] ,8)==['practice', 'solution']\nassert extract_string(['Python', 'list', 'exercises', 'practice', 'solution'] ,6)==['Python']\nassert extract_string(['Python', 'list', 'exercises', 'practice', 'solution'] ,9)==['exercises']\n"
+  },
+  {
+    "number": 451,
+    "signature": "def remove_whitespaces(text1):",
+    "description": "Write a function to remove all whitespaces from the given string.",
+    "tests": "from solution import remove_whitespaces\nassert remove_whitespaces(' Google    Flutter ') == 'GoogleFlutter'\nassert remove_whitespaces(' Google    Dart ') == 'GoogleDart'\nassert remove_whitespaces(' iOS    Swift ') == 'iOSSwift'\n"
+  },
+  {
+    "number": 452,
+    "signature": "def loss_amount(actual_cost, sale_amount):",
+    "description": "Write a function that gives loss amount on a sale if the given amount has loss else return 0.",
+    "tests": "from solution import loss_amount\nassert loss_amount(1500,1200)==0\nassert loss_amount(100,200)==100\nassert loss_amount(2000,5000)==3000\n"
+  },
+  {
+    "number": 453,
+    "signature": "def sumofFactors(n):",
+    "description": "Write a python function to find the sum of even factors of a number.",
+    "tests": "from solution import sumofFactors\nassert sumofFactors(18) == 26\nassert sumofFactors(30) == 48\nassert sumofFactors(6) == 8\n"
+  },
+  {
+    "number": 454,
+    "signature": "def text_match_wordz(text):",
+    "description": "Write a function that matches a word containing 'z'.",
+    "tests": "from solution import text_match_wordz\nassert text_match_wordz(\"pythonz.\")==True\nassert text_match_wordz(\"xyz.\")==True\nassert text_match_wordz(\"  lang  .\")==False\n"
+  },
+  {
+    "number": 455,
+    "signature": "def check_monthnumb_number(monthnum2):",
+    "description": "Write a function to check whether the given month number contains 31 days or not.",
+    "tests": "from solution import check_monthnumb_number\nassert check_monthnumb_number(5)==True\nassert check_monthnumb_number(2)==False\nassert check_monthnumb_number(6)==False\n"
+  },
+  {
+    "number": 456,
+    "signature": "def reverse_string_list(stringlist):",
+    "description": "Write a function to reverse each string in a given list of string values.",
+    "tests": "from solution import reverse_string_list\nassert reverse_string_list(['Red', 'Green', 'Blue', 'White', 'Black'])==['deR', 'neerG', 'eulB', 'etihW', 'kcalB']\nassert reverse_string_list(['john','amal','joel','george'])==['nhoj','lama','leoj','egroeg']\nassert reverse_string_list(['jack','john','mary'])==['kcaj','nhoj','yram']\n"
+  },
+  {
+    "number": 457,
+    "signature": "def Find_Min(lst):",
+    "description": "Write a python function to find the sublist having minimum length.",
+    "tests": "from solution import Find_Min\nassert Find_Min([[1],[1,2],[1,2,3]]) == [1]\nassert Find_Min([[1,1],[1,1,1],[1,2,7,8]]) == [1,1]\nassert Find_Min([['x'],['x','y'],['x','y','z']]) == ['x']\n"
+  },
+  {
+    "number": 458,
+    "signature": "def rectangle_area(l, b):",
+    "description": "Write a function to find the area of a rectangle.",
+    "tests": "from solution import rectangle_area\nassert rectangle_area(10,20)==200\nassert rectangle_area(10,5)==50\nassert rectangle_area(4,2)==8\n"
+  },
+  {
+    "number": 459,
+    "signature": "def remove_uppercase(str1):",
+    "description": "Write a function to remove uppercase substrings from a given string.",
+    "tests": "from solution import remove_uppercase\nassert remove_uppercase('cAstyoUrFavoRitETVshoWs') == 'cstyoravoitshos'\nassert remove_uppercase('wAtchTheinTernEtrAdIo') == 'wtchheinerntrdo'\nassert remove_uppercase('VoicESeaRchAndreComMendaTionS') == 'oiceachndreomendaion'\n"
+  },
+  {
+    "number": 460,
+    "signature": "def Extract(lst):",
+    "description": "Write a python function to get the first element of each sublist.",
+    "tests": "from solution import Extract\nassert Extract([[1, 2], [3, 4, 5], [6, 7, 8, 9]]) == [1, 3, 6]\nassert Extract([[1,2,3],[4, 5]]) == [1,4]\nassert Extract([[9,8,1],[1,2]]) == [9,1]\n"
+  },
+  {
+    "number": 461,
+    "signature": "def upper_ctr(str):",
+    "description": "Write a python function to count the upper case characters in a given string.",
+    "tests": "from solution import upper_ctr\nassert upper_ctr('PYthon') == 1\nassert upper_ctr('BigData') == 1\nassert upper_ctr('program') == 0\n"
+  },
+  {
+    "number": 462,
+    "signature": "def combinations_list(list1):",
+    "description": "Write a function to find all possible combinations of the elements of a given list.",
+    "tests": "from solution import combinations_list\nassert combinations_list(['orange', 'red', 'green', 'blue'])==[[], ['orange'], ['red'], ['red', 'orange'], ['green'], ['green', 'orange'], ['green', 'red'], ['green', 'red', 'orange'], ['blue'], ['blue', 'orange'], ['blue', 'red'], ['blue', 'red', 'orange'], ['blue', 'green'], ['blue', 'green', 'orange'], ['blue', 'green', 'red'], ['blue', 'green', 'red', 'orange']]\nassert combinations_list(['red', 'green', 'blue', 'white', 'black', 'orange'])==[[], ['red'], ['green'], ['green', 'red'], ['blue'], ['blue', 'red'], ['blue', 'green'], ['blue', 'green', 'red'], ['white'], ['white', 'red'], ['white', 'green'], ['white', 'green', 'red'], ['white', 'blue'], ['white', 'blue', 'red'], ['white', 'blue', 'green'], ['white', 'blue', 'green', 'red'], ['black'], ['black', 'red'], ['black', 'green'], ['black', 'green', 'red'], ['black', 'blue'], ['black', 'blue', 'red'], ['black', 'blue', 'green'], ['black', 'blue', 'green', 'red'], ['black', 'white'], ['black', 'white', 'red'], ['black', 'white', 'green'], ['black', 'white', 'green', 'red'], ['black', 'white', 'blue'], ['black', 'white', 'blue', 'red'], ['black', 'white', 'blue', 'green'], ['black', 'white', 'blue', 'green', 'red'], ['orange'], ['orange', 'red'], ['orange', 'green'], ['orange', 'green', 'red'], ['orange', 'blue'], ['orange', 'blue', 'red'], ['orange', 'blue', 'green'], ['orange', 'blue', 'green', 'red'], ['orange', 'white'], ['orange', 'white', 'red'], ['orange', 'white', 'green'], ['orange', 'white', 'green', 'red'], ['orange', 'white', 'blue'], ['orange', 'white', 'blue', 'red'], ['orange', 'white', 'blue', 'green'], ['orange', 'white', 'blue', 'green', 'red'], ['orange', 'black'], ['orange', 'black', 'red'], ['orange', 'black', 'green'], ['orange', 'black', 'green', 'red'], ['orange', 'black', 'blue'], ['orange', 'black', 'blue', 'red'], ['orange', 'black', 'blue', 'green'], ['orange', 'black', 'blue', 'green', 'red'], ['orange', 'black', 'white'], ['orange', 'black', 'white', 'red'], ['orange', 'black', 'white', 'green'], ['orange', 'black', 'white', 'green', 'red'], ['orange', 'black', 'white', 'blue'], ['orange', 'black', 'white', 'blue', 'red'], ['orange', 'black', 'white', 'blue', 'green'], ['orange', 'black', 'white', 'blue', 'green', 'red']]\nassert combinations_list(['red', 'green', 'black', 'orange'])==[[], ['red'], ['green'], ['green', 'red'], ['black'], ['black', 'red'], ['black', 'green'], ['black', 'green', 'red'], ['orange'], ['orange', 'red'], ['orange', 'green'], ['orange', 'green', 'red'], ['orange', 'black'], ['orange', 'black', 'red'], ['orange', 'black', 'green'], ['orange', 'black', 'green', 'red']]\n"
+  },
+  {
+    "number": 463,
+    "signature": "def max_subarray_product(arr):",
+    "description": "Write a function to find the maximum product subarray of the given array.",
+    "tests": "from solution import max_subarray_product\nassert max_subarray_product([1, -2, -3, 0, 7, -8, -2]) == 112\nassert max_subarray_product([6, -3, -10, 0, 2]) == 180\nassert max_subarray_product([-2, -40, 0, -2, -3]) == 80\n"
+  },
+  {
+    "number": 464,
+    "signature": "def check_value(dict, n):",
+    "description": "Write a function to check if all values are same in a dictionary.",
+    "tests": "from solution import check_value\nassert check_value({'Cierra Vega': 12, 'Alden Cantrell': 12, 'Kierra Gentry': 12, 'Pierre Cox': 12},10)==False\nassert check_value({'Cierra Vega': 12, 'Alden Cantrell': 12, 'Kierra Gentry': 12, 'Pierre Cox': 12},12)==True\nassert check_value({'Cierra Vega': 12, 'Alden Cantrell': 12, 'Kierra Gentry': 12, 'Pierre Cox': 12},5)==False\n"
+  },
+  {
+    "number": 465,
+    "signature": "def drop_empty(dict1):",
+    "description": "Write a function to drop empty items from a given dictionary.",
+    "tests": "from solution import drop_empty\nassert drop_empty({'c1': 'Red', 'c2': 'Green', 'c3':None})=={'c1': 'Red', 'c2': 'Green'}\nassert drop_empty({'c1': 'Red', 'c2': None, 'c3':None})=={'c1': 'Red'}\nassert drop_empty({'c1': None, 'c2': 'Green', 'c3':None})=={ 'c2': 'Green'}\n"
+  },
+  {
+    "number": 468,
+    "signature": "def max_product(arr):",
+    "description": "Write a function to find the maximum product formed by multiplying numbers of an increasing subsequence of that array.",
+    "tests": "from solution import max_product\nassert max_product([3, 100, 4, 5, 150, 6]) == 3000\nassert max_product([4, 42, 55, 68, 80]) == 50265600\nassert max_product([10, 22, 9, 33, 21, 50, 41, 60]) == 2460\n"
+  },
+  {
+    "number": 470,
+    "signature": "def add_pairwise(test_tup):",
+    "description": "Write a function to find the pairwise addition of the neighboring elements of the given tuple.",
+    "tests": "from solution import add_pairwise\nassert add_pairwise((1, 5, 7, 8, 10)) == (6, 12, 15, 18)\nassert add_pairwise((2, 6, 8, 9, 11)) == (8, 14, 17, 20)\nassert add_pairwise((3, 7, 9, 10, 12)) == (10, 16, 19, 22)\n"
+  },
+  {
+    "number": 471,
+    "signature": "def find_remainder(arr, n):",
+    "description": "Write a python function to find the product of the array multiplication modulo n.",
+    "tests": "from solution import find_remainder\nassert find_remainder([ 100, 10, 5, 25, 35, 14 ],11) ==9\nassert find_remainder([1,1,1],1) == 0\nassert find_remainder([1,2,1],2) == 0\n"
+  },
+  {
+    "number": 472,
+    "signature": "def check_Consecutive(l):",
+    "description": "Write a python function to check whether the given list contains consecutive numbers or not.",
+    "tests": "from solution import check_Consecutive\nassert check_Consecutive([1,2,3,4,5]) == True\nassert check_Consecutive([1,2,3,5,6]) == False\nassert check_Consecutive([1,2,1]) == False\n"
+  },
+  {
+    "number": 473,
+    "signature": "def tuple_intersection(test_list1, test_list2):",
+    "description": "Write a function to find the tuple intersection of elements in the given tuple list irrespective of their order.",
+    "tests": "from solution import tuple_intersection\nassert tuple_intersection([(3, 4), (5, 6), (9, 10), (4, 5)] , [(5, 4), (3, 4), (6, 5), (9, 11)]) == {(4, 5), (3, 4), (5, 6)}\nassert tuple_intersection([(4, 1), (7, 4), (11, 13), (17, 14)] , [(1, 4), (7, 4), (16, 12), (10, 13)]) == {(4, 7), (1, 4)}\nassert tuple_intersection([(2, 1), (3, 2), (1, 3), (1, 4)] , [(11, 2), (2, 3), (6, 2), (1, 3)]) == {(1, 3), (2, 3)}\n"
+  },
+  {
+    "number": 474,
+    "signature": "def replace_char(str1, ch, newch):",
+    "description": "Write a function to replace characters in a string.",
+    "tests": "from solution import replace_char\nassert replace_char(\"polygon\",'y','l')==(\"pollgon\")\nassert replace_char(\"character\",'c','a')==(\"aharaater\")\nassert replace_char(\"python\",'l','a')==(\"python\")\n"
+  },
+  {
+    "number": 475,
+    "signature": "def sort_counter(dict1):",
+    "description": "Write a function to sort a dictionary by value.",
+    "tests": "from solution import sort_counter\nassert sort_counter({'Math':81, 'Physics':83, 'Chemistry':87})==[('Chemistry', 87), ('Physics', 83), ('Math', 81)]\nassert sort_counter({'Math':400, 'Physics':300, 'Chemistry':250})==[('Math', 400), ('Physics', 300), ('Chemistry', 250)]\nassert sort_counter({'Math':900, 'Physics':1000, 'Chemistry':1250})==[('Chemistry', 1250), ('Physics', 1000), ('Math', 900)]\n"
+  },
+  {
+    "number": 476,
+    "signature": "def big_sum(nums):",
+    "description": "Write a python function to find the sum of the largest and smallest value in a given array.",
+    "tests": "from solution import big_sum\nassert big_sum([1,2,3]) == 4\nassert big_sum([-1,2,3,4]) == 3\nassert big_sum([2,3,6]) == 8\n"
+  },
+  {
+    "number": 477,
+    "signature": "def is_lower(string):",
+    "description": "Write a python function to convert the given string to lower case.",
+    "tests": "from solution import is_lower\nassert is_lower(\"InValid\") == \"invalid\"\nassert is_lower(\"TruE\") == \"true\"\nassert is_lower(\"SenTenCE\") == \"sentence\"\n"
+  },
+  {
+    "number": 478,
+    "signature": "def remove_lowercase(str1):",
+    "description": "Write a function to remove lowercase substrings from a given string.",
+    "tests": "from solution import remove_lowercase\nassert remove_lowercase(\"PYTHon\")==('PYTH')\nassert remove_lowercase(\"FInD\")==('FID')\nassert remove_lowercase(\"STRinG\")==('STRG')\n"
+  },
+  {
+    "number": 479,
+    "signature": "def first_Digit(n):",
+    "description": "Write a python function to find the first digit of a given number.",
+    "tests": "from solution import first_Digit\nassert first_Digit(123) == 1\nassert first_Digit(456) == 4\nassert first_Digit(12) == 1\n"
+  },
+  {
+    "number": 554,
+    "signature": "def Split(list):",
+    "description": "Write a python function which takes a list of integers and only returns the odd ones.",
+    "tests": "from solution import Split\nassert Split([1,2,3,4,5,6]) == [1,3,5]\nassert Split([10,11,12,13]) == [11,13]\nassert Split([7,8,9,1]) == [7,9,1]\n"
+  },
+  {
+    "number": 555,
+    "signature": "def difference(n):",
+    "description": "Write a python function to find the difference between the sum of cubes of the first n natural numbers and the sum of the first n natural numbers.",
+    "tests": "from solution import difference\nassert difference(3) == 30\nassert difference(5) == 210\nassert difference(2) == 6\n"
+  },
+  {
+    "number": 556,
+    "signature": "def find_Odd_Pair(A, N):",
+    "description": "Write a python function to count the number of pairs whose xor value is odd.",
+    "tests": "from solution import find_Odd_Pair\nassert find_Odd_Pair([5,4,7,2,1],5) == 6\nassert find_Odd_Pair([7,2,8,1,0,5,11],7) == 12\nassert find_Odd_Pair([1,2,3],3) == 2\n"
+  },
+  {
+    "number": 557,
+    "signature": "def toggle_string(string):",
+    "description": "Write a function to toggle the case of all characters in a string.",
+    "tests": "from solution import toggle_string\nassert toggle_string(\"Python\")==(\"pYTHON\")\nassert toggle_string(\"Pangram\")==(\"pANGRAM\")\nassert toggle_string(\"LIttLE\")==(\"liTTle\")\n"
+  },
+  {
+    "number": 558,
+    "signature": "def digit_distance_nums(n1, n2):",
+    "description": "Write a python function to find the sum of the per-digit difference between two integers.",
+    "tests": "from solution import digit_distance_nums\nassert digit_distance_nums(1,2) == 1\nassert digit_distance_nums(23,56) == 6\nassert digit_distance_nums(123,256) == 7\n"
+  },
+  {
+    "number": 559,
+    "signature": "def max_sub_array_sum(a, size):",
+    "description": "Write a function to find the sum of the largest contiguous sublist in the given list.",
+    "tests": "from solution import max_sub_array_sum\nassert max_sub_array_sum([-2, -3, 4, -1, -2, 1, 5, -3], 8) == 7\nassert max_sub_array_sum([-3, -4, 5, -2, -3, 2, 6, -4], 8) == 8\nassert max_sub_array_sum([-4, -5, 6, -3, -4, 3, 7, -5], 8) == 10\n"
+  },
+  {
+    "number": 560,
+    "signature": "def union_elements(test_tup1, test_tup2):",
+    "description": "Write a function to find the union of the elements of two given tuples and output them in sorted order.",
+    "tests": "from solution import union_elements\nassert union_elements((3, 4, 5, 6),(5, 7, 4, 10) ) == (3, 4, 5, 6, 7, 10)\nassert union_elements((1, 2, 3, 4),(3, 4, 5, 6) ) == (1, 2, 3, 4, 5, 6)\nassert union_elements((11, 12, 13, 14),(13, 15, 16, 17) ) == (11, 12, 13, 14, 15, 16, 17)\n"
+  },
+  {
+    "number": 562,
+    "signature": "def Find_Max_Length(lst):",
+    "description": "Write a python function to find the length of the longest sublists.",
+    "tests": "from solution import Find_Max_Length\nassert Find_Max_Length([[1],[1,4],[5,6,7,8]]) == 4\nassert Find_Max_Length([[0,1],[2,2,],[3,2,1]]) == 3\nassert Find_Max_Length([[7],[22,23],[13,14,15],[10,20,30,40,50]]) == 5\n"
+  },
+  {
+    "number": 563,
+    "signature": "def extract_values(text):",
+    "description": "Write a function to extract values between quotation marks from a string.",
+    "tests": "from solution import extract_values\nassert extract_values('\"Python\", \"PHP\", \"Java\"')==['Python', 'PHP', 'Java']\nassert extract_values('\"python\",\"program\",\"language\"')==['python','program','language']\nassert extract_values('\"red\",\"blue\",\"green\",\"yellow\"')==['red','blue','green','yellow']\n"
+  },
+  {
+    "number": 564,
+    "signature": "def count_Pairs(arr, n):",
+    "description": "Write a python function which takes a list of integers and counts the number of possible unordered pairs where both elements are unequal.",
+    "tests": "from solution import count_Pairs\nassert count_Pairs([1,2,1],3) == 2\nassert count_Pairs([1,1,1,1],4) == 0\nassert count_Pairs([1,2,3,4,5],5) == 10\n"
+  },
+  {
+    "number": 565,
+    "signature": "def split(word):",
+    "description": "Write a python function to split a string into characters.",
+    "tests": "from solution import split\nassert split('python') == ['p','y','t','h','o','n']\nassert split('Name') == ['N','a','m','e']\nassert split('program') == ['p','r','o','g','r','a','m']\n"
+  },
+  {
+    "number": 566,
+    "signature": "def sum_digits(n):",
+    "description": "Write a function to get the sum of the digits of a non-negative integer.",
+    "tests": "from solution import sum_digits\nassert sum_digits(345)==12\nassert sum_digits(12)==3\nassert sum_digits(97)==16\n"
+  },
+  {
+    "number": 567,
+    "signature": "def issort_list(list1):",
+    "description": "Write a function to check whether a specified list is sorted or not.",
+    "tests": "from solution import issort_list\nassert issort_list([1,2,4,6,8,10,12,14,16,17])==True\nassert issort_list([1, 2, 4, 6, 8, 10, 12, 14, 20, 17])==False\nassert issort_list([1, 2, 4, 6, 8, 10,15,14,20])==False\n"
+  },
+  {
+    "number": 568,
+    "signature": "def empty_list(length):",
+    "description": "Write a function to create a list of N empty dictionaries.",
+    "tests": "from solution import empty_list\nassert empty_list(5)==[{},{},{},{},{}]\nassert empty_list(6)==[{},{},{},{},{},{}]\nassert empty_list(7)==[{},{},{},{},{},{},{}]\n"
+  },
+  {
+    "number": 569,
+    "signature": "def sort_sublists(list1):",
+    "description": "Write a function to sort each sublist of strings in a given list of lists.",
+    "tests": "from solution import sort_sublists\nassert sort_sublists([['green', 'orange'], ['black', 'white'], ['white', 'black', 'orange']])==[['green', 'orange'], ['black', 'white'], ['black', 'orange', 'white']]\nassert sort_sublists([['green', 'orange'], ['black'], ['green', 'orange'], ['white']])==[['green', 'orange'], ['black'], ['green', 'orange'], ['white']]\nassert sort_sublists([['a','b'],['d','c'],['g','h'] , ['f','e']])==[['a', 'b'], ['c', 'd'], ['g', 'h'], ['e', 'f']]\n"
+  },
+  {
+    "number": 572,
+    "signature": "def two_unique_nums(nums):",
+    "description": "Write a python function to remove duplicate numbers from a given number of lists.",
+    "tests": "from solution import two_unique_nums\nassert two_unique_nums([1,2,3,2,3,4,5]) == [1, 4, 5]\nassert two_unique_nums([1,2,3,2,4,5]) == [1, 3, 4, 5]\nassert two_unique_nums([1,2,3,4,5]) == [1, 2, 3, 4, 5]\n"
+  },
+  {
+    "number": 573,
+    "signature": "def unique_product(list_data):",
+    "description": "Write a python function to calculate the product of the unique numbers in a given list.",
+    "tests": "from solution import unique_product\nassert unique_product([10, 20, 30, 40, 20, 50, 60, 40]) ==  720000000\nassert unique_product([1, 2, 3, 1,]) == 6\nassert unique_product([7, 8, 9, 0, 1, 1]) == 0\n"
+  },
+  {
+    "number": 574,
+    "signature": "def surfacearea_cylinder(r, h):",
+    "description": "Write a function to find the surface area of a cylinder.",
+    "tests": "from solution import surfacearea_cylinder\nassert surfacearea_cylinder(10,5)==942.45\nassert surfacearea_cylinder(4,5)==226.18800000000002\nassert surfacearea_cylinder(4,10)==351.848\n"
+  },
+  {
+    "number": 576,
+    "signature": "def is_Sub_Array(A, B):",
+    "description": "Write a python function to check whether a list is sublist of another or not.",
+    "tests": "from solution import is_Sub_Array\nassert is_Sub_Array([1,4,3,5],[1,2]) == False\nassert is_Sub_Array([1,2,1],[1,2,1]) == True\nassert is_Sub_Array([1,0,2,2],[2,2,0]) ==False\n"
+  },
+  {
+    "number": 577,
+    "signature": "def last_Digit_Factorial(n):",
+    "description": "Write a python function to find the last digit in factorial of a given number.",
+    "tests": "from solution import last_Digit_Factorial\nassert last_Digit_Factorial(4) == 4\nassert last_Digit_Factorial(21) == 0\nassert last_Digit_Factorial(30) == 0\n"
+  },
+  {
+    "number": 578,
+    "signature": "def interleave_lists(list1, list2, list3):",
+    "description": "Write a function to interleave 3 lists of the same length into a single flat list.",
+    "tests": "from solution import interleave_lists\nassert interleave_lists([1,2,3,4,5,6,7],[10,20,30,40,50,60,70],[100,200,300,400,500,600,700])==[1, 10, 100, 2, 20, 200, 3, 30, 300, 4, 40, 400, 5, 50, 500, 6, 60, 600, 7, 70, 700]\nassert interleave_lists([10,20],[15,2],[5,10])==[10,15,5,20,2,10]\nassert interleave_lists([11,44], [10,15], [20,5])==[11,10,20,44,15,5]\n"
+  },
+  {
+    "number": 579,
+    "signature": "def find_dissimilar(test_tup1, test_tup2):",
+    "description": "Write a function to find the dissimilar elements in the given two tuples.",
+    "tests": "from solution import find_dissimilar\nassert find_dissimilar((3, 4, 5, 6), (5, 7, 4, 10)) == (3, 6, 7, 10)\nassert find_dissimilar((1, 2, 3, 4), (7, 2, 3, 9)) == (1, 4, 7, 9)\nassert find_dissimilar((21, 11, 25, 26), (26, 34, 21, 36)) == (34, 36, 11, 25)\n"
+  },
+  {
+    "number": 580,
+    "signature": "def extract_even(test_tuple):",
+    "description": "Write a function to remove uneven elements in the nested mixed tuple.",
+    "tests": "from solution import extract_even\nassert extract_even((4, 5, (7, 6, (2, 4)), 6, 8)) == (4, (6, (2, 4)), 6, 8)\nassert extract_even((5, 6, (8, 7, (4, 8)), 7, 9)) == (6, (8, (4, 8)))\nassert extract_even((5, 6, (9, 8, (4, 6)), 8, 10)) == (6, (8, (4, 6)), 8, 10)\n"
+  },
+  {
+    "number": 581,
+    "signature": "def surface_Area(b, s):",
+    "description": "Write a python function to find the surface area of a square pyramid with a given base edge and height.",
+    "tests": "from solution import surface_Area\nassert surface_Area(3,4) == 33\nassert surface_Area(4,5) == 56\nassert surface_Area(1,2) == 5\n"
+  },
+  {
+    "number": 582,
+    "signature": "def my_dict(dict1):",
+    "description": "Write a function to check if a dictionary is empty",
+    "tests": "from solution import my_dict\nassert my_dict({10})==False\nassert my_dict({11})==False\nassert my_dict({})==True\n"
+  },
+  {
+    "number": 583,
+    "signature": "def catalan_number(num):",
+    "description": "Write a function which returns nth catalan number.",
+    "tests": "from solution import catalan_number\nassert catalan_number(10)==16796\nassert catalan_number(9)==4862\nassert catalan_number(7)==429\n"
+  },
+  {
+    "number": 584,
+    "signature": "def find_adverbs(text):",
+    "description": "Write a function to find the first adverb ending with ly and its positions in a given string.",
+    "tests": "from solution import find_adverbs\nassert find_adverbs(\"Clearly, he has no excuse for such behavior.\") == '0-7: Clearly'\nassert find_adverbs(\"Please handle the situation carefuly\") == '28-36: carefuly'\nassert find_adverbs(\"Complete the task quickly\") == '18-25: quickly'\n"
+  },
+  {
+    "number": 585,
+    "signature": "def expensive_items(items, n):",
+    "description": "Write a function to find the n most expensive items in a given dataset.",
+    "tests": "from solution import expensive_items\nassert expensive_items([{'name': 'Item-1', 'price': 101.1},{'name': 'Item-2', 'price': 555.22}],1)==[{'name': 'Item-2', 'price': 555.22}]\nassert expensive_items([{'name': 'Item-1', 'price': 101.1},{'name': 'Item-2', 'price': 555.22}, {'name': 'Item-3', 'price': 45.09}],2)==[{'name': 'Item-2', 'price': 555.22},{'name': 'Item-1', 'price': 101.1}]\nassert expensive_items([{'name': 'Item-1', 'price': 101.1},{'name': 'Item-2', 'price': 555.22}, {'name': 'Item-3', 'price': 45.09},{'name': 'Item-4', 'price': 22.75}],1)==[{'name': 'Item-2', 'price': 555.22}]\n"
+  },
+  {
+    "number": 586,
+    "signature": "def split_Arr(l, n):",
+    "description": "Write a python function to split a list at the nth eelment and add the first part to the end.",
+    "tests": "from solution import split_Arr\nassert split_Arr([12,10,5,6,52,36],2) == [5,6,52,36,12,10]\nassert split_Arr([1,2,3,4],1) == [2,3,4,1]\nassert split_Arr([0,1,2,3,4,5,6,7],3) == [3,4,5,6,7,0,1,2]\n"
+  },
+  {
+    "number": 587,
+    "signature": "def list_tuple(listx):",
+    "description": "Write a function to convert a list to a tuple.",
+    "tests": "from solution import list_tuple\nassert list_tuple([5, 10, 7, 4, 15, 3])==(5, 10, 7, 4, 15, 3)\nassert list_tuple([2, 4, 5, 6, 2, 3, 4, 4, 7])==(2, 4, 5, 6, 2, 3, 4, 4, 7)\nassert list_tuple([58,44,56])==(58,44,56)\n"
+  },
+  {
+    "number": 588,
+    "signature": "def big_diff(nums):",
+    "description": "Write a python function to find the difference between largest and smallest value in a given list.",
+    "tests": "from solution import big_diff\nassert big_diff([1,2,3,4]) == 3\nassert big_diff([4,5,12]) == 8\nassert big_diff([9,2,3]) == 7\n"
+  },
+  {
+    "number": 589,
+    "signature": "def perfect_squares(a, b):",
+    "description": "Write a function to find perfect squares between two given numbers.",
+    "tests": "from solution import perfect_squares\nassert perfect_squares(1,30)==[1, 4, 9, 16, 25]\nassert perfect_squares(50,100)==[64, 81, 100]\nassert perfect_squares(100,200)==[100, 121, 144, 169, 196]\n"
+  },
+  {
+    "number": 590,
+    "signature": "def polar_rect(x, y):",
+    "description": "Write a function to convert polar coordinates to rectangular coordinates.",
+    "tests": "from solution import polar_rect\nassert polar_rect(3,4)==((5.0, 0.9272952180016122), (-2+2.4492935982947064e-16j))\nassert polar_rect(4,7)==((8.06225774829855, 1.0516502125483738), (-2+2.4492935982947064e-16j))\nassert polar_rect(15,17)==((22.67156809750927, 0.8478169733934057), (-2+2.4492935982947064e-16j))\n"
+  },
+  {
+    "number": 591,
+    "signature": "def swap_List(newList):",
+    "description": "Write a python function to interchange the first and last elements in a list.",
+    "tests": "from solution import swap_List\nassert swap_List([12, 35, 9, 56, 24]) == [24, 35, 9, 56, 12]\nassert swap_List([1, 2, 3]) == [3, 2, 1]\nassert swap_List([4, 5, 6]) == [6, 5, 4]\n"
+  },
+  {
+    "number": 592,
+    "signature": "def sum_Of_product(n):",
+    "description": "Write a python function to find the sum of the product of consecutive binomial co-efficients.",
+    "tests": "from solution import sum_Of_product\nassert sum_Of_product(3) == 15\nassert sum_Of_product(4) == 56\nassert sum_Of_product(1) == 1\n"
+  },
+  {
+    "number": 593,
+    "signature": "def removezero_ip(ip):",
+    "description": "Write a function to remove leading zeroes from an ip address.",
+    "tests": "from solution import removezero_ip\nassert removezero_ip(\"216.08.094.196\")==('216.8.94.196')\nassert removezero_ip(\"12.01.024\")==('12.1.24')\nassert removezero_ip(\"216.08.094.0196\")==('216.8.94.196')\n"
+  },
+  {
+    "number": 594,
+    "signature": "def diff_even_odd(list1):",
+    "description": "Write a function to find the difference of the first even and first odd number of a given list.",
+    "tests": "from solution import diff_even_odd\nassert diff_even_odd([1,3,5,7,4,1,6,8])==3\nassert diff_even_odd([1,2,3,4,5,6,7,8,9,10])==1\nassert diff_even_odd([1,5,7,9,10])==9\n"
+  },
+  {
+    "number": 595,
+    "signature": "def min_Swaps(str1, str2):",
+    "description": "Write a python function to count minimum number of swaps required to convert one binary number represented as a string to another.",
+    "tests": "from solution import min_Swaps\nassert min_Swaps(\"1101\",\"1110\") == 1\nassert min_Swaps(\"111\",\"000\") == \"Not Possible\"\nassert min_Swaps(\"111\",\"110\") == \"Not Possible\"\n"
+  },
+  {
+    "number": 596,
+    "signature": "def tuple_size(tuple_list):",
+    "description": "Write a function to find the size in bytes of the given tuple.",
+    "tests": "from solution import tuple_size\nimport sys\nassert tuple_size((\"A\", 1, \"B\", 2, \"C\", 3) ) == sys.getsizeof((\"A\", 1, \"B\", 2, \"C\", 3))\nassert tuple_size((1, \"Raju\", 2, \"Nikhil\", 3, \"Deepanshu\") ) == sys.getsizeof((1, \"Raju\", 2, \"Nikhil\", 3, \"Deepanshu\"))\nassert tuple_size(((1, \"Lion\"), ( 2, \"Tiger\"), (3, \"Fox\"), (4, \"Wolf\"))  ) == sys.getsizeof(((1, \"Lion\"), ( 2, \"Tiger\"), (3, \"Fox\"), (4, \"Wolf\")))\n"
+  },
+  {
+    "number": 597,
+    "signature": "def find_kth(arr1, arr2, k):",
+    "description": "Write a function to find kth element from the given two sorted arrays.",
+    "tests": "from solution import find_kth\nassert find_kth([2, 3, 6, 7, 9], [1, 4, 8, 10], 5) == 6\nassert find_kth([100, 112, 256, 349, 770], [72, 86, 113, 119, 265, 445, 892], 7) == 256\nassert find_kth([3, 4, 7, 8, 10], [2, 5, 9, 11], 6) == 8\n"
+  },
+  {
+    "number": 598,
+    "signature": "def armstrong_number(number):",
+    "description": "Write a function to check whether the given number is armstrong or not.",
+    "tests": "from solution import armstrong_number\nassert armstrong_number(153)==True\nassert armstrong_number(259)==False\nassert armstrong_number(4458)==False\n"
+  },
+  {
+    "number": 599,
+    "signature": "def sum_average(number):",
+    "description": "Write a function to find sum and average of first n natural numbers.",
+    "tests": "from solution import sum_average\nassert sum_average(10)==(55, 5.5)\nassert sum_average(15)==(120, 8.0)\nassert sum_average(20)==(210, 10.5)\n"
+  },
+  {
+    "number": 600,
+    "signature": "def is_Even(n):",
+    "description": "Write a python function to check whether the given number is even or not.",
+    "tests": "from solution import is_Even\nassert is_Even(1) == False\nassert is_Even(2) == True\nassert is_Even(3) == False\n"
+  },
+  {
+    "number": 602,
+    "signature": "def first_repeated_char(str1):",
+    "description": "Write a python function to find the first repeated character in a given string.",
+    "tests": "from solution import first_repeated_char\nassert first_repeated_char(\"abcabc\") == \"a\"\nassert first_repeated_char(\"abc\") == None\nassert first_repeated_char(\"123123\") == \"1\"\n"
+  },
+  {
+    "number": 603,
+    "signature": "def get_ludic(n):",
+    "description": "Write a function to get all lucid numbers smaller than or equal to a given integer.",
+    "tests": "from solution import get_ludic\nassert get_ludic(10) == [1, 2, 3, 5, 7]\nassert get_ludic(25) == [1, 2, 3, 5, 7, 11, 13, 17, 23, 25]\nassert get_ludic(45) == [1, 2, 3, 5, 7, 11, 13, 17, 23, 25, 29, 37, 41, 43]\n"
+  },
+  {
+    "number": 604,
+    "signature": "def reverse_words(s):",
+    "description": "Write a function to reverse words seperated by spaces in a given string.",
+    "tests": "from solution import reverse_words\nassert reverse_words(\"python program\")==(\"program python\")\nassert reverse_words(\"java language\")==(\"language java\")\nassert reverse_words(\"indian man\")==(\"man indian\")\n"
+  },
+  {
+    "number": 605,
+    "signature": "def prime_num(num):",
+    "description": "Write a function to check if the given integer is a prime number.",
+    "tests": "from solution import prime_num\nassert prime_num(13)==True\nassert prime_num(7)==True\nassert prime_num(-1010)==False\n"
+  },
+  {
+    "number": 606,
+    "signature": "def radian_degree(degree):",
+    "description": "Write a function to convert degrees to radians.",
+    "tests": "from solution import radian_degree\nassert radian_degree(90)==1.5707963267948966\nassert radian_degree(60)==1.0471975511965976\nassert radian_degree(120)==2.0943951023931953\n"
+  },
+  {
+    "number": 607,
+    "signature": "def find_literals(text, pattern):",
+    "description": "Write a function to search a string for a regex pattern. The function should return the matching subtring, a start index and an end index.",
+    "tests": "from solution import find_literals\nassert find_literals('The quick brown fox jumps over the lazy dog.', 'fox') == ('fox', 16, 19)\nassert find_literals('Its been a very crazy procedure right', 'crazy') == ('crazy', 16, 21)\nassert find_literals('Hardest choices required strongest will', 'will') == ('will', 35, 39)\n"
+  },
+  {
+    "number": 608,
+    "signature": "def bell_Number(n):",
+    "description": "Write a python function to find nth bell number.",
+    "tests": "from solution import bell_Number\nassert bell_Number(2) == 2\nassert bell_Number(3) == 5\nassert bell_Number(4) == 15\n"
+  },
+  {
+    "number": 610,
+    "signature": "def remove_kth_element(list1, L):",
+    "description": "Write a python function which takes a list and returns a list with the same elements, but the k'th element removed.",
+    "tests": "from solution import remove_kth_element\nassert remove_kth_element([1,1,2,3,4,4,5,1],3)==[1, 1, 3, 4, 4, 5, 1]\nassert remove_kth_element([0, 0, 1, 2, 3, 4, 4, 5, 6, 6, 6, 7, 8, 9, 4, 4],4)==[0, 0, 1, 3, 4, 4, 5, 6, 6, 6, 7, 8, 9, 4, 4]\nassert remove_kth_element([10, 10, 15, 19, 18, 18, 17, 26, 26, 17, 18, 10],5)==[10,10,15,19, 18, 17, 26, 26, 17, 18, 10]\n"
+  },
+  {
+    "number": 611,
+    "signature": "def max_of_nth(test_list, N):",
+    "description": "Write a function which given a matrix represented as a list of lists returns the max of the n'th column.",
+    "tests": "from solution import max_of_nth\nassert max_of_nth([[5, 6, 7], [1, 3, 5], [8, 9, 19]], 2) == 19\nassert max_of_nth([[6, 7, 8], [2, 4, 6], [9, 10, 20]], 1) == 10\nassert max_of_nth([[7, 8, 9], [3, 5, 7], [10, 11, 21]], 1) == 11\n"
+  },
+  {
+    "number": 612,
+    "signature": "def merge(lst):",
+    "description": "Write a python function which takes a list of lists, where each sublist has two elements, and returns a list of two lists where the first list has the first element of each sublist and the second one has the second.",
+    "tests": "from solution import merge\nassert merge([['x', 'y'], ['a', 'b'], ['m', 'n']]) == [['x', 'a', 'm'], ['y', 'b', 'n']]\nassert merge([[1, 2], [3, 4], [5, 6], [7, 8]]) == [[1, 3, 5, 7], [2, 4, 6, 8]]\nassert merge([['x', 'y','z' ], ['a', 'b','c'], ['m', 'n','o']]) == [['x', 'a', 'm'], ['y', 'b', 'n'],['z', 'c','o']]\n"
+  },
+  {
+    "number": 614,
+    "signature": "def cummulative_sum(test_list):",
+    "description": "Write a function to find the cumulative sum of all the values that are present in the given tuple list.",
+    "tests": "from solution import cummulative_sum\nassert cummulative_sum([(1, 3), (5, 6, 7), (2, 6)]) == 30\nassert cummulative_sum([(2, 4), (6, 7, 8), (3, 7)]) == 37\nassert cummulative_sum([(3, 5), (7, 8, 9), (4, 8)]) == 44\n"
+  },
+  {
+    "number": 615,
+    "signature": "def average_tuple(nums):",
+    "description": "Write a function which takes a tuple of tuples and returns the average value for each tuple as a list.",
+    "tests": "from solution import average_tuple\nassert average_tuple(((10, 10, 10, 12), (30, 45, 56, 45), (81, 80, 39, 32), (1, 2, 3, 4)))==[30.5, 34.25, 27.0, 23.25]\nassert average_tuple(((1, 1, -5), (30, -15, 56), (81, -60, -39), (-10, 2, 3)))== [25.5, -18.0, 3.75]\nassert average_tuple( ((100, 100, 100, 120), (300, 450, 560, 450), (810, 800, 390, 320), (10, 20, 30, 40)))==[305.0, 342.5, 270.0, 232.5]\n"
+  },
+  {
+    "number": 616,
+    "signature": "def tuple_modulo(test_tup1, test_tup2):",
+    "description": "Write a function which takes two tuples of the same length and performs the element wise modulo.",
+    "tests": "from solution import tuple_modulo\nassert tuple_modulo((10, 4, 5, 6), (5, 6, 7, 5)) == (0, 4, 5, 1)\nassert tuple_modulo((11, 5, 6, 7), (6, 7, 8, 6)) == (5, 5, 6, 1)\nassert tuple_modulo((12, 6, 7, 8), (7, 8, 9, 7)) == (5, 6, 7, 1)\n"
+  },
+  {
+    "number": 617,
+    "signature": "def min_Jumps(steps, d):",
+    "description": "Write a function to check for the number of jumps required of given length to reach a point of form (d, 0) from origin in a 2d plane.",
+    "tests": "from solution import min_Jumps\nassert min_Jumps((3,4),11)==3.5\nassert min_Jumps((3,4),0)==0\nassert min_Jumps((11,14),11)==1\n"
+  },
+  {
+    "number": 618,
+    "signature": "def div_list(nums1, nums2):",
+    "description": "Write a function to divide two lists element wise.",
+    "tests": "from solution import div_list\nassert div_list([4,5,6],[1, 2, 3])==[4.0,2.5,2.0]\nassert div_list([3,2],[1,4])==[3.0, 0.5]\nassert div_list([90,120],[50,70])==[1.8, 1.7142857142857142]\n"
+  },
+  {
+    "number": 619,
+    "signature": "def move_num(test_str):",
+    "description": "Write a function to move all the numbers to the end of the given string.",
+    "tests": "from solution import move_num\nassert move_num('I1love143you55three3000thousand') == 'Iloveyouthreethousand1143553000'\nassert move_num('Avengers124Assemble') == 'AvengersAssemble124'\nassert move_num('Its11our12path13to14see15things16do17things') == 'Itsourpathtoseethingsdothings11121314151617'\n"
+  },
+  {
+    "number": 620,
+    "signature": "def largest_subset(a):",
+    "description": "Write a function to find the size of the largest subset of a list of numbers so that every pair is divisible.",
+    "tests": "from solution import largest_subset\nassert largest_subset([ 1, 3, 6, 13, 17, 18 ]) == 4\nassert largest_subset([10, 5, 3, 15, 20]) == 3\nassert largest_subset([18, 1, 3, 6, 13, 17]) == 4\n"
+  },
+  {
+    "number": 622,
+    "signature": "def get_median(arr1, arr2, n):",
+    "description": "Write a function to find the median of two sorted lists of same size.",
+    "tests": "from solution import get_median\nassert get_median([1, 12, 15, 26, 38], [2, 13, 17, 30, 45], 5) == 16.0\nassert get_median([2, 4, 8, 9], [7, 13, 19, 28], 4) == 8.5\nassert get_median([3, 6, 14, 23, 36, 42], [2, 18, 27, 39, 49, 55], 6) == 25.0\n"
+  },
+  {
+    "number": 623,
+    "signature": "def nth_nums(nums, n):",
+    "description": "Write a function to compute the n-th power of each number in a list.",
+    "tests": "from solution import nth_nums\nassert nth_nums([1, 2, 3, 4, 5, 6, 7, 8, 9, 10],2)==[1, 4, 9, 16, 25, 36, 49, 64, 81, 100]\nassert nth_nums([10,20,30],3)==([1000, 8000, 27000])\nassert nth_nums([12,15],5)==([248832, 759375])\n"
+  },
+  {
+    "number": 624,
+    "signature": "def is_upper(string):",
+    "description": "Write a python function to convert a given string to uppercase.",
+    "tests": "from solution import is_upper\nassert is_upper(\"person\") ==\"PERSON\"\nassert is_upper(\"final\") == \"FINAL\"\nassert is_upper(\"Valid\") == \"VALID\"\n"
+  },
+  {
+    "number": 625,
+    "signature": "def swap_List(newList):",
+    "description": "Write a python function to interchange the first and last element in a given list.",
+    "tests": "from solution import swap_List\nassert swap_List([1,2,3]) == [3,2,1]\nassert swap_List([1,2,3,4,4]) == [4,2,3,4,1]\nassert swap_List([4,5,6]) == [6,5,4]\n"
+  },
+  {
+    "number": 626,
+    "signature": "def triangle_area(r):",
+    "description": "Write a python function to find the area of the largest triangle that can be inscribed in a semicircle with a given radius.",
+    "tests": "from solution import triangle_area\nassert triangle_area(-1) == None\nassert triangle_area(0) == 0\nassert triangle_area(2) == 4\n"
+  },
+  {
+    "number": 627,
+    "signature": "def find_First_Missing(array, start=0, end=None):",
+    "description": "Write a python function to find the smallest missing number from a sorted list of natural numbers.",
+    "tests": "from solution import find_First_Missing\nassert find_First_Missing([0,1,2,3]) == 4\nassert find_First_Missing([0,1,2,6,9]) == 3\nassert find_First_Missing([2,3,5,8,9]) == 0\n"
+  },
+  {
+    "number": 628,
+    "signature": "def replace_spaces(string):",
+    "description": "Write a function to replace all spaces in the given string with '%20'.",
+    "tests": "from solution import replace_spaces\nassert replace_spaces(\"My Name is Dawood\") == 'My%20Name%20is%20Dawood'\nassert replace_spaces(\"I am a Programmer\") == 'I%20am%20a%20Programmer'\nassert replace_spaces(\"I love Coding\") == 'I%20love%20Coding'\n"
+  },
+  {
+    "number": 629,
+    "signature": "def Split(list):",
+    "description": "Write a python function to find even numbers from a list of numbers.",
+    "tests": "from solution import Split\nassert Split([1,2,3,4,5]) == [2,4]\nassert Split([4,5,6,7,8,0,1]) == [4,6,8,0]\nassert Split ([8,12,15,19]) == [8,12]\n"
+  },
+  {
+    "number": 630,
+    "signature": "def get_coordinates(test_tup):",
+    "description": "Write a function to extract all the adjacent coordinates of the given coordinate tuple.",
+    "tests": "from solution import get_coordinates\nassert get_coordinates((3, 4)) == [[2, 3], [2, 4], [2, 5], [3, 3], [3, 4], [3, 5], [4, 3], [4, 4], [4, 5]]\nassert get_coordinates((4, 5)) ==[[3, 4], [3, 5], [3, 6], [4, 4], [4, 5], [4, 6], [5, 4], [5, 5], [5, 6]]\nassert get_coordinates((5, 6)) == [[4, 5], [4, 6], [4, 7], [5, 5], [5, 6], [5, 7], [6, 5], [6, 6], [6, 7]]\n"
+  },
+  {
+    "number": 631,
+    "signature": "def replace_spaces(text):",
+    "description": "Write a function to replace whitespaces with an underscore and vice versa in a given string.",
+    "tests": "from solution import replace_spaces\nassert replace_spaces('Jumanji The Jungle') == 'Jumanji_The_Jungle'\nassert replace_spaces('The_Avengers') == 'The Avengers'\nassert replace_spaces('Fast and Furious') == 'Fast_and_Furious'\n"
+  },
+  {
+    "number": 632,
+    "signature": "def move_zero(num_list):",
+    "description": "Write a python function to move all zeroes to the end of the given list.",
+    "tests": "from solution import move_zero\nassert move_zero([1,0,2,0,3,4]) == [1,2,3,4,0,0]\nassert move_zero([2,3,2,0,0,4,0,5,0]) == [2,3,2,4,5,0,0,0,0]\nassert move_zero([0,1,0,1,1]) == [1,1,1,0,0]\n"
+  },
+  {
+    "number": 633,
+    "signature": "def pair_xor_Sum(arr, n):",
+    "description": "Write a python function to find the sum of xor of all pairs of numbers in the given list.",
+    "tests": "from solution import pair_xor_Sum\nassert pair_xor_Sum([5,9,7,6],4) == 47\nassert pair_xor_Sum([7,3,5],3) == 12\nassert pair_xor_Sum([7,3],2) == 4\n"
+  },
+  {
+    "number": 635,
+    "signature": "def heap_sort(iterable):",
+    "description": "Write a function to sort the given list.",
+    "tests": "from solution import heap_sort\nassert heap_sort([1, 3, 5, 7, 9, 2, 4, 6, 8, 0])==[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]\nassert heap_sort([25, 35, 22, 85, 14, 65, 75, 25, 58])==[14, 22, 25, 25, 35, 58, 65, 75, 85]\nassert heap_sort( [7, 1, 9, 5])==[1,5,7,9]\n"
+  },
+  {
+    "number": 637,
+    "signature": "def noprofit_noloss(actual_cost, sale_amount):",
+    "description": "Write a function to check whether the given amount has no profit and no loss",
+    "tests": "from solution import noprofit_noloss\nassert noprofit_noloss(1500,1200)==False\nassert noprofit_noloss(100,100)==True\nassert noprofit_noloss(2000,5000)==False\n"
+  },
+  {
+    "number": 638,
+    "signature": "def wind_chill(v, t):",
+    "description": "Write a function to calculate the wind chill index rounded to the next integer given the wind velocity in km/h and a temperature in celsius.",
+    "tests": "from solution import wind_chill\nassert wind_chill(120,35)==40\nassert wind_chill(40,20)==19\nassert wind_chill(10,8)==6\n"
+  },
+  {
+    "number": 639,
+    "signature": "def sample_nam(sample_names):",
+    "description": "Write a function to sum the length of the names of a given list of names after removing the names that start with a lowercase letter.",
+    "tests": "from solution import sample_nam\nassert sample_nam(['sally', 'Dylan', 'rebecca', 'Diana', 'Joanne', 'keith'])==16\nassert sample_nam([\"php\", \"res\", \"Python\", \"abcd\", \"Java\", \"aaa\"])==10\nassert sample_nam([\"abcd\", \"Python\", \"abba\", \"aba\"])==6\n"
+  },
+  {
+    "number": 640,
+    "signature": "def remove_parenthesis(items):",
+    "description": "Write a function to remove the parenthesis and what is inbetween them from a string.",
+    "tests": "from solution import remove_parenthesis\nassert remove_parenthesis([\"python (chrome)\"])==(\"python\")\nassert remove_parenthesis([\"string(.abc)\"])==(\"string\")\nassert remove_parenthesis([\"alpha(num)\"])==(\"alpha\")\n"
+  },
+  {
+    "number": 641,
+    "signature": "def is_nonagonal(n):",
+    "description": "Write a function to find the nth nonagonal number.",
+    "tests": "from solution import is_nonagonal\nassert is_nonagonal(10) == 325\nassert is_nonagonal(15) == 750\nassert is_nonagonal(18) == 1089\n"
+  },
+  {
+    "number": 643,
+    "signature": "def text_match_wordz_middle(text):",
+    "description": "Write a function that checks if a strings contains 'z', except at the start and end of the word.",
+    "tests": "from solution import text_match_wordz_middle\nassert text_match_wordz_middle(\"pythonzabc.\")==True\nassert text_match_wordz_middle(\"zxyabc.\")==False\nassert text_match_wordz_middle(\"  lang  .\")==False\n"
+  },
+  {
+    "number": 644,
+    "signature": "def reverse_Array_Upto_K(input, k):",
+    "description": "Write a python function to reverse an array upto a given position.",
+    "tests": "from solution import reverse_Array_Upto_K\nassert reverse_Array_Upto_K([1, 2, 3, 4, 5, 6],4) == [4, 3, 2, 1, 5, 6]\nassert reverse_Array_Upto_K([4, 5, 6, 7], 2) == [5, 4, 6, 7]\nassert reverse_Array_Upto_K([9, 8, 7, 6, 5],3) == [7, 8, 9, 6, 5]\n"
+  },
+  {
+    "number": 720,
+    "signature": "def add_dict_to_tuple(test_tup, test_dict):",
+    "description": "Write a function to add a dictionary to the tuple. The output should be a tuple.",
+    "tests": "from solution import add_dict_to_tuple\nassert add_dict_to_tuple((4, 5, 6), {\"MSAM\" : 1, \"is\" : 2, \"best\" : 3} ) == (4, 5, 6, {'MSAM': 1, 'is': 2, 'best': 3})\nassert add_dict_to_tuple((1, 2, 3), {\"UTS\" : 2, \"is\" : 3, \"Worst\" : 4} ) == (1, 2, 3, {'UTS': 2, 'is': 3, 'Worst': 4})\nassert add_dict_to_tuple((8, 9, 10), {\"POS\" : 3, \"is\" : 4, \"Okay\" : 5} ) == (8, 9, 10, {'POS': 3, 'is': 4, 'Okay': 5})\n"
+  },
+  {
+    "number": 721,
+    "signature": "def maxAverageOfPath(cost):",
+    "description": "Given a square matrix of size N*N given as a list of lists, where each cell is associated with a specific cost. A path is defined as a specific sequence of cells that starts from the top-left cell move only right or down and ends on bottom right cell. We want to find a path with the maximum average over all existing paths. Average is computed as total cost divided by the number of cells visited in the path.",
+    "tests": "from solution import maxAverageOfPath\nassert maxAverageOfPath([[1, 2, 3], [6, 5, 4], [7, 3, 9]]) == 5.2\nassert maxAverageOfPath([[2, 3, 4], [7, 6, 5], [8, 4, 10]]) == 6.2\nassert maxAverageOfPath([[3, 4, 5], [8, 7, 6], [9, 5, 11]]) == 7.2\nassert maxAverageOfPath([[1, 2, 3], [4, 5, 6], [7, 8, 9]]) == 5.8\n"
+  },
+  {
+    "number": 722,
+    "signature": "def filter_data(students, h, w):",
+    "description": "The input is given as - a dictionary with a student name as a key and a tuple of float (student_height, student_weight) as a value, - minimal height, - minimal weight. Write a function to filter students that have height and weight above the minimum.",
+    "tests": "from solution import filter_data\nassert filter_data({'Cierra Vega': (6.2, 70), 'Alden Cantrell': (5.9, 65), 'Kierra Gentry': (6.0, 68), 'Pierre Cox': (5.8, 66)},6.0,70)=={'Cierra Vega': (6.2, 70)}\nassert filter_data({'Cierra Vega': (6.2, 70), 'Alden Cantrell': (5.9, 65), 'Kierra Gentry': (6.0, 68), 'Pierre Cox': (5.8, 66)},5.9,67)=={'Cierra Vega': (6.2, 70),'Kierra Gentry': (6.0, 68)}\nassert filter_data({'Cierra Vega': (6.2, 70), 'Alden Cantrell': (5.9, 65), 'Kierra Gentry': (6.0, 68), 'Pierre Cox': (5.8, 66)},5.7,64)=={'Cierra Vega': (6.2, 70),'Alden Cantrell': (5.9, 65),'Kierra Gentry': (6.0, 68),'Pierre Cox': (5.8, 66)}\n"
+  },
+  {
+    "number": 723,
+    "signature": "def count_same_pair(nums1, nums2):",
+    "description": "The input is defined as two lists of the same length. Write a function to count indices where the lists have the same values.",
+    "tests": "from solution import count_same_pair\nassert count_same_pair([1, 2, 3, 4, 5, 6, 7, 8],[2, 2, 3, 1, 2, 6, 7, 9])==4\nassert count_same_pair([0, 1, 2, -1, -5, 6, 0, -3, -2, 3, 4, 6, 8],[2, 1, 2, -1, -5, 6, 4, -3, -2, 3, 4, 6, 8])==11\nassert count_same_pair([2, 4, -6, -9, 11, -12, 14, -5, 17],[2, 1, 2, -1, -5, 6, 4, -3, -2, 3, 4, 6, 8])==1\nassert count_same_pair([0, 1, 1, 2],[0, 1, 2, 2])==3\n"
+  },
+  {
+    "number": 724,
+    "signature": "def power_base_sum(base, power):",
+    "description": "Write a function that takes base and power as arguments and calculate the sum of all digits of the base to the specified power.",
+    "tests": "from solution import power_base_sum\nassert power_base_sum(2,100)==115\nassert power_base_sum(8,10)==37\nassert power_base_sum(8,15)==62\nassert power_base_sum(3,3)==9\n"
+  },
+  {
+    "number": 725,
+    "signature": "def extract_quotation(text1):",
+    "description": "Write a function to extract values between quotation marks \" \" of the given string.",
+    "tests": "from solution import extract_quotation\nassert extract_quotation('Cortex \"A53\" Based \"multi\" tasking \"Processor\"') == ['A53', 'multi', 'Processor']\nassert extract_quotation('Cast your \"favorite\" entertainment \"apps\"') == ['favorite', 'apps']\nassert extract_quotation('Watch content \"4k Ultra HD\" resolution with \"HDR 10\" Support') == ['4k Ultra HD', 'HDR 10']\nassert extract_quotation(\"Watch content '4k Ultra HD' resolution with 'HDR 10' Support\") == []\n"
+  },
+  {
+    "number": 726,
+    "signature": "def multiply_elements(test_tup):",
+    "description": "Write a function that takes as input a tuple of numbers (t_1,...,t_{N+1}) and returns a tuple of length N where the i-th element of the tuple is equal to t_i * t_{i+1}.",
+    "tests": "from solution import multiply_elements\nassert multiply_elements((1, 5, 7, 8, 10)) == (5, 35, 56, 80)\nassert multiply_elements((2, 4, 5, 6, 7)) == (8, 20, 30, 42)\nassert multiply_elements((12, 13, 14, 9, 15)) == (156, 182, 126, 135)\nassert multiply_elements((12,)) == ()\n"
+  },
+  {
+    "number": 728,
+    "signature": "def sum_list(lst1, lst2):",
+    "description": "Write a function takes as input two lists [a_1,...,a_n], [b_1,...,b_n] and returns [a_1+b_1,...,a_n+b_n].",
+    "tests": "from solution import sum_list\nassert sum_list([10,20,30],[15,25,35])==[25,45,65]\nassert sum_list([1,2,3],[5,6,7])==[6,8,10]\nassert sum_list([15,20,30],[15,45,75])==[30,65,105]\n"
+  },
+  {
+    "number": 730,
+    "signature": "def consecutive_duplicates(nums):",
+    "description": "Write a function to remove consecutive duplicates of a given list.",
+    "tests": "from solution import consecutive_duplicates\nassert consecutive_duplicates([0, 0, 1, 2, 3, 4, 4, 5, 6, 6, 6, 7, 8, 9, 4, 4 ])==[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 4]\nassert consecutive_duplicates([10, 10, 15, 19, 18, 18, 17, 26, 26, 17, 18, 10])==[10, 15, 19, 18, 17, 26, 17, 18, 10]\nassert consecutive_duplicates(['a', 'a', 'b', 'c', 'd', 'd'])==['a', 'b', 'c', 'd']\nassert consecutive_duplicates(['a', 'a', 'b', 'c', 'd', 'd', 'a', 'a'])==['a', 'b', 'c', 'd', 'a']\n"
+  },
+  {
+    "number": 731,
+    "signature": "def lateralsurface_cone(r, h):",
+    "description": "Write a function to find the lateral surface area of a cone given radius r and the height h.",
+    "tests": "from solution import lateralsurface_cone\nassert lateralsurface_cone(5,12)==204.20352248333654\nassert lateralsurface_cone(10,15)==566.3586699569488\nassert lateralsurface_cone(19,17)==1521.8090132193388\n"
+  },
+  {
+    "number": 732,
+    "signature": "def replace_specialchar(text):",
+    "description": "Write a function to replace all occurrences of spaces, commas, or dots with a colon.",
+    "tests": "from solution import replace_specialchar\nassert replace_specialchar('Python language, Programming language.')==('Python:language::Programming:language:')\nassert replace_specialchar('a b c,d e f')==('a:b:c:d:e:f')\nassert replace_specialchar('ram reshma,ram rahim')==('ram:reshma:ram:rahim')\n"
+  },
+  {
+    "number": 733,
+    "signature": "def find_first_occurrence(A, x):",
+    "description": "Write a function to find the index of the first occurrence of a given number in a sorted array.",
+    "tests": "from solution import find_first_occurrence\nassert find_first_occurrence([2, 5, 5, 5, 6, 6, 8, 9, 9, 9], 5) == 1\nassert find_first_occurrence([2, 3, 5, 5, 6, 6, 8, 9, 9, 9], 5) == 2\nassert find_first_occurrence([2, 4, 1, 5, 6, 6, 8, 9, 9, 9], 6) == 4\n"
+  },
+  {
+    "number": 734,
+    "signature": "def sum_Of_Subarray_Prod(arr):",
+    "description": "Write a python function to find sum of products of all possible sublists of a given list.",
+    "tests": "from solution import sum_Of_Subarray_Prod\nassert sum_Of_Subarray_Prod([1,2,3]) == 20\nassert sum_Of_Subarray_Prod([1,2]) == 5\nassert sum_Of_Subarray_Prod([1,2,3,4]) == 84\n"
+  },
+  {
+    "number": 735,
+    "signature": "def toggle_middle_bits(n):",
+    "description": "Write a python function to toggle bits of the number except the first and the last bit.",
+    "tests": "from solution import toggle_middle_bits\nassert toggle_middle_bits(9) == 15\nassert toggle_middle_bits(10) == 12\nassert toggle_middle_bits(11) == 13\nassert toggle_middle_bits(0b1000001) == 0b1111111\nassert toggle_middle_bits(0b1001101) == 0b1110011\n"
+  },
+  {
+    "number": 736,
+    "signature": "def left_insertion(a, x):",
+    "description": "Write a function to locate the left insertion point for a specified value in sorted order.",
+    "tests": "from solution import left_insertion\nassert left_insertion([1,2,4,5],6)==4\nassert left_insertion([1,2,4,5],3)==2\nassert left_insertion([1,2,4,5],7)==4\n"
+  },
+  {
+    "number": 737,
+    "signature": "def check_str(string):",
+    "description": "Write a function to check whether the given string is starting with a vowel or not using regex.",
+    "tests": "from solution import check_str\nassert check_str(\"annie\")\nassert not check_str(\"dawood\")\nassert check_str(\"Else\")\n"
+  },
+  {
+    "number": 738,
+    "signature": "def geometric_sum(n):",
+    "description": "Write a function to calculate the geometric sum of n-1.",
+    "tests": "from solution import geometric_sum\nassert geometric_sum(7) == 1.9921875\nassert geometric_sum(4) == 1.9375\nassert geometric_sum(8) == 1.99609375\n"
+  },
+  {
+    "number": 739,
+    "signature": "def find_Index(n):",
+    "description": "Write a python function to find the index of smallest triangular number with n digits.",
+    "tests": "from solution import find_Index\nassert find_Index(2) == 4\nassert find_Index(3) == 14\nassert find_Index(4) == 45\n"
+  },
+  {
+    "number": 740,
+    "signature": "def tuple_to_dict(test_tup):",
+    "description": "Write a function to convert the given tuple to a key-value dictionary using adjacent elements.",
+    "tests": "from solution import tuple_to_dict\nassert tuple_to_dict((1, 5, 7, 10, 13, 5)) == {1: 5, 7: 10, 13: 5}\nassert tuple_to_dict((1, 2, 3, 4, 5, 6)) == {1: 2, 3: 4, 5: 6}\nassert tuple_to_dict((7, 8, 9, 10, 11, 12)) == {7: 8, 9: 10, 11: 12}\n"
+  },
+  {
+    "number": 741,
+    "signature": "def all_Characters_Same(s):",
+    "description": "Write a python function to check whether all the characters are same or not.",
+    "tests": "from solution import all_Characters_Same\nassert all_Characters_Same(\"python\") == False\nassert all_Characters_Same(\"aaa\") == True\nassert all_Characters_Same(\"data\") == False\n"
+  },
+  {
+    "number": 742,
+    "signature": "def area_tetrahedron(side):",
+    "description": "Write a function to caluclate the area of a tetrahedron.",
+    "tests": "from solution import area_tetrahedron\nassert area_tetrahedron(3)==15.588457268119894\nassert area_tetrahedron(20)==692.8203230275509\nassert area_tetrahedron(10)==173.20508075688772\n"
+  },
+  {
+    "number": 743,
+    "signature": "def rotate_right(list, m):",
+    "description": "Write a function to rotate a given list by specified number of items to the right direction.",
+    "tests": "from solution import rotate_right\nassert rotate_right([1, 2, 3, 4, 5, 6, 7, 8, 9, 10],3)==[8, 9, 10, 1, 2, 3, 4, 5, 6, 7]\nassert rotate_right([1, 2, 3, 4, 5, 6, 7, 8, 9, 10],2)==[9, 10, 1, 2, 3, 4, 5, 6, 7, 8]\nassert rotate_right([1, 2, 3, 4, 5, 6, 7, 8, 9, 10],5)==[6, 7, 8, 9, 10, 1, 2, 3, 4, 5]\n"
+  },
+  {
+    "number": 744,
+    "signature": "def check_none(test_tup):",
+    "description": "Write a function to check if the given tuple has any none value or not.",
+    "tests": "from solution import check_none\nassert check_none((10, 4, 5, 6, None)) == True\nassert check_none((7, 8, 9, 11, 14)) == False\nassert check_none((1, 2, 3, 4, None)) == True\n"
+  },
+  {
+    "number": 745,
+    "signature": "def divisible_by_digits(startnum, endnum):",
+    "description": "Write a function to find numbers within a given range from startnum ti endnum where every number is divisible by every digit it contains.",
+    "tests": "from solution import divisible_by_digits\nassert divisible_by_digits(1,22)==[1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 15, 22]\nassert divisible_by_digits(1,15)==[1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 15]\nassert divisible_by_digits(20,25)==[22, 24]\n"
+  },
+  {
+    "number": 746,
+    "signature": "def sector_area(r, a):",
+    "description": "Write a function to find area of a sector. The function takes the radius and angle as inputs. Function should return None if the angle is larger than 360 degrees.",
+    "tests": "from solution import sector_area\nassert sector_area(4,45)==6.283185307179586\nassert sector_area(9,45)==31.808625617596654\nassert sector_area(9,361)==None\n"
+  },
+  {
+    "number": 747,
+    "signature": "def lcs_of_three(X, Y, Z):",
+    "description": "Write a function to find the longest common subsequence for the given three string sequence.",
+    "tests": "from solution import lcs_of_three\nassert lcs_of_three('AGGT12', '12TXAYB', '12XBA') == 2\nassert lcs_of_three('Reels', 'Reelsfor', 'ReelsforReels') == 5\nassert lcs_of_three('abcd1e2', 'bc12ea', 'bd1ea') == 3\n"
+  },
+  {
+    "number": 748,
+    "signature": "def capital_words_spaces(str1):",
+    "description": "Write a function to put spaces between words starting with capital letters in a given string.",
+    "tests": "from solution import capital_words_spaces\nassert capital_words_spaces(\"Python\") == 'Python'\nassert capital_words_spaces(\"PythonProgrammingExamples\") == 'Python Programming Examples'\nassert capital_words_spaces(\"GetReadyToBeCodingFreak\") == 'Get Ready To Be Coding Freak'\n"
+  },
+  {
+    "number": 749,
+    "signature": "def sort_numeric_strings(nums_str):",
+    "description": "Write a function to sort a given list of strings of numbers numerically.",
+    "tests": "from solution import sort_numeric_strings\nassert sort_numeric_strings( ['4','12','45','7','0','100','200','-12','-500'])==[-500, -12, 0, 4, 7, 12, 45, 100, 200]\nassert sort_numeric_strings(['2','3','8','4','7','9','8','2','6','5','1','6','1','2','3','4','6','9','1','2'])==[1, 1, 1, 2, 2, 2, 2, 3, 3, 4, 4, 5, 6, 6, 6, 7, 8, 8, 9, 9]\nassert sort_numeric_strings(['1','3','5','7','1', '3','13', '15', '17','5', '7 ','9','1', '11'])==[1, 1, 1, 3, 3, 5, 5, 7, 7, 9, 11, 13, 15, 17]\n"
+  },
+  {
+    "number": 750,
+    "signature": "def add_tuple(test_list, test_tup):",
+    "description": "Write a function to add the given tuple to the given list.",
+    "tests": "from solution import add_tuple\nassert add_tuple([5, 6, 7], (9, 10)) == [5, 6, 7, 9, 10]\nassert add_tuple([6, 7, 8], (10, 11)) == [6, 7, 8, 10, 11]\nassert add_tuple([7, 8, 9], (11, 12)) == [7, 8, 9, 11, 12]\n"
+  },
+  {
+    "number": 751,
+    "signature": "def check_min_heap(arr):",
+    "description": "Write a function to check if the given array represents min heap or not.",
+    "tests": "from solution import check_min_heap\nassert check_min_heap([1, 2, 3, 4, 5, 6]) == True\nassert check_min_heap([2, 3, 4, 5, 10, 15]) == True\nassert check_min_heap([2, 10, 4, 5, 3, 15]) == False\n"
+  },
+  {
+    "number": 752,
+    "signature": "def jacobsthal_num(n):",
+    "description": "Write a function to find the nth jacobsthal number.",
+    "tests": "from solution import jacobsthal_num\nassert jacobsthal_num(5) == 11\nassert jacobsthal_num(2) == 1\nassert jacobsthal_num(4) == 5\nassert jacobsthal_num(13) == 2731\n"
+  },
+  {
+    "number": 753,
+    "signature": "def min_k(test_list, K):",
+    "description": "Write a function to find minimum k records from tuple list.",
+    "tests": "from solution import min_k\nassert min_k([('Manjeet', 10), ('Akshat', 4), ('Akash', 2), ('Nikhil', 8)], 2) == [('Akash', 2), ('Akshat', 4)]\nassert min_k([('Sanjeev', 11), ('Angat', 5), ('Akash', 3), ('Nepin', 9)], 3) == [('Akash', 3), ('Angat', 5), ('Nepin', 9)]\nassert min_k([('tanmay', 14), ('Amer', 11), ('Ayesha', 9), ('SKD', 16)], 1) == [('Ayesha', 9)]\n"
+  },
+  {
+    "number": 754,
+    "signature": "def extract_index_list(l1, l2, l3):",
+    "description": "We say that an element is common for lists l1, l2, l3 if it appears in all three lists under the same index. Write a function to find common elements from three lists. The function should return a list.",
+    "tests": "from solution import extract_index_list\nassert extract_index_list([1, 1, 3, 4, 5, 6, 7],[0, 1, 2, 3, 4, 5, 7],[0, 1, 2, 3, 4, 5, 7])==[1, 7]\nassert extract_index_list([1, 1, 3, 4, 5, 6, 7],[0, 1, 2, 3, 4, 6, 5],[0, 1, 2, 3, 4, 6, 7])==[1, 6]\nassert extract_index_list([1, 1, 3, 4, 6, 5, 6],[0, 1, 2, 3, 4, 5, 7],[0, 1, 2, 3, 4, 5, 7])==[1, 5]\nassert extract_index_list([1, 2, 3, 4, 6, 6, 6],[0, 1, 2, 3, 4, 5, 7],[0, 1, 2, 3, 4, 5, 7])==[]\n"
+  },
+  {
+    "number": 755,
+    "signature": "def second_smallest(numbers):",
+    "description": "Write a function to find the second smallest number in a list.",
+    "tests": "from solution import second_smallest\nassert second_smallest([1, 2, -8, -2, 0, -2])==-2\nassert second_smallest([1, 1, -0.5, 0, 2, -2, -2])==-0.5\nassert second_smallest([2,2])==None\nassert second_smallest([2,2,2])==None\n"
+  },
+  {
+    "number": 756,
+    "signature": "def text_match_zero_one(text):",
+    "description": "Write a function that matches a string that has an 'a' followed by one or more 'b's.",
+    "tests": "from solution import text_match_zero_one\nassert text_match_zero_one(\"ac\")==False\nassert text_match_zero_one(\"dc\")==False\nassert text_match_zero_one(\"abbbba\")==True\nassert text_match_zero_one(\"dsabbbba\")==True\nassert text_match_zero_one(\"asbbbba\")==False\nassert text_match_zero_one(\"abaaa\")==True\n"
+  },
+  {
+    "number": 757,
+    "signature": "def count_reverse_pairs(test_list):",
+    "description": "Write a function to count the pairs of reverse strings in the given string list.",
+    "tests": "from solution import count_reverse_pairs\nassert count_reverse_pairs([\"julia\", \"best\", \"tseb\", \"for\", \"ailuj\"])== 2\nassert count_reverse_pairs([\"geeks\", \"best\", \"for\", \"skeeg\"]) == 1\nassert count_reverse_pairs([\"makes\", \"best\", \"sekam\", \"for\", \"rof\"]) == 2\n"
+  },
+  {
+    "number": 758,
+    "signature": "def unique_sublists(list1):",
+    "description": "Write a function to count lists within a list. The function should return a dictionary where every list is converted to a tuple and the value of such tuple is the number of its occurencies in the original list.",
+    "tests": "from solution import unique_sublists\nassert unique_sublists([[1, 3], [5, 7], [1, 3], [13, 15, 17], [5, 7], [9, 11]] )=={(1, 3): 2, (5, 7): 2, (13, 15, 17): 1, (9, 11): 1}\nassert unique_sublists([['green', 'orange'], ['black'], ['green', 'orange'], ['white']])=={('green', 'orange'): 2, ('black',): 1, ('white',): 1}\nassert unique_sublists([[10, 20, 30, 40], [60, 70, 50, 50], [90, 100, 200]])=={(10, 20, 30, 40): 1, (60, 70, 50, 50): 1, (90, 100, 200): 1}\nassert unique_sublists([['john']])=={('john',): 1}\n"
+  },
+  {
+    "number": 759,
+    "signature": "def is_decimal(num):",
+    "description": "Write a function to check whether a given string is a decimal number with a precision of 2.",
+    "tests": "from solution import is_decimal\nassert is_decimal('123.11')==True\nassert is_decimal('e666.86')==False\nassert is_decimal('3.124587')==False\nassert is_decimal('1.11')==True\nassert is_decimal('1.1.11')==False\n"
+  },
+  {
+    "number": 760,
+    "signature": "def unique_Element(arr):",
+    "description": "Write a python function to check whether a list of numbers contains only one distinct element or not.",
+    "tests": "from solution import unique_Element\nassert unique_Element([1,1,1]) == True\nassert unique_Element([1,2,1,2]) == False\nassert unique_Element([1,2,3,4,5]) == False\n"
+  },
+  {
+    "number": 762,
+    "signature": "def check_monthnumber_number(monthnum3):",
+    "description": "Write a function to check whether the given month number contains 30 days or not. Months are given as number from 1 to 12.",
+    "tests": "from solution import check_monthnumber_number\nassert check_monthnumber_number(6)==True\nassert check_monthnumber_number(2)==False\nassert check_monthnumber_number(12)==False\n"
+  },
+  {
+    "number": 763,
+    "signature": "def find_min_diff(arr, n):",
+    "description": "Write a python function to find the minimum difference between any two elements in a given array.",
+    "tests": "from solution import find_min_diff\nassert find_min_diff((1,5,3,19,18,25),6) == 1\nassert find_min_diff((4,3,2,6),4) == 1\nassert find_min_diff((30,5,20,9),4) == 4\n"
+  },
+  {
+    "number": 764,
+    "signature": "def number_ctr(str):",
+    "description": "Write a python function to count number of digits in a given string.",
+    "tests": "from solution import number_ctr\nassert number_ctr('program2bedone') == 1\nassert number_ctr('3wonders') == 1\nassert number_ctr('123') == 3\nassert number_ctr('3wond-1ers2') == 3\n"
+  },
+  {
+    "number": 765,
+    "signature": "def is_polite(n):",
+    "description": "Write a function to find nth polite number.",
+    "tests": "from solution import is_polite\nassert is_polite(7) == 11\nassert is_polite(4) == 7\nassert is_polite(9) == 13\n"
+  },
+  {
+    "number": 766,
+    "signature": "def pair_wise(l1):",
+    "description": "Write a function to return a list of all pairs of consecutive items in a given list.",
+    "tests": "from solution import pair_wise\nassert pair_wise([1,1,2,3,3,4,4,5])==[(1, 1), (1, 2), (2, 3), (3, 3), (3, 4), (4, 4), (4, 5)]\nassert pair_wise([1,5,7,9,10])==[(1, 5), (5, 7), (7, 9), (9, 10)]\nassert pair_wise([5,1,9,7,10])==[(5, 1), (1, 9), (9, 7), (7, 10)]\nassert pair_wise([1,2,3,4,5,6,7,8,9,10])==[(1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (7, 8), (8, 9), (9, 10)]\n"
+  },
+  {
+    "number": 767,
+    "signature": "def get_pairs_count(arr, sum):",
+    "description": "Write a python function to count the number of pairs whose sum is equal to ‘sum’. The funtion gets as input a list of numbers and the sum,",
+    "tests": "from solution import get_pairs_count\nassert get_pairs_count([1,1,1,1],2) == 6\nassert get_pairs_count([1,5,7,-1,5],6) == 3\nassert get_pairs_count([1,-2,3],1) == 1\nassert get_pairs_count([-1,-2,3],-3) == 1\n"
+  },
+  {
+    "number": 769,
+    "signature": "def Diff(li1, li2):",
+    "description": "Write a python function to get the difference between two lists.",
+    "tests": "from solution import Diff\nassert (Diff([10, 15, 20, 25, 30, 35, 40], [25, 40, 35])) == [10, 20, 30, 15]\nassert (Diff([1,2,3,4,5], [6,7,1])) == [2,3,4,5,6,7]\nassert (Diff([1,2,3], [6,7,1])) == [2,3,6,7]\n"
+  },
+  {
+    "number": 770,
+    "signature": "def odd_num_sum(n):",
+    "description": "Write a python function to find the sum of fourth power of first n odd natural numbers.",
+    "tests": "from solution import odd_num_sum\nassert odd_num_sum(2) == 82\nassert odd_num_sum(3) == 707\nassert odd_num_sum(4) == 3108\n"
+  },
+  {
+    "number": 771,
+    "signature": "def check_expression(exp):",
+    "description": "Write a function to check if the given expression is balanced or not.",
+    "tests": "from solution import check_expression\nassert check_expression(\"{()}[{}]\") == True\nassert check_expression(\"{()}[{]\") == False\nassert check_expression(\"{()}[{}][]({})\") == True\n"
+  },
+  {
+    "number": 772,
+    "signature": "def remove_length(test_str, K):",
+    "description": "Write a function to remove all the words with k length in the given string.",
+    "tests": "from solution import remove_length\nassert remove_length('The person is most value tet', 3) == 'person is most value'\nassert remove_length('If you told me about this ok', 4) == 'If you me about ok'\nassert remove_length('Forces of darkeness is come into the play', 4) == 'Forces of darkeness is the'\n"
+  },
+  {
+    "number": 773,
+    "signature": "def occurance_substring(text, pattern):",
+    "description": "Write a function to find the occurrence and position of the substrings within a string. Return None if there is no match.",
+    "tests": "from solution import occurance_substring\nassert occurance_substring('python programming, python language','python')==('python', 0, 6)\nassert occurance_substring('python programming,programming language','programming')==('programming', 7, 18)\nassert occurance_substring('python programming,programming language','language')==('language', 31, 39)\nassert occurance_substring('c++ programming, c++ language','python')==None\n"
+  },
+  {
+    "number": 775,
+    "signature": "def odd_position(nums):",
+    "description": "Write a python function to check whether every odd index contains odd numbers of a given list.",
+    "tests": "from solution import odd_position\nassert odd_position([2,1,4,3,6,7,6,3]) == True\nassert odd_position([4,1,2]) == True\nassert odd_position([1,2,3]) == False\n"
+  },
+  {
+    "number": 776,
+    "signature": "def count_vowels(test_str):",
+    "description": "Write a function to count those characters which have vowels as their neighbors in the given string.",
+    "tests": "from solution import count_vowels\nassert count_vowels('bestinstareels') == 7\nassert count_vowels('partofthejourneyistheend') == 12\nassert count_vowels('amazonprime') == 5\n"
+  },
+  {
+    "number": 777,
+    "signature": "def find_sum(arr):",
+    "description": "Write a python function to find the sum of non-repeated elements in a given list.",
+    "tests": "from solution import find_sum\nassert find_sum([1,2,3,1,1,4,5,6]) == 21\nassert find_sum([1,10,9,4,2,10,10,45,4]) == 71\nassert find_sum([12,10,9,45,2,10,10,45,10]) == 78\n"
+  },
+  {
+    "number": 778,
+    "signature": "def pack_consecutive_duplicates(list1):",
+    "description": "Write a function to pack consecutive duplicates of a given list elements into sublists.",
+    "tests": "from solution import pack_consecutive_duplicates\nassert pack_consecutive_duplicates([0, 0, 1, 2, 3, 4, 4, 5, 6, 6, 6, 7, 8, 9, 4, 4])==[[0, 0], [1], [2], [3], [4, 4], [5], [6, 6, 6], [7], [8], [9], [4, 4]]\nassert pack_consecutive_duplicates([10, 10, 15, 19, 18, 18, 17, 26, 26, 17, 18, 10])==[[10, 10], [15], [19], [18, 18], [17], [26, 26], [17], [18], [10]]\nassert pack_consecutive_duplicates(['a', 'a', 'b', 'c', 'd', 'd'])==[['a', 'a'], ['b'], ['c'], ['d', 'd']]\n"
+  },
+  {
+    "number": 779,
+    "signature": "def unique_sublists(list1):",
+    "description": "Write a function to count the number of lists within a list. The function should return a dictionary, where every list is turned to a tuple, and the value of the tuple is the number of its occurrences.",
+    "tests": "from solution import unique_sublists\nassert unique_sublists([[1, 3], [5, 7], [1, 3], [13, 15, 17], [5, 7], [9, 11]])=={(1, 3): 2, (5, 7): 2, (13, 15, 17): 1, (9, 11): 1}\nassert unique_sublists([['green', 'orange'], ['black'], ['green', 'orange'], ['white']])=={('green', 'orange'): 2, ('black',): 1, ('white',): 1}\nassert unique_sublists([[1, 2], [3, 4], [4, 5], [6, 7]])=={(1, 2): 1, (3, 4): 1, (4, 5): 1, (6, 7): 1}\n"
+  },
+  {
+    "number": 780,
+    "signature": "def find_combinations(test_list):",
+    "description": "Write a function to find the combinations of sums with tuples in the given tuple list.",
+    "tests": "from solution import find_combinations\nassert find_combinations([(2, 4), (6, 7), (5, 1), (6, 10)]) == [(8, 11), (7, 5), (8, 14), (11, 8), (12, 17), (11, 11)]\nassert find_combinations([(3, 5), (7, 8), (6, 2), (7, 11)]) == [(10, 13), (9, 7), (10, 16), (13, 10), (14, 19), (13, 13)]\nassert find_combinations([(4, 6), (8, 9), (7, 3), (8, 12)]) == [(12, 15), (11, 9), (12, 18), (15, 12), (16, 21), (15, 15)]\n"
+  },
+  {
+    "number": 781,
+    "signature": "def count_divisors(n):",
+    "description": "Write a python function to check whether the count of divisors is even.",
+    "tests": "from solution import count_divisors\nassert count_divisors(10)\nassert not count_divisors(100)\nassert count_divisors(125)\n"
+  },
+  {
+    "number": 782,
+    "signature": "def odd_length_sum(arr):",
+    "description": "Write a python function to find the sum of all odd length subarrays.",
+    "tests": "from solution import odd_length_sum\nassert odd_length_sum([1,2,4]) == 14\nassert odd_length_sum([1,2,1,2]) == 15\nassert odd_length_sum([1,7]) == 8\n"
+  },
+  {
+    "number": 783,
+    "signature": "def rgb_to_hsv(r, g, b):",
+    "description": "Write a function to convert rgb color to hsv color.",
+    "tests": "from solution import rgb_to_hsv\nassert rgb_to_hsv(255, 255, 255)==(0, 0.0, 100.0)\nassert rgb_to_hsv(0, 215, 0)==(120.0, 100.0, 84.31372549019608)\nassert rgb_to_hsv(10, 215, 110)==(149.26829268292684, 95.34883720930233, 84.31372549019608)\n"
+  },
+  {
+    "number": 784,
+    "signature": "def mul_even_odd(list1):",
+    "description": "Write a function to find the product of first even and odd number of a given list.",
+    "tests": "from solution import mul_even_odd\nassert mul_even_odd([1,3,5,7,4,1,6,8])==4\nassert mul_even_odd([1,2,3,4,5,6,7,8,9,10])==2\nassert mul_even_odd([1,5,7,9,10])==10\n"
+  },
+  {
+    "number": 785,
+    "signature": "def tuple_str_int(test_str):",
+    "description": "Write a function to convert tuple string to integer tuple.",
+    "tests": "from solution import tuple_str_int\nassert tuple_str_int(\"(7, 8, 9)\") == (7, 8, 9)\nassert tuple_str_int(\"(1, 2, 3)\") == (1, 2, 3)\nassert tuple_str_int(\"(4, 5, 6)\") == (4, 5, 6)\nassert tuple_str_int(\"(7, 81, 19)\") == (7, 81, 19)\n"
+  },
+  {
+    "number": 786,
+    "signature": "def right_insertion(a, x):",
+    "description": "Write a function to locate the right insertion point for a specified value in sorted order.",
+    "tests": "from solution import right_insertion\nassert right_insertion([1,2,4,5],6)==4\nassert right_insertion([1,2,4,5],3)==2\nassert right_insertion([1,2,4,5],7)==4\n"
+  },
+  {
+    "number": 787,
+    "signature": "def text_match_three(text):",
+    "description": "Write a function that matches a string that has an a followed by three 'b'.",
+    "tests": "from solution import text_match_three\nassert not text_match_three(\"ac\")\nassert not text_match_three(\"dc\")\nassert text_match_three(\"abbbba\")\nassert text_match_three(\"caacabbbba\")\n"
+  },
+  {
+    "number": 788,
+    "signature": "def new_tuple(test_list, test_str):",
+    "description": "Write a function to create a new tuple from the given string and list.",
+    "tests": "from solution import new_tuple\nassert new_tuple([\"WEB\", \"is\"], \"best\") == ('WEB', 'is', 'best')\nassert new_tuple([\"We\", \"are\"], \"Developers\") == ('We', 'are', 'Developers')\nassert new_tuple([\"Part\", \"is\"], \"Wrong\") == ('Part', 'is', 'Wrong')\n"
+  },
+  {
+    "number": 790,
+    "signature": "def even_position(nums):",
+    "description": "Write a python function to check whether every even index contains even numbers of a given list.",
+    "tests": "from solution import even_position\nassert even_position([3,2,1]) == False\nassert even_position([1,2,3]) == False\nassert even_position([2,1,4]) == True\n"
+  },
+  {
+    "number": 791,
+    "signature": "def remove_nested(test_tup):",
+    "description": "Write a function to remove tuples from the given tuple.",
+    "tests": "from solution import remove_nested\nassert remove_nested((1, 5, 7, (4, 6), 10)) == (1, 5, 7, 10)\nassert remove_nested((2, 6, 8, (5, 7), 11)) == (2, 6, 8, 11)\nassert remove_nested((3, 7, 9, (6, 8), 12)) == (3, 7, 9, 12)\nassert remove_nested((3, 7, 9, (6, 8), (5,12), 12)) == (3, 7, 9, 12)\n"
+  },
+  {
+    "number": 792,
+    "signature": "def count_list(input_list):",
+    "description": "Write a python function to count the number of lists in a given number of lists.",
+    "tests": "from solution import count_list\nassert count_list([[1, 3], [5, 7], [9, 11], [13, 15, 17]]) == 4\nassert count_list([[1,2],[2,3],[4,5]]) == 3\nassert count_list([[1,0],[2,0]]) == 2\n"
+  },
+  {
+    "number": 793,
+    "signature": "def last(arr, x):",
+    "description": "Write a python function to find the last position of an element in a sorted array.",
+    "tests": "from solution import last\nassert last([1,2,3],1) == 0\nassert last([1,1,1,2,3,4],1) == 2\nassert last([2,3,2,3,6,8,9],3) == 3\n"
+  },
+  {
+    "number": 794,
+    "signature": "def text_starta_endb(text):",
+    "description": "Write a function that matches a string that has an 'a' followed by anything, ending in 'b'.",
+    "tests": "from solution import text_starta_endb\nassert text_starta_endb(\"aabbbb\")\nassert not text_starta_endb(\"aabAbbbc\")\nassert not text_starta_endb(\"accddbbjjj\")\n"
+  },
+  {
+    "number": 796,
+    "signature": "def return_sum(dict):",
+    "description": "Write function to find the sum of all items in the given dictionary.",
+    "tests": "from solution import return_sum\nassert return_sum({'a': 100, 'b':200, 'c':300}) == 600\nassert return_sum({'a': 25, 'b':18, 'c':45}) == 88\nassert return_sum({'a': 36, 'b':39, 'c':49}) == 124\n"
+  },
+  {
+    "number": 797,
+    "signature": "def sum_in_range(l, r):",
+    "description": "Write a python function to find the sum of all odd natural numbers within the range l and r.",
+    "tests": "from solution import sum_in_range\nassert sum_in_range(2,5) == 8\nassert sum_in_range(5,7) == 12\nassert sum_in_range(7,13) == 40\n"
+  },
+  {
+    "number": 798,
+    "signature": "def _sum(arr):",
+    "description": "Write a python function to find the sum of an array.",
+    "tests": "from solution import _sum\nassert _sum([1, 2, 3]) == 6\nassert _sum([15, 12, 13, 10]) == 50\nassert _sum([0, 1, 2]) == 3\n"
+  },
+  {
+    "number": 799,
+    "signature": "def left_rotate(n, d):",
+    "description": "Write a function to that rotate left bits by d bits a given number. We assume that the number is 32 bit.",
+    "tests": "from solution import left_rotate\nassert left_rotate(16,2) == 64\nassert left_rotate(10,2) == 40\nassert left_rotate(99,3) == 792\nassert left_rotate(99,3) == 792\nassert left_rotate(0b0001,3) == 0b1000\nassert left_rotate(0b0101,3) == 0b101000\nassert left_rotate(0b11101,3) == 0b11101000\n"
+  },
+  {
+    "number": 800,
+    "signature": "def remove_all_spaces(text):",
+    "description": "Write a function to remove all whitespaces from a string.",
+    "tests": "from solution import remove_all_spaces\nassert remove_all_spaces('python  program')==('pythonprogram')\nassert remove_all_spaces('python   programming    language')==('pythonprogramminglanguage')\nassert remove_all_spaces('python                     program')==('pythonprogram')\nassert remove_all_spaces('   python                     program')=='pythonprogram'\n"
+  },
+  {
+    "number": 801,
+    "signature": "def test_three_equal(x, y, z):",
+    "description": "Write a python function to count the number of equal numbers from three given integers.",
+    "tests": "from solution import test_three_equal\nassert test_three_equal(1,1,1) == 3\nassert test_three_equal(-1,-2,-3) == 0\nassert test_three_equal(1,2,2) == 2\n"
+  },
+  {
+    "number": 802,
+    "signature": "def count_rotation(arr):",
+    "description": "Write a python function to count the number of rotations required to generate a sorted array.",
+    "tests": "from solution import count_rotation\nassert count_rotation([3,2,1]) == 1\nassert count_rotation([4,5,1,2,3]) == 2\nassert count_rotation([7,8,9,1,2,3]) == 3\nassert count_rotation([1,2,3]) == 0\nassert count_rotation([1,3,2]) == 2\n"
+  },
+  {
+    "number": 803,
+    "signature": "def is_perfect_square(n):",
+    "description": "Write a function to check whether the given number is a perfect square or not.",
+    "tests": "from solution import is_perfect_square\nassert not is_perfect_square(10)\nassert is_perfect_square(36)\nassert not is_perfect_square(14)\nassert is_perfect_square(14*14)\nassert not is_perfect_square(125)\nassert is_perfect_square(125*125)\n"
+  },
+  {
+    "number": 804,
+    "signature": "def is_product_even(arr):",
+    "description": "Write a function to check whether the product of numbers in a list is even or not.",
+    "tests": "from solution import is_product_even\nassert is_product_even([1,2,3])\nassert is_product_even([1,2,1,4])\nassert not is_product_even([1,1])\n"
+  },
+  {
+    "number": 805,
+    "signature": "def max_sum_list(lists):",
+    "description": "Write a function that returns the list in a list of lists whose sum of elements is the highest.",
+    "tests": "from solution import max_sum_list\nassert max_sum_list([[1,2,3], [4,5,6], [10,11,12], [7,8,9]])==[10, 11, 12]\nassert max_sum_list([[3,2,1], [6,5,4], [12,11,10]])==[12,11,10]\nassert max_sum_list([[2,3,1]])==[2,3,1]\n"
+  },
+  {
+    "number": 806,
+    "signature": "def max_run_uppercase(test_str):",
+    "description": "Write a function to find maximum run of uppercase characters in the given string.",
+    "tests": "from solution import max_run_uppercase\nassert max_run_uppercase('GeMKSForGERksISBESt') == 5\nassert max_run_uppercase('PrECIOusMOVemENTSYT') == 6\nassert max_run_uppercase('GooGLEFluTTER') == 4\n"
+  },
+  {
+    "number": 807,
+    "signature": "def first_odd(nums):",
+    "description": "Write a python function to find the first odd number in a given list of numbers.",
+    "tests": "from solution import first_odd\nassert first_odd([1,3,5]) == 1\nassert first_odd([2,4,1,3]) == 1\nassert first_odd ([8,9,1]) == 9\n"
+  },
+  {
+    "number": 808,
+    "signature": "def check_K(test_tup, K):",
+    "description": "Write a function to check if the given tuples contain the k or not.",
+    "tests": "from solution import check_K\nassert check_K((10, 4, 5, 6, 8), 6) == True\nassert check_K((1, 2, 3, 4, 5, 6), 7) == False\nassert check_K((7, 8, 9, 44, 11, 12), 11) == True\n"
+  },
+  {
+    "number": 809,
+    "signature": "def check_smaller(test_tup1, test_tup2):",
+    "description": "Write a function to check if each element of second tuple is smaller than its corresponding element in the first tuple.",
+    "tests": "from solution import check_smaller\nassert check_smaller((1, 2, 3), (2, 3, 4)) == False\nassert check_smaller((4, 5, 6), (3, 4, 5)) == True\nassert check_smaller((11, 12, 13), (10, 11, 12)) == True\n"
+  }
+]

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <title>Rivet</title>
+  <link rel="icon" href="rivet.svg" type="image/svg+xml">
+  <link rel="preload" href="inter-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="app.css">
+  <script defer src="app.js"></script>
+</head>
+<body data-view="task">
+  <header class="topbar">
+    <div class="identity">
+      <h1><img src="rivet.svg" alt="" width="27" height="27"><span>Rivet</span></h1>
+      <span class="divider"></span>
+      <button id="folder" title="Открыть папку (Ctrl+O)" aria-label="Открыть папку">
+        <i data-icon="FolderOpen"></i><span id="project">Открыть папку</span><i data-icon="ChevronDown"></i>
+      </button>
+    </div>
+    <nav class="views" aria-label="Рабочая область">
+      <button id="toggle-agent" aria-controls="agent" title="К задаче (Ctrl+I)" aria-pressed="true"><i data-icon="SquareTerminal"></i>Задача</button>
+      <button id="view-code" aria-controls="center" title="Открыть редактор (Ctrl+E)" aria-pressed="false"><i data-icon="CodeXml"></i>Код</button>
+    </nav>
+    <div class="layout-tools">
+      <button id="find-file" class="icon" title="Найти файл (Ctrl+P)" aria-label="Найти файл"><i data-icon="Search"></i></button>
+      <button id="refresh" class="icon" title="Обновить проект"><i data-icon="RefreshCw"></i></button>
+      <button id="toggle-files" class="icon" aria-controls="files" title="Проводник (Ctrl+B)"><i data-icon="PanelLeft"></i></button>
+      <button id="toggle-panel" class="icon" aria-controls="panel" title="Вывод и изменения (Ctrl+J)"><i data-icon="PanelBottom"></i></button>
+      <button id="test-project" aria-controls="output" aria-keyshortcuts="Alt+F5" aria-label="Запустить тесты проекта" disabled><i data-icon="FlaskConical"></i><span>Тесты</span></button>
+    </div>
+  </header>
+
+  <main id="workbench">
+    <div id="backdrop" hidden></div>
+    <aside id="files" aria-label="Проводник" hidden>
+      <div class="pane-head">
+        <h2>Файлы</h2>
+        <button id="new-file" class="icon" title="Новый файл (Ctrl+Alt+N)"><i data-icon="FilePlus2"></i></button>
+        <button id="new-folder" class="icon" title="Новая папка с файлом"><i data-icon="FolderPlus"></i></button>
+      </div>
+      <nav id="tree" aria-label="Файлы проекта"></nav>
+      <button id="keys"><i data-icon="Keyboard"></i>Горячие клавиши<kbd>F1</kbd></button>
+      <div class="splitter" role="separator" aria-label="Ширина проводника" aria-orientation="vertical" tabindex="0"></div>
+    </aside>
+
+    <section id="center" aria-label="Код и результаты" hidden>
+      <div class="tabbar">
+        <div id="tabs" role="tablist" aria-label="Открытые файлы"></div>
+        <button id="add-tab" class="icon" title="Новый файл (Ctrl+Alt+N)"><i data-icon="Plus"></i></button>
+        <div class="editor-tools">
+          <button id="save" class="icon" title="Сохранить (Ctrl+S)"><i data-icon="Save"></i></button>
+          <button id="run" class="primary" aria-label="Запустить" title="Сохранить и запустить (F5)"><i data-icon="Play"></i><span>Запуск</span></button>
+        </div>
+      </div>
+      <div class="breadcrumbs" id="crumb-bar" hidden>
+        <div id="crumbs"></div>
+        <button id="search" class="icon" title="Поиск в файле (Ctrl+F)"><i data-icon="Search"></i></button>
+        <button id="wrap" class="icon" title="Перенос строк (Alt+Z)" aria-pressed="false"><i data-icon="WrapText"></i></button>
+      </div>
+      <div id="editor" role="tabpanel" hidden></div>
+      <div class="empty-editor" id="blank">
+        <img src="rivet.svg" width="52" height="52" alt="">
+        <h2 id="blank-title">Открываем проект…</h2>
+        <div id="blank-actions" hidden>
+          <button id="blank-open"><i data-icon="FileSearch"></i>Найти файл<kbd>Ctrl P</kbd></button>
+          <button id="blank-create"><i data-icon="FilePlus2"></i>Новый файл<kbd>Ctrl Alt N</kbd></button>
+          <button id="blank-folder"><i data-icon="FolderOpen"></i>Открыть папку<kbd>Ctrl O</kbd></button>
+        </div>
+      </div>
+
+      <section id="panel" aria-label="Вывод и изменения" data-mode="output" hidden>
+        <div class="splitter" role="separator" aria-label="Высота нижней панели" aria-orientation="horizontal" tabindex="0"></div>
+        <div class="pane-head">
+          <button id="output-tab" aria-pressed="true" aria-controls="output"><i data-icon="SquareTerminal"></i>Вывод</button>
+          <button id="changes-tab" aria-pressed="false" aria-controls="changes"><i data-icon="FileDiff"></i>Изменения<span id="count" hidden></span></button>
+          <div class="panel-tools">
+            <button id="copy-output" class="icon" title="Копировать вывод"><i data-icon="Copy"></i></button>
+            <button id="clear-output" class="icon" title="Очистить вывод"><i data-icon="Trash2"></i></button>
+            <button id="expand-panel" class="icon" title="Увеличить панель" aria-pressed="false"><i data-icon="Maximize2"></i></button>
+            <button id="close-panel" class="icon" title="Скрыть панель (Ctrl+J)"><i data-icon="X"></i></button>
+          </div>
+        </div>
+        <div id="output" role="log" tabindex="0"></div>
+        <div id="changes" hidden>
+          <div class="review-bar" id="review-bar" hidden>
+            <select id="diff-file" aria-label="Изменённый файл"></select>
+            <span id="diff-stats" class="stats"></span>
+            <button id="preview" aria-controls="output" hidden disabled><i data-icon="Play"></i><span>Запустить черновик</span><span class="short">Черновик</span></button>
+            <div class="review-actions">
+              <span id="review-verification" role="status"></span>
+              <button id="discard" title="Отклонить все изменения">Отклонить</button>
+              <button id="apply" class="primary" title="Применить все изменения" aria-describedby="review-verification"><i data-icon="Check"></i>Применить</button>
+            </div>
+          </div>
+          <div id="diff" tabindex="0"></div>
+        </div>
+      </section>
+    </section>
+
+    <section id="agent" aria-label="Задачи агента">
+      <div id="session-bar">
+        <button id="history" title="Перейти к задаче" hidden><i data-icon="History"></i><span></span><i data-icon="ChevronDown"></i></button>
+        <button id="undo" title="Отменить последние правки агента" disabled><i data-icon="Undo2"></i><span>Отменить запись</span></button>
+        <button id="clear-chat" title="Новый сеанс" disabled><i data-icon="SquarePen"></i><span>Новый сеанс</span></button>
+      </div>
+      <div id="conversation" tabindex="0" aria-label="Задача и ход выполнения">
+        <div id="intro">
+          <div class="emblem" aria-hidden="true">
+            <svg width="156" height="96" viewBox="0 0 156 96" fill="none">
+              <defs>
+                <path id="letter" d="M3 2h19l7 7v7l-6 5 7 9h-9L10 15h10l2-2v-2l-2-2H3zM3 12h3l4 6v12H3z"/>
+                <linearGradient id="metal" x1="0" x2="0.8" y1="0" y2="1">
+                  <stop stop-color="#ffdc9e"/><stop offset="1" stop-color="#d78a44"/>
+                </linearGradient>
+              </defs>
+              <g transform="translate(55 17) scale(1.65)" stroke="#e4a057" stroke-width=".55" stroke-linejoin="round">
+                <use href="#letter" x="-6" y="6" opacity=".24"/>
+                <use href="#letter" x="-4" y="4" opacity=".43"/>
+                <use href="#letter" x="-2" y="2" opacity=".67"/>
+                <use href="#letter" fill="url(#metal)" stroke="none"/>
+              </g>
+            </svg>
+          </div>
+          <h2>Что сделать в проекте?</h2>
+          <p>Агент подготовит черновик. Вы решите, применять ли изменения.</p>
+        </div>
+        <div id="messages" role="log" aria-label="Ход задач" hidden></div>
+      </div>
+      <button id="review-link" hidden><i data-icon="FileDiff"></i><span>Проверить черновик</span><span class="stats"></span><i data-icon="ChevronRight"></i></button>
+      <div id="composer">
+        <button id="context" aria-pressed="false" hidden></button>
+        <textarea id="prompt" rows="2" aria-label="Задача для агента" placeholder="Опишите задачу и как проверить результат…" spellcheck="false"></textarea>
+        <div class="send-row">
+          <label class="mode-field"><i data-icon="FlaskConical"></i>
+            <select id="mode" aria-label="Режим проверок" aria-describedby="mode-detail">
+              <option value="off">Без запуска кода</option>
+              <option value="check">Проверки агента</option>
+              <option value="suite">Проверки + unittest</option>
+            </select><i data-icon="ChevronDown"></i>
+          </label>
+          <button id="send" class="primary" title="Запустить задачу (Enter)" disabled><span>Запустить</span><i data-icon="ArrowUp"></i></button>
+          <button id="stop" title="Остановить (Ctrl+.)" hidden><span>Остановить</span><i data-icon="Square"></i></button>
+        </div>
+      </div>
+      <div id="composer-caption"><span id="mode-detail"></span><span id="composer-hint"></span></div>
+      <div id="suggestions">
+        <button id="inspect"><i data-icon="Bug"></i><span>Исправить ошибку</span></button>
+        <button id="tests"><i data-icon="FlaskConical"></i><span>Добавить тесты</span></button>
+        <button id="explain"><i data-icon="BookOpenText"></i><span>Разобрать проект</span></button>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span id="status" role="status"><span class="dot"></span><span id="status-label">Подключение…</span></span>
+    <button id="pending" hidden><i data-icon="FileDiff"></i>Проверить изменения</button>
+    <button id="cancel-job" hidden><i data-icon="Square"></i>Остановить</button>
+    <span id="scope"></span>
+    <span id="model"><span class="dot"></span><span id="model-name"></span></span>
+    <span id="budget" title="На один ответ модели — до 8192 выходных токенов">До 10 запросов · 4 мин</span>
+    <div id="position" hidden>
+      <button id="cursor" title="Перейти к строке (Ctrl+G)"></button>
+      <span id="indent"></span><span id="encoding">UTF-8</span><span id="eol"></span>
+      <span class="language"><i data-icon="CodeXml"></i><span id="language"></span></span>
+    </div>
+    <button id="key-help" title="Горячие клавиши (F1)"><i data-icon="Keyboard"></i></button>
+  </footer>
+
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div class="dialog-header"><h2 id="dialog-title"></h2><button class="icon" id="dialog-close" title="Закрыть (Esc)"><i data-icon="X"></i></button></div>
+    <div id="dialog-content"></div>
+    <div id="dialog-buttons"></div>
+  </dialog>
+  <div id="notice" hidden><span id="notice-text" role="alert"></span><button id="dismiss" class="icon" title="Скрыть уведомление"><i data-icon="X"></i></button></div>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "name": "rivet-opencode-client",
+  "private": true,
+  "type": "module",
+  "dependencies": {"@opencode/client": "2.6.7"}
+}

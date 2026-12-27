@@ -1,0 +1,77 @@
+{
+  "AA-Omniscience-Public-v1.1.md": {
+    "sha256": "9590db711d360aa49c1aa86a71d234a7ae1715441eca5a1c3ad594e0522d954b",
+    "size": 11649,
+    "url": "https://huggingface.co/datasets/ArtificialAnalysis/AA-Omniscience-Public-v1.1/resolve/1f9cbcec472000b28f9782205f1ef9498b45bd21/README.md"
+  },
+  "MMLU-Pro.parquet": {
+    "sha256": "0e24a191921c2f453518a537a8b2117bd137e7714d4ef1565e9ba06c1ecb9ad8",
+    "size": 4144185,
+    "url": "https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro/resolve/b189ec765aa7ed75c8acfea42df31fdae71f97be/data/test-00000-of-00001.parquet"
+  },
+  "aa-public.csv": {
+    "sha256": "f4fbdd1ddf906d16b39899f7aaf1c96375135ac8f12ab83dd1dd41997b5cc0d7",
+    "size": 78312,
+    "url": "https://huggingface.co/datasets/ArtificialAnalysis/AA-Omniscience-Public-v1.1/resolve/1f9cbcec472000b28f9782205f1ef9498b45bd21/AA-Omniscience_dataset_public.csv"
+  },
+  "aime-i.jsonl": {
+    "sha256": "b91b3c96f05d9635d2a0692b124ebe023c1ff59cb19c074275e6c4b349d0659e",
+    "size": 5764,
+    "url": "https://huggingface.co/datasets/opencompass/AIME2025/resolve/a6ad95f611d72cf628a80b58bd0432ef6638f958/aime2025-I.jsonl"
+  },
+  "aime-ii.jsonl": {
+    "sha256": "16a2dcfbbf9db1b11f8a69a3ba5e4cac73e3641b19a37e2307e9c12240bbed5e",
+    "size": 6285,
+    "url": "https://huggingface.co/datasets/opencompass/AIME2025/resolve/a6ad95f611d72cf628a80b58bd0432ef6638f958/aime2025-II.jsonl"
+  },
+  "bbeh-evaluate.py.txt": {
+    "sha256": "4b4f06e5babb015de2ba639bae995a5526182ffb5b5890af54dfcf038580eb34",
+    "size": 3701,
+    "url": "https://raw.githubusercontent.com/google-deepmind/bbeh/80d12ca916b7158f22293fcf3144f4d3d854d4be/bbeh/evaluate.py"
+  },
+  "bbeh.json": {
+    "sha256": "0ba5d1607221fcbd3a5fc2d6de69c21c43e61bc6867b47f2de2022623566d73d",
+    "size": 18646183,
+    "url": "https://huggingface.co/datasets/BBEH/bbeh/resolve/08e07a803851822c04399782ece3c4a07ce419f9/bbeh_data.json"
+  },
+  "charxiv-constants.py.txt": {
+    "sha256": "3858589acf65ec2f3f34db9b084563f52b3591ee778aa63066ee3893222e11fd",
+    "size": 22389,
+    "url": "https://raw.githubusercontent.com/princeton-nlp/CharXiv/7ebe88f78dee387691551f071abcb2b9e1a8025b/src/constants.py"
+  },
+  "charxiv.parquet": {
+    "sha256": "ed0613ac7d5c045ac30a63d78529217bf267218948170a2b26ec37eaeea1605d",
+    "size": 66796186,
+    "url": "https://huggingface.co/datasets/princeton-nlp/CharXiv/resolve/f441eb632fc62f6f777830a0f47619e6e86459b0/val.parquet"
+  },
+  "ifeval-evaluation_lib.py.txt": {
+    "sha256": "35decc06000718487f44d7deafa6d3f48a8ec0886281edf40162c0265b7d248c",
+    "size": 6984,
+    "url": "https://raw.githubusercontent.com/google-research/google-research/b58316bfe718ba898b4a6f332624186b17140061/instruction_following_eval/evaluation_lib.py"
+  },
+  "ifeval-instructions.py.txt": {
+    "sha256": "60e086f5342a03ce8e18b64bbcccf86308f523c08aa826707a562150a52f3edf",
+    "size": 55162,
+    "url": "https://raw.githubusercontent.com/google-research/google-research/b58316bfe718ba898b4a6f332624186b17140061/instruction_following_eval/instructions.py"
+  },
+  "ifeval-instructions_registry.py.txt": {
+    "sha256": "ec92d72c264f6d906978613085db262356174300370a3fffe6fefd5969ce9cfc",
+    "size": 7240,
+    "url": "https://raw.githubusercontent.com/google-research/google-research/b58316bfe718ba898b4a6f332624186b17140061/instruction_following_eval/instructions_registry.py"
+  },
+  "ifeval-instructions_util.py.txt": {
+    "sha256": "a73797261eee5bf447e279d82a2b700b1bdd3cb1193412dbab1270a85832bc6b",
+    "size": 19538,
+    "url": "https://raw.githubusercontent.com/google-research/google-research/b58316bfe718ba898b4a6f332624186b17140061/instruction_following_eval/instructions_util.py"
+  },
+  "ifeval-official.jsonl": {
+    "sha256": "67ffeee0fcb87c317c5b08a2de85557b4a7e96ada6178aa645b4954fe4b53d49",
+    "size": 207111,
+    "url": "https://raw.githubusercontent.com/google-research/google-research/b58316bfe718ba898b4a6f332624186b17140061/instruction_following_eval/data/input_data.jsonl"
+  },
+  "punkt_tab.zip": {
+    "sha256": "e57f64187974277726a3417ca6f181ec5403676c717672eef6a748a7b20e0106",
+    "size": 4319076,
+    "url": "https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/tokenizers/punkt_tab.zip"
+  }
+}

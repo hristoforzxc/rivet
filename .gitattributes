@@ -1,0 +1,5 @@
+# Preserve exact bytes of the measured client and pinned benchmark data.
+* -text
+*.woff2 binary
+*.png binary
+*.jpg binary

@@ -1,0 +1,725 @@
+{
+  "model": "gpt-6.2-sol",
+  "provider": "hollowapi.cv",
+  "sent_effort": null,
+  "budget": {
+    "seconds": 240,
+    "calls": 10,
+    "output_per_call": 8192,
+    "concurrency": 1
+  },
+  "clients": {
+    "rivet": "Rivet 0.12.0",
+    "baseline": "Rivet 0.11.0",
+    "freehand": "FreeHand 0.1.5",
+    "opencode": "OpenCode 2.4.5"
+  },
+  "client_sha256": "965211ed781ef6872709c33616de4a2bcab55d7edb9bd90e2e0581d30b740c1d",
+  "core": {
+    "rivet/__init__.py": "d5a69fe0fe93287bee121fe5dd876d81ea3896dae94691d8dd3dd17a96b5e75b",
+    "rivet/agent.py": "6cfae7365d235b457eeedcaea0193315e5a042489a9467a47d39f1a917585591",
+    "rivet/evidence.py": "d7d49cda4168647f32a722d634b3b5124d510d513a3e2bd87639dd6397de34f8",
+    "rivet/grid_assembly.py": "ab683cf79ee060339378105e18538136984606280e41e8565983ed545580fb67",
+    "rivet/grid_clues.py": "a8d60f53d87c9e6faf7cc9a34ee4ddd6afbd4d46707420f43e850fdd266e4447",
+    "rivet/grid_completion.py": "9857a7d82e02f4b0a17ca63caf26840fc7c602cc81d07f69004f1345613637be",
+    "rivet/grid_composition.py": "376993134fda5d2fe33ab02793e4597417da19b298862d44d75447aa52a0fe41",
+    "rivet/grid_counts.py": "549f4bd102129d225a35b9472cc76a5261f768395c32a14f5d4409de2dde3c28",
+    "rivet/grid_dynamics.py": "ce3918da27e2379ef34a9975f935977aebda46f20cb38b500fa61ca9bd22d2c3",
+    "rivet/grid_extension_copies.py": "337c6fda1d72b02852c19cb79b0cf34d46ddac3dcbf27ae9c1a34250c2fb0a9b",
+    "rivet/grid_extension_lines.py": "09efbd52cbf1793be3c3ae71f8a980535123da67edf6f955c823123ef24bd964",
+    "rivet/grid_extension_masks.py": "1325898ded2f26b121123aab033843d2eb36d3a1e3c51a5f4da791283dd7980e",
+    "rivet/grid_extension_paths.py": "42681b1065cbdfb6b07d10407c4239ff4683e5324bf63495bad3f2788a87f36c",
+    "rivet/grid_extension_routes.py": "e671cf481e38a6daeab5df5369c57bebf389781d4a89b2e5d70d3641edb52710",
+    "rivet/grid_extension_tiles.py": "81bd78ddc95ed7a3e71a56adb3149edd976e6abe50c9e431ca9cec15fd876acc",
+    "rivet/grid_extensions.py": "ea024272b23dfb184231149bf89b427ccf260f0cbe30d452a267ecd840210320",
+    "rivet/grid_extract.py": "1334fd181b1ff1717731da864d19cae105745287ce030de619a55247ccca4633",
+    "rivet/grid_layouts.py": "57548b4c0659eb89957417a4aec95e68e003afdcb5841fc0797ec8866e1a3dd6",
+    "rivet/grid_legends.py": "ca421690007f4306976bdb160c47c7281812564a9034ec61229ebdedb8b7f992",
+    "rivet/grid_mixed.py": "c8114fba3e624a2c9d5f168ab90a0c76ee2363ac9005c3e99e44ec61ddfb9f39",
+    "rivet/grid_mixed_dynamics.py": "93772c6c4b071398d484c0622c703de37b8bba078f3c3bdd2d1965435e2b8ba9",
+    "rivet/grid_mixed_frames.py": "83056e9fb7ff9f888674fb70e248335e29e9de04bcabec439699dd2528f306a6",
+    "rivet/grid_mixed_motion.py": "125d5994b76a92e462349d3d9ae8ee19ae0afce8d74605401db8a65cc1d90ff0",
+    "rivet/grid_mixed_patterns.py": "9ce492b5e60f401ae37e179570031ac013466b17991dcb37f0a1ef76dcfd01aa",
+    "rivet/grid_motifs.py": "42202c7f06abdf65731c841d4dd944f52a1cf49fc0c891946667b982de9b9e00",
+    "rivet/grid_motion.py": "81294d4f0e59b047a0f3c47fe3086c634a91736b97ead93cf95c57a3f89f5e38",
+    "rivet/grid_objects.py": "e2a84b2a0c86904554d41c978681570973dd1d855bc51e74dc4943e2c7e7a377",
+    "rivet/grid_paint.py": "c26e3d73d34f50f44939b132873dc497cbd640cbb905723de93c49c9364ae91e",
+    "rivet/grid_panels.py": "98f8b0d76470445625742af5cd3f2ee4524cac7c1bf30896bf79feae08979e7f",
+    "rivet/grid_patterns.py": "3669e479cedf6a30a5b1c1a2db7b9dd2cc4e815341c187d7f3803d84d19b0268",
+    "rivet/grid_ranking.py": "d83e942633e0b0b799015b296fc1ab0bee2c38ab5b221009fbbcdf8cad0032bc",
+    "rivet/grid_rearrange.py": "9fb08afe37a7e437ac5112288bd28948d8f667a4660b64401a040b3a1f91ef6a",
+    "rivet/grid_rearrange_frames.py": "266178b85f3da4e19fc03360fd3de5618228faa12f630861b9c924b02d298a2d",
+    "rivet/grid_rearrange_motion.py": "bb9c86844486fc34a3086bc19e6a46f77f3dc2471fd5da2fa8f30b1050ddb3e8",
+    "rivet/grid_regions.py": "2496609654a46bd07b88a05a987329bd8994b2ff75ba586408643edb472f7d03",
+    "rivet/grid_relations.py": "fa3a3f896faa61af270290e4ab708f15337530ab67ad1036bf5d58b1b05e0df4",
+    "rivet/grid_routes.py": "32c6e762c18db569b9c51ec876ffb81c8056564f334fe1e45bdd1c181c44a819",
+    "rivet/grid_rules.py": "06971f4b3fb0156d6cbe01e0a21ac0d6711a4428de9df7902067a00bd7937ff3",
+    "rivet/grid_sampling.py": "b1a92d16658d525083de76a7f3c674af256bfc3c28b4975bbe1ea6e39d1d0975",
+    "rivet/grid_search.py": "16c8d4df0b8426f69b9773290b546bb3210aeb39abb2775733b9430c9e9944e2",
+    "rivet/grid_spatial.py": "f5f12c1efca2916c2b4b02dd0b2887d1fa7d831a3c1961ffa941a522baa802c0",
+    "rivet/grid_stamps.py": "f7c42f677fefbc3125715ca10e15166860798f2c7977e04c007e33629dd0abe6",
+    "rivet/grid_tallies.py": "a4073f48ab34b6b8f33137e7096f5d3255307873f5f3a7ed4fcbe5038a8fc013",
+    "rivet/grids.py": "c5cf0472c8198d59781170d7567cf7f79ee4ddfba3ac5fd04c85b13e65c0918d",
+    "rivet/preview.py": "b110466853f64f2db5b144cfb099c7bf02c30a9b75aae3679ac80e8cb3a99170",
+    "rivet/provider.py": "cae7687db56b7ee6baccdbe56e71e6bb35c8f3516b02895c97df05751587c320",
+    "rivet/workspace.py": "1c745cb126e0d74f8bc7c5cbe0a6a8365e8a9e9d16271b80664102529671dbc4"
+  },
+  "plans": {
+    "python": {
+      "title": "HumanEval + MBPP",
+      "id": "8643efc71e77c01ae5318469fc12113650ee993ce460b1ef9f63b5a72d49d651",
+      "created": "2026-12-26T08:44:47.941188+00:00",
+      "plan_sha256": "c140b3002f703c9d91788bbe022c3a752443658f8bf63728b5f43968a8a6b26e",
+      "tasks": [
+        {
+          "task": "humaneval-114",
+          "suite": "humaneval",
+          "sha256": "e4406c781d18fca451580e784ee2f6db82f9a49ab2dc8aa3e0fffa098bf1632b",
+          "order": [
+            "baseline",
+            "rivet",
+            "freehand",
+            "opencode"
+          ]
+        },
+        {
+          "task": "mbpp-794",
+          "suite": "mbpp",
+          "sha256": "d5647f24dcb22f6d30c7ed333406f591473719d959c460d963340e10744e6443",
+          "order": [
+            "opencode",
+            "freehand",
+            "rivet",
+            "baseline"
+          ]
+        },
+        {
+          "task": "humaneval-113",
+          "suite": "humaneval",
+          "sha256": "fb75fdcdbeeb5f64108302a0085c759ceb5be3c4859ed83a4c9f6d73493b4b77",
+          "order": [
+            "rivet",
+            "freehand",
+            "opencode",
+            "baseline"
+          ]
+        },
+        {
+          "task": "mbpp-450",
+          "suite": "mbpp",
+          "sha256": "87321c1a8a4405b428b68d6cda9d0c6a7447ab12b49eed5a5d57e0360ebba88c",
+          "order": [
+            "baseline",
+            "opencode",
+            "freehand",
+            "rivet"
+          ]
+        },
+        {
+          "task": "humaneval-112",
+          "suite": "humaneval",
+          "sha256": "fd02fae2d3e7977c72c9583a3a55e65283210dc2d3b2aa78f5f22f6a5a1122b6",
+          "order": [
+            "freehand",
+            "opencode",
+            "baseline",
+            "rivet"
+          ]
+        },
+        {
+          "task": "mbpp-101",
+          "suite": "mbpp",
+          "sha256": "41e8837ef156a43922e34d71482b334e51ae748ca3873a7aa6b550560ac92ab1",
+          "order": [
+            "rivet",
+            "baseline",
+            "opencode",
+            "freehand"
+          ]
+        },
+        {
+          "task": "humaneval-3",
+          "suite": "humaneval",
+          "sha256": "ae1a321c2b02406bbcdb4cd15d5539ffce17ce43fbdaceb5638877cbad50ce9a",
+          "order": [
+            "opencode",
+            "baseline",
+            "rivet",
+            "freehand"
+          ]
+        },
+        {
+          "task": "mbpp-250",
+          "suite": "mbpp",
+          "sha256": "7063c2bb61e4fd90a222df5589807c1fe531b434bfdc2c378a126721740d86a3",
+          "order": [
+            "freehand",
+            "rivet",
+            "baseline",
+            "opencode"
+          ]
+        },
+        {
+          "task": "humaneval-145",
+          "suite": "humaneval",
+          "sha256": "607a3265769871112b78fd3affc6204212a82be6372698c87403caf4edf53990",
+          "order": [
+            "opencode",
+            "freehand",
+            "rivet",
+            "baseline"
+          ]
+        },
+        {
+          "task": "mbpp-420",
+          "suite": "mbpp",
+          "sha256": "903d57df3badc14b970803a2f3c1425a7b0bd5235074d7cd271141fcc3be9162",
+          "order": [
+            "baseline",
+            "rivet",
+            "freehand",
+            "opencode"
+          ]
+        },
+        {
+          "task": "humaneval-151",
+          "suite": "humaneval",
+          "sha256": "6f7ad0167ce777c4869730f23ca27a8b8a42ada39ef789a6a42ad56225020901",
+          "order": [
+            "baseline",
+            "opencode",
+            "freehand",
+            "rivet"
+          ]
+        },
+        {
+          "task": "mbpp-59",
+          "suite": "mbpp",
+          "sha256": "f15dc3ed4eac376e6154f646d85dc2d95808bf4052f6ab0bb695241578a208d2",
+          "order": [
+            "rivet",
+            "freehand",
+            "opencode",
+            "baseline"
+          ]
+        },
+        {
+          "task": "humaneval-73",
+          "suite": "humaneval",
+          "sha256": "f939c5d1d3840f39707d5a4655fd752b8876602cf70f719de9b110a6dcadc729",
+          "order": [
+            "rivet",
+            "baseline",
+            "opencode",
+            "freehand"
+          ]
+        },
+        {
+          "task": "mbpp-753",
+          "suite": "mbpp",
+          "sha256": "d7cea8d46177c85f7ae91b022b292675646e743e605e2096b183f7f13c5d10ae",
+          "order": [
+            "freehand",
+            "opencode",
+            "baseline",
+            "rivet"
+          ]
+        },
+        {
+          "task": "humaneval-87",
+          "suite": "humaneval",
+          "sha256": "2d23b2b5313e8413c5cb431729d70187cdb7ca130b5e5b483ca6962404dfd22f",
+          "order": [
+            "freehand",
+            "rivet",
+            "baseline",
+            "opencode"
+          ]
+        },
+        {
+          "task": "mbpp-749",
+          "suite": "mbpp",
+          "sha256": "613f92b0987c625a7567284f88f25d9b4758a5b6ed803c2fdf32f3aa001f7161",
+          "order": [
+            "opencode",
+            "baseline",
+            "rivet",
+            "freehand"
+          ]
+        }
+      ],
+      "records_sha256": "0ca2641e0786bff85c626cd9e10eefbab6e5f94f0b8b144d7bad6deb8e5988fd",
+      "audit_sha256": "f2cf1805e76bca83268bf27c3f975a13dad360f2db01c40f3808b993ad91bcf6",
+      "summary_sha256": "8b2d9584d7ffaa375146f44e054e9b389dbc1d784ed84892abae20b1ceaa9e9a",
+      "report_sha256": "479998b4b72cf53a580b15556a81625847b695885b18b2dd65edbe8cf061d700"
+    },
+    "evaluation": {
+      "title": "ARC-AGI-2 · evaluation",
+      "id": "612051e6887afc5dad302513a5051d433c8f7c824492d128d9612258f37ed9cc",
+      "created": "2026-12-26T08:44:54.706923+00:00",
+      "plan_sha256": "04c97845750d5350d1d6a31459c57c5f6fe7cd601f40ed280214f463a337c9b4",
+      "tasks": [
+        {
+          "task": "arc-58490d8a",
+          "suite": "arc",
+          "sha256": "91804061528cd02382952abbac9252e5da0ee96166cf1ab07185e0f15ddb57bc",
+          "order": [
+            "rivet",
+            "freehand",
+            "opencode"
+          ]
+        },
+        {
+          "task": "arc-446ef5d2",
+          "suite": "arc",
+          "sha256": "4ab1cad0bdab62941f6616c93e93e7d218d3c8264683387bda43fd5b2e5a8563",
+          "order": [
+            "opencode",
+            "freehand",
+            "rivet"
+          ]
+        },
+        {
+          "task": "arc-b5ca7ac4",
+          "suite": "arc",
+          "sha256": "df8e3630f16640b46340a4700146831ac427be51c4406753e809266090c16334",
+          "order": [
+            "freehand",
+            "opencode",
+            "rivet"
+          ]
+        },
+        {
+          "task": "arc-80a900e0",
+          "suite": "arc",
+          "sha256": "0fc9cae5020a914acb9be131252d4e7248da5316cf9877f27916ed3efafbe774",
+          "order": [
+            "rivet",
+            "opencode",
+            "freehand"
+          ]
+        },
+        {
+          "task": "arc-71e489b6",
+          "suite": "arc",
+          "sha256": "fa0908431178bcafa5160542a1e1790085b325ea430607d8458ef06bd109a334",
+          "order": [
+            "opencode",
+            "rivet",
+            "freehand"
+          ]
+        },
+        {
+          "task": "arc-2d0172a1",
+          "suite": "arc",
+          "sha256": "326a566599a922c72302ec613f8a20afa1752918430569966c47055d6e612f43",
+          "order": [
+            "freehand",
+            "rivet",
+            "opencode"
+          ]
+        },
+        {
+          "task": "arc-981571dc",
+          "suite": "arc",
+          "sha256": "b2d023fc761c20eace646dcf87a3116e7c45f84fa967cecee154656af6e9d8bc",
+          "order": [
+            "rivet",
+            "freehand",
+            "opencode"
+          ]
+        },
+        {
+          "task": "arc-e3721c99",
+          "suite": "arc",
+          "sha256": "02e6e9a9a7a11bfd41952d9851afb967376434208734fc611b8f42d58099cb49",
+          "order": [
+            "opencode",
+            "freehand",
+            "rivet"
+          ]
+        }
+      ],
+      "records_sha256": "9d620ca6531be14b6950349d6f07d92f0fd4c1f3acae31a2849942e11ee91902",
+      "audit_sha256": "e239fd5ba494782f433422a87a9d034e5b7131dbf82a92a1a7ea2f915c2018c7",
+      "summary_sha256": "70a622433af6618350b3ab973ab09ef7f3b3519f0e54f6cf3523afffd56c5f20",
+      "report_sha256": "0263565f59bd4d50b7b4c603443fd695870ef592a6bb67fe2070279a50ccdd67"
+    },
+    "reserve": {
+      "title": "ARC-AGI-2 · training reserve",
+      "id": "abbaac90f704255d00be76bc6588e48ad1f4a796e0c2b689c5a988dbcc2476fd",
+      "created": "2026-12-26T08:44:58.233067+00:00",
+      "plan_sha256": "f70760ed8c0a6dcbbed345d161e4a5e603fc744fc964dbb5c0480423bdd0a52d",
+      "tasks": [
+        {
+          "task": "arc-fd4b2b02",
+          "suite": "arc",
+          "sha256": "d13c3d773f5d4bc7c351ebf83e32ae0b6d80dd4f045ee14faaf7348da8e037e8",
+          "order": [
+            "rivet",
+            "freehand",
+            "opencode"
+          ]
+        },
+        {
+          "task": "arc-29c11459",
+          "suite": "arc",
+          "sha256": "729c6658ae1240e68f8c5500438649c0f0b2a81e9e162ec321ff0d4ffd6050b8",
+          "order": [
+            "opencode",
+            "freehand",
+            "rivet"
+          ]
+        },
+        {
+          "task": "arc-ed74f2f2",
+          "suite": "arc",
+          "sha256": "adb9441f1f60085756d23c27ce02db27ca41517ebd0c5c145627dc644b48d925",
+          "order": [
+            "freehand",
+            "opencode",
+            "rivet"
+          ]
+        },
+        {
+          "task": "arc-ff2825db",
+          "suite": "arc",
+          "sha256": "cb7707af8bde60474186d90d3892ca17e9259f2610bed5259e2e9fe894d3cc3d",
+          "order": [
+            "rivet",
+            "opencode",
+            "freehand"
+          ]
+        },
+        {
+          "task": "arc-d364b489",
+          "suite": "arc",
+          "sha256": "5e61fec56fea9aafd6473baad6430bc7e22eae7c4d1fdf9bac955eca596ea1b1",
+          "order": [
+            "opencode",
+            "rivet",
+            "freehand"
+          ]
+        },
+        {
+          "task": "arc-23581191",
+          "suite": "arc",
+          "sha256": "31ed73409aebc0693e3a02424e7dbc0ef6905fbf06c60662282d12177f710783",
+          "order": [
+            "freehand",
+            "rivet",
+            "opencode"
+          ]
+        },
+        {
+          "task": "arc-1bfc4729",
+          "suite": "arc",
+          "sha256": "2317d61bd363233db7265c4b8a416ca9af9ed8c430d6939d5759f19b3e2b1b05",
+          "order": [
+            "rivet",
+            "freehand",
+            "opencode"
+          ]
+        },
+        {
+          "task": "arc-83b6b474",
+          "suite": "arc",
+          "sha256": "a253bb4ea6d785ca5a5afa9f243e58f62aeb526ce9d7418fa0ff343895e1c0f4",
+          "order": [
+            "opencode",
+            "freehand",
+            "rivet"
+          ]
+        },
+        {
+          "task": "arc-551d5bf1",
+          "suite": "arc",
+          "sha256": "8dfc969f955f52a80a702dce16d58cc3fde8bd0b7bf24e0adbf6951386be1201",
+          "order": [
+            "freehand",
+            "opencode",
+            "rivet"
+          ]
+        },
+        {
+          "task": "arc-8719f442",
+          "suite": "arc",
+          "sha256": "fb96dc6d1a3712d22d93e70ac0303a1f769181b194d0771847bbc0e1f9674e62",
+          "order": [
+            "rivet",
+            "opencode",
+            "freehand"
+          ]
+        },
+        {
+          "task": "arc-2bee17df",
+          "suite": "arc",
+          "sha256": "0d4a00fde9beae9b161f21ca001719eb3318660341c646c5e22ac88eaeeeffda",
+          "order": [
+            "opencode",
+            "rivet",
+            "freehand"
+          ]
+        },
+        {
+          "task": "arc-a1570a43",
+          "suite": "arc",
+          "sha256": "5a37ecdf77de23cd350f7ba706b341f79f7a4d5c3f03b0644b471ea2c3fe09c3",
+          "order": [
+            "freehand",
+            "rivet",
+            "opencode"
+          ]
+        },
+        {
+          "task": "arc-a68b268e",
+          "suite": "arc",
+          "sha256": "9388b39b2951db1e654ef25350b0db7998fe81f1ab804075eb8e1301533eb2fa",
+          "order": [
+            "rivet",
+            "freehand",
+            "opencode"
+          ]
+        },
+        {
+          "task": "arc-3b4c2228",
+          "suite": "arc",
+          "sha256": "dc4151ae28c9e96476d5e5262f9e6324d1672bb07a8c76a5d1da7f1ce0ae6ebf",
+          "order": [
+            "opencode",
+            "freehand",
+            "rivet"
+          ]
+        },
+        {
+          "task": "arc-8ee62060",
+          "suite": "arc",
+          "sha256": "3c3ceaf22a43d07783a4c872c345ec233318782f94b8c60926629a3212631eb5",
+          "order": [
+            "freehand",
+            "opencode",
+            "rivet"
+          ]
+        },
+        {
+          "task": "arc-fafffa47",
+          "suite": "arc",
+          "sha256": "a8cf4e02baac4f9a1de51e54e4a9c7e3b4f626f63cc477f5e173c1256f7df867",
+          "order": [
+            "rivet",
+            "opencode",
+            "freehand"
+          ]
+        },
+        {
+          "task": "arc-dd2401ed",
+          "suite": "arc",
+          "sha256": "b0af45a4e73b6adeb5847454530b13f5c5aed1d8ece8dc158b1b23bd9c15151c",
+          "order": [
+            "opencode",
+            "rivet",
+            "freehand"
+          ]
+        },
+        {
+          "task": "arc-6ecd11f4",
+          "suite": "arc",
+          "sha256": "bda3d08d62f9ddc203c399e77fe3527988fa828295717c50904a8defd72e3ac8",
+          "order": [
+            "freehand",
+            "rivet",
+            "opencode"
+          ]
+        },
+        {
+          "task": "arc-fbf15a0b",
+          "suite": "arc",
+          "sha256": "7dd3f5149af6c71355b6abbf3ef76a6549be25eb1913069b9b089b7cdfc9869a",
+          "order": [
+            "rivet",
+            "freehand",
+            "opencode"
+          ]
+        },
+        {
+          "task": "arc-c48954c1",
+          "suite": "arc",
+          "sha256": "4405101c4190f9e20099816dd7d93fc07f07625aa82ece910336c4733f1ba9c0",
+          "order": [
+            "opencode",
+            "freehand",
+            "rivet"
+          ]
+        },
+        {
+          "task": "arc-1a6449f1",
+          "suite": "arc",
+          "sha256": "3ac29ac5e2b019cac14f452a214bbf41dab600033808f8dcba860882cfc3e3f4",
+          "order": [
+            "freehand",
+            "opencode",
+            "rivet"
+          ]
+        },
+        {
+          "task": "arc-f5aa3634",
+          "suite": "arc",
+          "sha256": "30dae48fec3e92030170af136b7047e173fa13164d1d24ede92961d7bdb4da8c",
+          "order": [
+            "rivet",
+            "opencode",
+            "freehand"
+          ]
+        },
+        {
+          "task": "arc-e179c5f4",
+          "suite": "arc",
+          "sha256": "ab9d531abc6c2b1a299f8ed5d2e346f3ee20131d785d1900874255cda638163f",
+          "order": [
+            "opencode",
+            "rivet",
+            "freehand"
+          ]
+        },
+        {
+          "task": "arc-91714a58",
+          "suite": "arc",
+          "sha256": "8c516009dc3e623142138fc14547d20a34141be5c54d62deb27a9c625c64b766",
+          "order": [
+            "freehand",
+            "rivet",
+            "opencode"
+          ]
+        }
+      ]
+    },
+    "projects": {
+      "title": "Python · 12 проектов",
+      "id": "724e675c4a946c9a5b543f7e30f1f401abba6582db88c5abb052dce4c1d6a9e1",
+      "created": "2026-12-26T08:45:01.717702+00:00",
+      "plan_sha256": "e9386a71c2078a150d35ab6d5c915ca7e717d75b2fa34aa69c79a00dc3381065",
+      "tasks": [
+        {
+          "task": "workshop-repo-08",
+          "suite": "workshop",
+          "sha256": "86621dac668b57e6af43d230399cdc3b615782f8f6224e3feb0626619a180ac3",
+          "order": [
+            "rivet",
+            "opencode",
+            "freehand"
+          ]
+        },
+        {
+          "task": "workshop-repo-09",
+          "suite": "workshop",
+          "sha256": "f92b746725d052786cb274ec51f6015462f11cba661a14f7dc2d23c4cfd0ff18",
+          "order": [
+            "rivet",
+            "freehand",
+            "opencode"
+          ]
+        },
+        {
+          "task": "workshop-repo-02",
+          "suite": "workshop",
+          "sha256": "471d613861ab50af7f80cf5491df2c6025a1685d9b3815836cd466d387d4fa5a",
+          "order": [
+            "opencode",
+            "rivet",
+            "freehand"
+          ]
+        },
+        {
+          "task": "workshop-repo-04",
+          "suite": "workshop",
+          "sha256": "9fdf555e22c2e00ca3d4446f97d2940d2233c545ffc8d7775c1dbe6190e81a82",
+          "order": [
+            "opencode",
+            "freehand",
+            "rivet"
+          ]
+        },
+        {
+          "task": "workshop-repo-12",
+          "suite": "workshop",
+          "sha256": "4adce1b8ce229b9ab7c9de5bdc3e58261ab10b5e13e00b7802df5c92ff097ee5",
+          "order": [
+            "freehand",
+            "rivet",
+            "opencode"
+          ]
+        },
+        {
+          "task": "workshop-repo-01",
+          "suite": "workshop",
+          "sha256": "2b627d61598082aed1d39b9a9eb36663ed4c42179fb77134545be686d1ace3d6",
+          "order": [
+            "freehand",
+            "opencode",
+            "rivet"
+          ]
+        },
+        {
+          "task": "workshop-repo-03",
+          "suite": "workshop",
+          "sha256": "052c149ba27e2baa0b1c48ca6b81e1efcfd7dd9a82102d8c6a919d4fa652c286",
+          "order": [
+            "freehand",
+            "opencode",
+            "rivet"
+          ]
+        },
+        {
+          "task": "workshop-repo-11",
+          "suite": "workshop",
+          "sha256": "e82afc4a684e24a5433a5847c4defad526d6b2a714ab93761949b86be65fe559",
+          "order": [
+            "freehand",
+            "rivet",
+            "opencode"
+          ]
+        },
+        {
+          "task": "workshop-repo-07",
+          "suite": "workshop",
+          "sha256": "dabd2b5c4a60098b95bbd4c7bb39bbd0d93e3c941ad99b29c203c53e7b2b6387",
+          "order": [
+            "opencode",
+            "freehand",
+            "rivet"
+          ]
+        },
+        {
+          "task": "workshop-repo-05",
+          "suite": "workshop",
+          "sha256": "22ec9a098ad82f105dff42cb5ea9fe4194e8fca5d3657cbc2a60e1a369722c91",
+          "order": [
+            "opencode",
+            "rivet",
+            "freehand"
+          ]
+        },
+        {
+          "task": "workshop-repo-10",
+          "suite": "workshop",
+          "sha256": "5ed459f2d6bb1cdb4ca06fca42d69de69d5ea382a4b2cb711fdd1d2ba85940c2",
+          "order": [
+            "rivet",
+            "freehand",
+            "opencode"
+          ]
+        },
+        {
+          "task": "workshop-repo-06",
+          "suite": "workshop",
+          "sha256": "39bf4ef7349a4313659f67f4917515c05bfa5ac9eaeb431fed94c6f9a27904ae",
+          "order": [
+            "rivet",
+            "opencode",
+            "freehand"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "commit": "f3283f727488ad98fe575ea6a5ac981e4a188e49",
+  "development": 800,
+  "directory": "data/training",
+  "index_sha256": "ad1d1e87864fe46074991dbd88b23a1f39dde060f9f9dac629e78bc81c9543f6",
+  "license_sha256": "8360699be7ffadd4b460e4287c1f7d0ada282518ee8e375fff603b1b3ecbb43f",
+  "population": 1000,
+  "positions": [
+    801,
+    824
+  ],
+  "protocol": "arc-training-reserve-24-v1",
+  "puzzles": [
+    {
+      "id": "fd4b2b02",
+      "sha256": "05c79e6a61007e46c1728e4f2ace923c84d9c7b4ccb62f3ff0ac04ab624d87d7"
+    },
+    {
+      "id": "29c11459",
+      "sha256": "2002cb96d56c1b2bf7cb685a394395bc30fb42ba86aa033ece0c12be2776a7ac"
+    },
+    {
+      "id": "ed74f2f2",
+      "sha256": "7759fdb8d091913007f5dc0b49f505e406d1fa675568d595dc3f542b4736c862"
+    },
+    {
+      "id": "ff2825db",
+      "sha256": "a1a32e050d3600552f6897b52798b6612df2c5e2261e0e9465bc53cd5dba5be4"
+    },
+    {
+      "id": "d364b489",
+      "sha256": "f7e41d804f18f9e37abc905dd155815ef202481e9214fc9adb038d7e04062549"
+    },
+    {
+      "id": "23581191",
+      "sha256": "1c431cff90b1dc179d943e48532052853f3de74c6ff6c9a3b7629280785d0904"
+    },
+    {
+      "id": "1bfc4729",
+      "sha256": "2b8d71504e55aa8d12f0375aa0374c9f15029cb1a6810983c90c054fbc970fd0"
+    },
+    {
+      "id": "83b6b474",
+      "sha256": "ee4ad40d9f86b221c865f5a4f6ade69ab008db6670bdccace22e0df1abefd2a1"
+    },
+    {
+      "id": "551d5bf1",
+      "sha256": "616c5cece06555912f3bff6c4ce3f8e9b81c57c9912235aad213232f8afc3b3c"
+    },
+    {
+      "id": "8719f442",
+      "sha256": "446bc501d9371f180672ed8b78ad0b11ab1d2bc9bdc36b5aa716c7dc75b6c1a4"
+    },
+    {
+      "id": "2bee17df",
+      "sha256": "103b532c4b3c9e714594c97e4d57ebb13710cdabb074def0dc79fb556b25770e"
+    },
+    {
+      "id": "a1570a43",
+      "sha256": "345588f2d1d937cb9df7ae78fab0425467326077f5131007084a3579da3508cc"
+    },
+    {
+      "id": "a68b268e",
+      "sha256": "f205abc5b0bb5f972b784e1cbe725661a05191a17a7c52bf9c975110983e1558"
+    },
+    {
+      "id": "3b4c2228",
+      "sha256": "ebbab4f336f39b72757a02159a76106817528a80a8ad1524004a0dfe3da4e4ad"
+    },
+    {
+      "id": "8ee62060",
+      "sha256": "1251260619833542cdabb4c68c5d0bba4644466ec9623a18e928e7da1d257cfd"
+    },
+    {
+      "id": "fafffa47",
+      "sha256": "19e63470e5e9f8c2c9e0b16435d7b735e574dc14d2690c5458649356ed304acc"
+    },
+    {
+      "id": "dd2401ed",
+      "sha256": "3e7e1bdac9d6e3a1ada1ef8e17e8a9cbee945892acaaebc72e09097c5a3b1edb"
+    },
+    {
+      "id": "6ecd11f4",
+      "sha256": "5eb941a048278d50fb6be8e518c97470564bd6f4bb1a03b1cbd81a7764f3197a"
+    },
+    {
+      "id": "fbf15a0b",
+      "sha256": "573d8708aa6aa102c4e794f4beedde9036a29f87641f67e7383388e4c09208d6"
+    },
+    {
+      "id": "c48954c1",
+      "sha256": "064360fd8ea33d9aaf120e357cc4f598df1961d6f372f7f2f20224c4c721c031"
+    },
+    {
+      "id": "1a6449f1",
+      "sha256": "d9f4d74e8cdad03fafd1622ddb3e461cbd1dd58b27b14f8ec73548df3039adf6"
+    },
+    {
+      "id": "f5aa3634",
+      "sha256": "fbeaaf221605339396b4c0dc71728c2e09887fa147b776b20c87c5beceb55f28"
+    },
+    {
+      "id": "e179c5f4",
+      "sha256": "5ecc62b8cafa77fb7a6729e6f16401bc4a32ec3bd56e88c253eaa241e416e501"
+    },
+    {
+      "id": "91714a58",
+      "sha256": "aa3c3e74f1bc737ff856d3f78631f03efc42ed2b75b5470f51e2d821ecf8982c"
+    }
+  ],
+  "ranking": "rivet-training-v1/",
+  "reserve": 200
+}

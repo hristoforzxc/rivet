@@ -1,0 +1,20 @@
+{
+  "repository": "https://github.com/arcprize/ARC-AGI-2",
+  "commit": "f3283f727488ad98fe575ea6a5ac981e4a188e49",
+  "directory": "data/evaluation",
+  "selection": "First 8 JSON files in ascending lexicographic order of puzzle ID",
+  "population": 120,
+  "sorted_paths_sha256": "2650febddfddd7dba5083e03f67f8c6e94bb52730f4c4c716c2c4a4bdf61b983",
+  "license": "Apache-2.0",
+  "license_sha256": "8360699be7ffadd4b460e4287c1f7d0ada282518ee8e375fff603b1b3ecbb43f",
+  "puzzles": [
+    {"id": "0934a4d8", "sha256": "52fa66b17794d0ce83ae39889695a0d943f298a9148283a665cf921dafb70f16"},
+    {"id": "135a2760", "sha256": "741c09a152695c50320cd1d15af2aeeff067e40b187251466057942368625356"},
+    {"id": "136b0064", "sha256": "f0dae5cab3d34eeb2a1a795814e1aa9c886f2d8d7aa419e2626e8bb63a4526e6"},
+    {"id": "13e47133", "sha256": "d1a02d9b2996564e98b686d542dec1b21c5d208e4523091df106c1086141a445"},
+    {"id": "142ca369", "sha256": "32fcd07e5a5f43a8dcf06cfb88f53d811e3f226bce6d32f4ba76b6283bfc6ec2"},
+    {"id": "16b78196", "sha256": "9a04a745bb73e20b0bd8dde7ba6544df9f434047097b7aaaade6d9b86f0634a8"},
+    {"id": "16de56c4", "sha256": "dc3d03bf8ba0032dd3da1aaf869fc88ccf04b154bf3416f6fe7a843f9e5ba3ae"},
+    {"id": "1818057f", "sha256": "2372cc93758f9e61fb8b8f65f3ab17fb446d13b223a2402b43a4e6f515ca54a3"}
+  ]
+}

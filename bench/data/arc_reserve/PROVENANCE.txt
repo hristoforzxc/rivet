@@ -1,0 +1,10 @@
+ARC-AGI-2, public training split, Apache License 2.0. See the accompanying LICENSE.
+https://github.com/arcprize/ARC-AGI-2/tree/f3283f727488ad98fe575ea6a5ac981e4a188e49/data/training
+
+Order the 1000 puzzle IDs by SHA-256 of the ASCII string rivet-training-v1/
+followed by the eight-character ID, using ascending ID as a tie breaker.
+Positions 1 through 800 are for development. Positions 801 through 1000 are
+reserved for offline transfer measurement. The three-agent comparison uses
+positions 801 through 824, included in the 200. Report this separately from
+the public evaluation split. Puzzle bytes are unmodified. Client requests
+contain training pairs and test inputs without the test outputs.

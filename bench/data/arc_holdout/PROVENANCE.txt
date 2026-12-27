@@ -1,0 +1,25 @@
+ARC-AGI-2 public evaluation subset for Rivet, second sample
+Copyright 2019 ARC Prize Foundation. Apache License 2.0 (see LICENSE).
+
+Repository https://github.com/arcprize/ARC-AGI-2
+Commit f3283f727488ad98fe575ea6a5ac981e4a188e49
+Tree afab62b97f29dd2341f401d4af70491e14da35c2
+
+Read the GitHub commit and its complete recursive tree. Sort the 120 direct
+JSON blobs in data/evaluation by filename. The manifest records this list of
+IDs and the SHA-256 of the corresponding repository-relative paths, each
+with one trailing LF. Exclude the eight IDs from the first Rivet ARC sample.
+Rank the 112 remaining IDs in ascending order of SHA-256 of the eight ASCII
+characters of the ID, without extension or newline. Break ties using the ID.
+The digest ranked_ids_sha256 covers those 112 IDs in rank order, each with a
+trailing LF. Select the first eight. No puzzle contents enter the selection.
+
+The evaluation files and LICENSE are unchanged upstream bytes. Their sizes,
+Git blob IDs and SHA-256 digests are recorded in manifest.json. Rivet keeps
+these records outside the candidate directory. Only demonstration pairs and
+test inputs go into puzzle.json. One exact prediction is allowed per input.
+All outputs in a puzzle must match in order for that puzzle to pass.
+
+This sample is public and disjoint from the first sample. A model may have
+seen these files in training. This diagnostic cannot establish a competition
+score or performance on the full or private sets.

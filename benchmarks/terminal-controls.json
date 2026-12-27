@@ -1,0 +1,106 @@
+{
+  "revision": "4070d6cef56a7d20cb5dc98d5e10ada88a6b9440",
+  "plan": "61718db496b82d7bbdbb1c218840a16d54ea3b8b5e14f2c950701e31883fd446",
+  "tasks": [
+    {
+      "task": "cargo-flight-dispatch",
+      "baseline": {
+        "reward": 0.0,
+        "passed": false,
+        "seconds": 399.56200000000536,
+        "log_sha256": "eb106653a541468f23b9e7e7d44df20437ab27d3fb6b6e3d2cbec9043a3755f6",
+        "artifacts_sha256": "b36aafc92956fddced08252503f9369952ee02685a5417109a4bf0f49971b1be",
+        "tests": 40,
+        "tests_passed": 18,
+        "tests_skipped": 0,
+        "ctrf_sha256": "def8aaf6257998af1333717d627277e5b1a04109d4c05982adeaff335d29b1bc"
+      },
+      "oracle": {
+        "reward": 1.0,
+        "passed": true,
+        "seconds": 220.81200000000536,
+        "log_sha256": "318bcf05c099e9af67b490316077dacad9f57bd97aa1a8aa285d87fc20767610",
+        "artifacts_sha256": "305842b06497c0b80977261bc802bec0114bc4f2ceb9912887852d08b4202581",
+        "tests": 40,
+        "tests_passed": 40,
+        "tests_skipped": 0,
+        "ctrf_sha256": "2250761d6e384150742964176f351bf955f07cd044fc86759ea493b068890507"
+      }
+    },
+    {
+      "task": "sound-change-cascade",
+      "baseline": {
+        "reward": 0.0,
+        "passed": false,
+        "seconds": 181.23399999999674,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "artifacts_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "tests": 7,
+        "tests_passed": 0,
+        "tests_skipped": 0,
+        "ctrf_sha256": "2f3236bdd199939ab14f18cc9ad42c100d26a98cb6022856e39c41e4fb11dd59"
+      },
+      "oracle": {
+        "reward": 1.0,
+        "passed": true,
+        "seconds": 271.5940000000119,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "artifacts_sha256": "b43d2883deb0bd7314e8329ebd381e975bd0299299496cede779e8c153a67ec4",
+        "tests": 7,
+        "tests_passed": 7,
+        "tests_skipped": 0,
+        "ctrf_sha256": "b57d69c883e557b79ee8a0588c00aa5fedac0f4bbdada0196b5a519bd50bc3c8"
+      }
+    },
+    {
+      "task": "session-window-debug",
+      "baseline": {
+        "reward": 0.0,
+        "passed": false,
+        "seconds": 281.68700000000536,
+        "log_sha256": "1c66501e6f7df1fb6aa6262bb0c221628766997da25d73be70e3c19ce3d49013",
+        "artifacts_sha256": "14fc2c36681c0f73b3146ff0b7c3af70cbd1d7db1cf2ac8222fe8846905fe9a6",
+        "tests": 9,
+        "tests_passed": 4,
+        "tests_skipped": 0,
+        "ctrf_sha256": "73aafbaf308e84694963b1c37872732668bc772fd6ab67f97a02feb9e00185cc"
+      },
+      "oracle": {
+        "reward": 1.0,
+        "passed": true,
+        "seconds": 621.484999999986,
+        "log_sha256": "a35aa1bed91b778da255f3f2a1ee772cc1d772cce966ede0f388c67a011abb10",
+        "artifacts_sha256": "d2797236054dcfc50097ebde18a14db9d65be95d5c47895e5958053ad343f445",
+        "tests": 9,
+        "tests_passed": 9,
+        "tests_skipped": 0,
+        "ctrf_sha256": "38e0b87700bca8ab861bd257156ef67572849a2d0b34dd744487b9dfe9611cea"
+      }
+    },
+    {
+      "task": "telecom-entity-resolution",
+      "baseline": {
+        "reward": 0.0,
+        "passed": false,
+        "seconds": 300.4679999999935,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "artifacts_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "tests": 10,
+        "tests_passed": 0,
+        "tests_skipped": 0,
+        "ctrf_sha256": "c8664a928ac24544625085c2ac37162190e0e7515a98aa9b6a4f1caf6cc1517d"
+      },
+      "oracle": {
+        "reward": 1.0,
+        "passed": true,
+        "seconds": 348.01600000000326,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "artifacts_sha256": "777b90bfb757b2c797faa1cb4248b3f2a96ec6a8f68bc775578275ffbee961c9",
+        "tests": 10,
+        "tests_passed": 10,
+        "tests_skipped": 0,
+        "ctrf_sha256": "644e275cd306986dfe2aa59688c73fede8ac825905552ed4b6eac97e902648d2"
+      }
+    }
+  ]
+}

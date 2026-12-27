@@ -130,19 +130,34 @@ def _bounds(panel, product):
     return dict(primary=[_average([per_suite[s][i] for s in BINARY]) for i in (0, 1)], suites=per_suite)
 
 
+def _outcomes(panel, tasks, product):
+    suites = {s: _detail(panel, product, group, s) for s, group in tasks.items()}
+    primary = _average([suites[s]['score'] for s in BINARY]) if all(tasks[s] for s in BINARY) else None
+    scored = [panel.accepted[f'{name}.{product}'] for group in tasks.values() for name in group]
+    return dict(primary=primary, binary_passed=sum(suites[s]['passed'] for s in BINARY),
+                binary_tasks=sum(len(tasks[s]) for s in BINARY), suites=suites, matched=_telemetry(scored))
+
+
+def _api_sensitivity(panel, tasks):
+    """Secondary diagnostic. Drop a whole task if any selected run made no calls."""
+    omitted = {}
+    for group in tasks.values():
+        for name in group:
+            missing = [p for p in CLIENTS if not panel.accepted[f'{name}.{p}']['usage']['calls']]
+            if missing:
+                omitted[name] = missing
+    common = {s: [name for name in group if name not in omitted] for s, group in tasks.items()}
+    return dict(omitted=omitted, matched=common, products={p: _outcomes(panel, common, p) for p in CLIENTS})
+
+
 def report(panel: Panel, *, uncertainty=True):
     tasks = {s: panel.matched(s) for s in SUITES}
     names = [task for group in tasks.values() for task in group]
     require(len(names) == panel.status['matched_tasks'], 'Unexpected number of matched tasks')
     products, comparisons = {}, {}
     for product in CLIENTS:
-        suites = {s: _detail(panel, product, group, s) for s, group in tasks.items()}
-        primary = _average([suites[s]['score'] for s in BINARY]) if all(tasks[s] for s in BINARY) else None
-        scored = [panel.accepted[f'{name}.{product}'] for name in names]
         trials = [r for r in panel.trials if r['key'].endswith('.' + product)]
-        products[product] = dict(primary=primary, binary_passed=sum(suites[s]['passed'] for s in BINARY),
-                                 binary_tasks=sum(len(tasks[s]) for s in BINARY), suites=suites,
-                                 matched=_telemetry(scored), attempted=_telemetry(trials),
+        products[product] = dict(**_outcomes(panel, tasks, product), attempted=_telemetry(trials),
                                  infra=sum(t['status'] == 'infra' for t in trials), bounds=_bounds(panel, product))
     for peer in CLIENTS.keys() - {'rivet'}:
         diffs = {s: [panel.grades[f'{name}.rivet']['result']['points'] -
@@ -159,7 +174,8 @@ def report(panel: Panel, *, uncertainty=True):
         for peer, value in holm({p: c['p'] for p, c in comparisons.items()}).items():
             comparisons[peer]['holm_p'] = value
     return dict(plan=panel.plan['id'], manifest=panel.manifest, status=panel.status, matched=tasks,
-                products=products, paired=comparisons, judge=_telemetry(panel.calls))
+                products=products, paired=comparisons, judge=_telemetry(panel.calls),
+                api_sensitivity=_api_sensitivity(panel, tasks))
 
 
 def _fmt(value, digits=1):
@@ -188,6 +204,13 @@ def table(panel, stats):
     row('Calls lacking usage', lambda p: str(p['matched']['usage'].get('missing_usage', 0)))
     row('Trials without API calls', lambda p: str(p['matched']['no_api']))
     row('Infrastructure failures (all attempts)', lambda p: str(p['infra']))
+    reduced = stats['api_sensitivity']
+    if reduced['omitted']:
+        clients = reduced['products']
+        row('All five called the API · binary passes', lambda p: f"{p['binary_passed']}/{p['binary_tasks']}"
+            if p['binary_tasks'] else '—')
+        row('All five called the API · seven-suite mean (%)', lambda p: _fmt(p['primary']))
+        row('All five called the API · AA index', lambda p: _fmt(p['suites']['aa']['score']))
     lines += ['', '| Rivet vs. | Wins | Ties | Losses | Δ (pp) | 95% interval | p (Holm) |',
               '|---|---:|---:|---:|---:|---:|---:|']
     for name in tuple(CLIENTS)[1:]:

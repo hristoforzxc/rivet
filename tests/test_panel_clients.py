@@ -21,11 +21,13 @@ from tests.test_native import _Provider
 
 class Policies(unittest.TestCase):
     def test_only_matched_tools_reach_the_service(self):
-        for mode, expected in [('compute', {'bash', 'compute'}), ('project', {'bash', 'compute', 'read'}),
+        for mode, expected in [('compute', {'bash', 'compute'}),
+                               ('project', {'bash', 'compute', 'read', 'generate_all'}),
                                ('closed', set())]:
             with self.subTest(mode=mode):
                 body = {'tools': [{'type': 'function', 'name': name} for name in
-                                  ('bash', 'compute', 'web_fetch', 'subagent', 'opencode_worktree_remove', 'read')]
+                                  ('bash', 'compute', 'web_fetch', 'subagent', 'opencode_worktree_remove',
+                                   'read', 'generate_all')]
                         + [{'type': 'web_search'}], 'parallel_tool_calls': True, 'tool_choice': 'auto'}
                 gw = clients.PanelGateway('unit', 2, 10, 256, mode=mode)
                 gw.adapt(body)

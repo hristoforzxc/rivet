@@ -15,6 +15,7 @@ from .scorecard import require
 START, END = '<!-- panel:start -->', '<!-- panel:end -->'
 MATRIX = '![Результаты пяти харнессов на общих задачах каждого из восьми наборов.](docs/images/benchmark-details.png)'
 OVERVIEW = '![Средняя доля решений, оценка стоимости и медианное время по пяти участникам.](docs/images/benchmarks.png)'
+PREVIEW = '![Сколько задач решил каждый харнесс, оценка стоимости и медианное время.](docs/images/benchmarks.png)'
 
 
 def num(n, digits=1, *, delta=False):
@@ -55,14 +56,12 @@ def headline(panel, stats):
                      f"FreeHand — **{num(f['primary'])}%**. Разница в процентных пунктах — "
                      f"**{num(pair['delta_points'], delta=True)}**. Индекс AA-Omniscience считается отдельно.")
     else:
-        parts.append(MATRIX)
-        parts.append('Среднее можно посчитать, когда для каждого из семи наборов есть хотя бы одна общая задача. '
-                     'Пока не хватает данных по ' +
-                     ', '.join(SUITES[s] for s in BINARY if not stats['matched'][s]) + '.')
+        parts.append(PREVIEW if n else MATRIX)
+        missing = ', '.join(SUITES[s] for s in BINARY if not stats['matched'][s])
+        parts.append(f'Для среднего по семи наборам пока не хватает общих оценок по {missing}.')
     if n:
-        parts.append(f"По числу решённых задач без AA у Rivet {version} результат "
-                     f"**{r['binary_passed']} из {n}**, у FreeHand — **{f['binary_passed']} из {n}**. "
-                     'Это локальная проверка на небольших выборках.')
+        parts.append(f"В локальном сравнении без AA у Rivet {version} **{r['binary_passed']} из {n}** решений, "
+                     f"у FreeHand — **{f['binary_passed']} из {n}**. [Результаты по восьми наборам](docs/images/benchmark-details.png)")
     return '\n\n'.join(parts)
 
 
@@ -116,6 +115,30 @@ def _coverage(panel, stats):
                num(r['attempted']['measured_usd'], 4), span(r['bounds']['primary'])]
 
 
+def _with_api(stats):
+    data = stats['api_sensitivity']
+    if not data['omitted']:
+        return []
+    n = sum(map(len, data['matched'].values()))
+    lines = ['', '## Как повлияли запуски без вызовов API', '',
+             'Основной результат учитывает запуск, даже если клиент завершился до обращения к модели. '
+             'Для дополнительной проверки мы исключили такую задачу сразу у всех пяти участников. '
+             f'Осталось общих задач — **{n}**, из них AA — **{len(data["matched"]["aa"])}**. '
+             'Этот пересчёт появился после начала эксперимента. Он показывает чувствительность результата '
+             'к сбоям запуска и не устанавливает их причину.', '']
+    rows = []
+    for name, label in CLIENTS.items():
+        p = data['products'][name]
+        solved = f"{p['binary_passed']}/{p['binary_tasks']}" if p['binary_tasks'] else '—'
+        rows.append([label, solved, num(p['primary']), num(p['suites']['aa']['score']),
+                     num(p['matched']['median_seconds']), num(p['matched']['mean_usd'], 5)])
+    lines.extend(_grid(['Участник', 'Решено без AA', 'Среднее, %', 'Индекс AA', 'Медиана, с', 'USD за задачу'], rows))
+    lines += ['', 'Задачи, исключённые только при пересчёте, и клиенты без вызовов API', '']
+    lines.extend(f"- {task} — " + ', '.join(CLIENTS[p] for p in products)
+                 for task, products in data['omitted'].items())
+    return lines
+
+
 def full_report(panel, stats):
     s = panel.status
     lines = [_scope(panel), '', MATRIX, '', '## Сопоставимые результаты', '',
@@ -141,6 +164,7 @@ def full_report(panel, stats):
               'Индекс равен `100 × (верные − неверные) / все вопросы`. Частичные ответы и пропуски '
               'остаются в знаменателе. Шкала идёт от −100 до +100.', '']
     lines.extend(_grid(['Участник', 'Верные', 'Неверные', 'Частичные', 'Пропуски', 'Индекс'], _aa(stats)))
+    lines.extend(_with_api(stats))
     lines += ['', '## Все попытки и расходы', '',
               f"Из **{s['attempts']}** попыток в зачёт вошло **{s['accepted']}**. "
               f"Инфраструктурных сбоев — **{s['infra']}**. Проверено **{s['scored']} из {s['planned']}** "

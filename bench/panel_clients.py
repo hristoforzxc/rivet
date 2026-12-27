@@ -20,7 +20,7 @@ PRODUCTS = ('rivet', 'freehand', 'opencode', 'pi', 'deepseek')
 _SHELLS = {'compute', 'bash', 'shell', 'pwsh'}
 _FILES = {'files', 'read', 'search', 'edit', 'check', 'observe', 'examples', 'glob', 'grep',
           'write', 'patch', 'working_directory', 'todo_write', 'job_output', 'job_list', 'job_kill',
-          'choose_rule', 'transform', 'revise_transform', 'generate'}
+          'choose_rule', 'transform', 'revise_transform', 'generate', 'generate_all'}
 _NODE = native._installation('RIVET_NODE_EXE', native._TOOLS / 'node/node.exe')
 _PI = native._installation('RIVET_PI_ROOT', native._HOME / '.pi/agent/install/releases/1.9.1'
                            '/node_modules/@earendil-works/pi-coding-agent')

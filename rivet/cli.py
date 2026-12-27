@@ -31,7 +31,7 @@ _HELP = """◈  Rivet  ·  Работа с кодом
   --answer    Отдельный ответ без просмотра проекта. С --check доступен Python.
   --image     Передать модели указанный PNG, JPEG или WebP до 12 МиБ.
   --skill     Выбор для --answer. Доступны auto, calculate, choose, recall,
-              read-chart, trace-state, constrained-writing.
+              read-chart, trace-state, constrained-writing, infer-examples.
   --check     Разрешить агенту запускать проверки Python в копии проекта.
   --suite     Включить --check и запустить тесты проекта (unittest) в копии.
               При сбое проверки код выхода 1, правки остаются в выводе.

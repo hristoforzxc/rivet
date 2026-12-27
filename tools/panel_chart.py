@@ -112,11 +112,20 @@ def _plot(title, caption, values, labels, *, cap=None, digits=1):
         <div class="plot">{''.join(bars)}</div><div class="labels">{labels}</div></section>'''
 
 
-def overview(panel, stats):
+def overview(panel, stats, *, counts=False):
     results = [stats['products'][name] for name in CLIENTS]
-    require(all(r['primary'] is not None for r in results), 'Need matched tasks in all seven binary suites')
     labels = ''.join('<span>' + name.replace(' Harness', '<br>Harness') + '</span>' for name in CLIENTS.values())
-    plots = [_plot('Качество', 'Среднее по 7 наборам, % решённых', [r['primary'] for r in results], labels, cap=100),
+    if counts:
+        n = sum(len(stats['matched'][s]) for s in BINARY)
+        require(not panel.status['complete'] and n > 0 and
+                all(r['primary'] is None and r['binary_tasks'] == n for r in results), 'Invalid preview coverage')
+        quality = _plot('Решено задач', f'Общих задач без AA — {n}',
+                        [r['binary_passed'] for r in results], labels, cap=n, digits=0)
+    else:
+        require(all(r['primary'] is not None for r in results), 'Need matched tasks in all seven binary suites')
+        quality = _plot('Качество', 'Среднее по 7 наборам, % решённых',
+                        [r['primary'] for r in results], labels, cap=100)
+    plots = [quality,
              _plot('Стоимость', 'Оценка в центах США за задачу', [100 * r['matched']['mean_usd'] for r in results],
                    labels, digits=2),
              _plot('Время', 'Медиана на задачу, секунды', [r['matched']['median_seconds'] for r in results], labels)]
@@ -134,9 +143,9 @@ def overview(panel, stats):
         bottom.append(f'<div><b>{label}</b><small>{count}</small></div>')
     body = '<div class="plots">' + ''.join(plots) + '</div><div class="footprint">' + ''.join(bottom) + '</div>'
     missed = sum(r['matched']['usage'].get('missing_usage', 0) for r in results)
-    foot = 'Общие задачи всех пяти участников. Время и стоимость учитывают только зачётные попытки.'
+    foot = 'Время и стоимость рассчитаны по зачётным попыткам на всех общих задачах, включая AA.'
     if missed:
-        foot = f'Время и стоимость по зачётным попыткам. Вызовов без данных о токенах — {missed}.'
+        foot = f'Время и стоимость по зачётным попыткам, включая AA. Вызовов без данных о токенах — {missed}.'
     return _page(panel, body, foot)
 
 
@@ -220,6 +229,8 @@ def documents(panel, stats):
     docs = {'benchmark-details': details(panel, stats)}
     if all(stats['matched'][s] for s in BINARY):
         docs['benchmarks'] = overview(panel, stats)
+    elif any(stats['matched'][s] for s in BINARY):
+        docs['benchmarks'] = overview(panel, stats, counts=True)
     return docs
 
 

@@ -33,6 +33,7 @@ _SCORE_HASH_SEED = 42
 _MAX_FAILURES = 3
 _SOURCES = ('rivet/__init__.py', 'rivet/provider.py', 'rivet/agent.py', 'rivet/workspace.py', 'rivet/preview.py',
             'rivet/drafts.py',
+            'rivet/history.py', 'rivet/reference.py', 'rivet/scaling.py', 'rivet/constraints.py', 'rivet/recall.py',
             'rivet/evidence.py', 'rivet/streams.py', 'rivet/grids.py', 'rivet/grid_search.py', 'rivet/grid_rules.py',
             'rivet/grid_relations.py', 'rivet/grid_layouts.py', 'rivet/grid_patterns.py', 'rivet/grid_paint.py',
             'rivet/grid_panels.py', 'rivet/grid_counts.py', 'rivet/grid_motion.py', 'rivet/grid_routes.py',

@@ -139,6 +139,61 @@ class SnapshotChanged(ValueError):
     """An expected file was omitted or changed while preparing the working copy."""
 
 
+def _positions(text, needle, limit=4):
+    """Collect bounded exact starts, including overlapping matches."""
+    starts = []
+    offset = 0
+    while len(starts) < limit:
+        found = text.find(needle, offset)
+        if found < 0:
+            break
+        starts.append(found)
+        offset = found + 1
+    return starts
+
+
+def _edit_locations(text, old, new, exact):
+    """Show what exists. Only an exact, unique match authorizes a replacement."""
+    if exact:
+        return 'ambiguous', exact
+    if new and new != old and len(new.strip()) >= 8:
+        positions = _positions(text, new)
+        if len(positions) == 1:
+            return 'replacement_present', positions
+    if len(text) > _FILE_LIMIT or len(old) > 32_000:
+        return 'missing', []
+    lines = [line.strip() for line in old.splitlines() if len(line.strip()) >= 3]
+    anchors = sorted(dict.fromkeys(lines), key=len, reverse=True)[:4]
+    words = re.findall(r'[A-Za-z_][\w.-]{3,}', old[:2048])
+    candidates = [a[:120] for a in anchors] + sorted(dict.fromkeys(words), key=len, reverse=True)[:3]
+    best = []
+    for anchor in candidates:
+        positions = _positions(text, anchor)
+        if positions and (not best or len(positions) < len(best)):
+            best = positions
+            if len(best) == 1:
+                break
+    return 'missing', best
+
+
+class EditMismatch(ValueError):
+    """Return exact slices of the bytes that rejected an edit, without a second read."""
+
+    def __init__(self, text, old, new, starts):
+        super().__init__('Expected exactly one match')
+        kind, positions = _edit_locations(text, old, new, starts)
+        slices = []
+        for pos in positions[:3]:
+            # Use character offsets just like read. Never normalize spaces or CRLF.
+            width = 1050 // min(len(positions), 3)
+            start = max(0, min(pos - width // 3, len(text) - width))
+            excerpt = text[start:start + width]
+            slices.append(dict(line=text.count('\n', 0, pos) + 1, read_offset=start, text=excerpt))
+        self.context = dict(reason=kind, excerpts=slices)
+        if starts:
+            self.context['matches_at_least'] = len(starts)
+
+
 class Workspace:
     def __init__(self, root: Path):
         self.root = Path(os.path.abspath(root))
@@ -234,6 +289,35 @@ class Workspace:
         except (ValueError, OSError):
             return False
 
+    def _new_paths(self, names):
+        """Resolve a bounded set of distinct leaf paths without creating anything."""
+        if not isinstance(names, tuple) or not 1 <= len(names) <= 4:
+            raise ValueError('Expected one to four new files')
+        paths = {}
+        for name in names:
+            path = self._path(name)
+            if path in paths or any(path in p.parents or p in path.parents for p in paths):
+                raise ValueError('Output paths must name distinct files')
+            if (not self.can_create(name) or path in self._seen or
+                    path in self._pending and self._pending[path].before is not None):
+                raise ValueError(f'Generation only creates new files: {name}')
+            paths[path] = name
+        return paths
+
+    def stage_generated(self, files: dict[str, str]) -> list[str]:
+        """Validate the entire group before exchanging the overlay in one step."""
+        updates = {}
+        changed = []
+        for path, name in self._new_paths(tuple(files)).items():
+            text = files[name]
+            _text(text, _file_limit(path))
+            if path not in self._pending or self._pending[path].after != text:
+                updates[path] = _Edit(path, None, text)
+                changed.append(name)
+        if updates:
+            self._pending = {**self._pending, **updates}
+        return changed
+
     def small_draft(self, limit: int) -> dict[str, str]:
         """Return complete staged texts for review, or nothing if the overlay exceeds the limit."""
         result = {}
@@ -327,10 +411,20 @@ class Workspace:
     def replace(self, path: str, old: str, new: str) -> bool:
         if not isinstance(old, str) or not old or not isinstance(new, str):
             raise ValueError("Expected a nonempty search string and a text replacement")
-        text = self.read(path)
-        start = text.find(old)
-        if start < 0 or text.find(old, start + 1) >= 0:
-            raise ValueError("Expected exactly one match")
+        file = self._path(path)
+        if file in self._pending:
+            text = self.read(path)
+        else:
+            # A failed search cannot silently refresh a stale full-write baseline.
+            text = self._disk(file)
+            if text is None:
+                raise FileNotFoundError(path)
+            if file in self._seen and self._seen[file] != text:
+                raise ValueError(f'File changed since read: {path}. Read it again before editing.')
+            self._seen[file] = text
+        starts = _positions(text, old)
+        if len(starts) != 1:
+            raise EditMismatch(text, old, new, starts)
         return self.write(path, text.replace(old, new, 1))
 
     def changes(self) -> list[dict]:
@@ -432,18 +526,21 @@ class Workspace:
             self._undo.clear()
 
     def check(self, code: str, timeout: float = 10, *, hash_seed=None, verify=False, versions=None,
-              expected_versions=None, capture=None) -> dict:
+              expected_versions=None, capture=None, question=None) -> dict:
         """Run caller-approved code in a scratch copy, not an OS security sandbox."""
         if not isinstance(timeout, (float, int)) or not 0 < timeout < math.inf:
             raise ValueError("Expected a positive timeout")
         source = _text(code)
-        capture_path = None
+        if question is not None:
+            if not isinstance(question, str) or len(question) > 500_000 or '\0' in question:
+                raise ValueError('Invalid question data')
+            # _text forbids NUL in Python. The remainder is UTF-8 data only.
+            source += b'\0' + question.encode('utf-8')
+        capture_paths = {}
         if capture is not None:
             if not verify:
                 raise ValueError('Generation requires a completed Python snippet')
-            capture_path = self._path(capture)
-            if not self.can_create(capture):
-                raise ValueError('Generation only creates new files')
+            capture_paths = self._new_paths((capture,) if isinstance(capture, str) else capture)
         expected = {}
         for name, digest in (expected_versions or {}).items():
             if expected.setdefault(self._path(name), digest) != digest:
@@ -453,11 +550,11 @@ class Workspace:
             work = home / "work"
             work.mkdir()
             # Pin the directory identity before execution. Reuse normal file,
-            # link and UTF-8 checks when collecting one named output afterwards.
-            generated = Workspace(work) if capture_path is not None else None
+            # link and UTF-8 checks when collecting the named outputs afterwards.
+            generated = Workspace(work) if capture_paths else None
             total = 0
             for count, (path, text) in enumerate(self._entries(), 1):
-                if path == capture_path:
+                if path in capture_paths:
                     continue  # A previous draft must never look like a new result.
                 data = text.encode("utf-8")
                 total += len(data)
@@ -476,7 +573,7 @@ class Workspace:
                 target.write_bytes(data)
             if expected:
                 raise SnapshotChanged('Missing file in working copy')
-            if capture_path is not None:
+            for capture_path in capture_paths:
                 # The file-only snapshot omits empty directories. Prepare the
                 # target's parent in the disposable copy, never in the project.
                 (work / capture_path.relative_to(self.root)).parent.mkdir(parents=True, exist_ok=True)
@@ -486,10 +583,16 @@ class Workspace:
                 result['ok'] = False
                 result['output'] += '\n[check ended early: let the snippet run to completion]'
             if generated is not None and result['ok']:
-                try:
-                    result['artifact'] = generated.read(capture)
-                except FileNotFoundError:
-                    raise ValueError('Python finished without creating the requested file') from None
+                outputs = {}
+                for name in capture_paths.values():
+                    try:
+                        outputs[name] = generated.read(name)
+                    except FileNotFoundError:
+                        raise ValueError('Python finished without creating the requested file: ' + name) from None
+                if isinstance(capture, str):
+                    result['artifact'] = outputs[capture]
+                else:
+                    result['artifacts'] = outputs
             return result
 
 
@@ -502,7 +605,11 @@ if os.name == 'posix':
     resource.setrlimit(resource.RLIMIT_AS, ({_MEMORY_LIMIT},) * 2)
     resource.setrlimit(resource.RLIMIT_FSIZE, ({_COPY_LIMIT},) * 2)
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-source = sys.stdin.buffer.read().decode('utf-8')
+source, _separator, _data = sys.stdin.buffer.read().partition(b'\\0')
+if _separator:
+    question = _data.decode('utf-8')
+del _separator, _data
+source = source.decode('utf-8')
 linecache.cache['<check>'] = (len(source), None, source.splitlines(True), '<check>')
 sys.excepthook = traceback.print_exception
 def _workspace_path():

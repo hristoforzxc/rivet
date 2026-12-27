@@ -1,0 +1,116 @@
+{
+  "baseline": "0.13.0",
+  "current": "0.14.0",
+  "unit": "serialized request bytes",
+  "scenarios": [
+    {
+      "scenario": "nearby",
+      "calls": 5,
+      "before": 266824,
+      "after": 150407,
+      "observations_sha256": "85d71387e440402db5e328740346bef42464950f7ca61b79fe287422a5e76d78",
+      "verified": false
+    },
+    {
+      "scenario": "backward",
+      "calls": 4,
+      "before": 165615,
+      "after": 118210,
+      "observations_sha256": "7b51f845ad20834581498f1c498efdec2caafeaae5cebbbb2a44df79982e6895",
+      "verified": false
+    },
+    {
+      "scenario": "same-page",
+      "calls": 5,
+      "before": 266948,
+      "after": 127466,
+      "observations_sha256": "a5e23e06a64551dda3a6b4f2b368843fcef1b3c0a10d46c306aace554aa06783",
+      "verified": false
+    },
+    {
+      "scenario": "separate",
+      "calls": 4,
+      "before": 165687,
+      "after": 165687,
+      "observations_sha256": "00d9e7665368aec453459cc58350a44f5ecf96db3186c98dce2e9396246ed58c",
+      "verified": false
+    },
+    {
+      "scenario": "eviction",
+      "calls": 8,
+      "before": 640266,
+      "after": 251253,
+      "observations_sha256": "8a9da8dda228a13f253bf14c74866c775ca35f4efcb854ef44580b5065ec5415",
+      "verified": false
+    },
+    {
+      "scenario": "search",
+      "calls": 5,
+      "before": 87396,
+      "after": 72963,
+      "observations_sha256": "b9cfb4e1e5d0c4e3f934ceac6f97be4eb7730bde48cadf33264106480343231c",
+      "verified": false
+    },
+    {
+      "scenario": "files",
+      "calls": 5,
+      "before": 119696,
+      "after": 94553,
+      "observations_sha256": "bcea906fd75ad4e92b5364ef7a23fe968586a19d635a3f381c677279c86fa5b8",
+      "verified": false
+    },
+    {
+      "scenario": "csv-940",
+      "calls": 2,
+      "before": 61969,
+      "after": 13007,
+      "observations_sha256": "92a33f942e418b428e8fd848ec35a03b0ab9f8c65ffd406e63c0ac39aa3cefab",
+      "verified": true
+    },
+    {
+      "scenario": "tsv-650",
+      "calls": 2,
+      "before": 51768,
+      "after": 13042,
+      "observations_sha256": "2945815c283e8e5664c7af6867845fc57579da4e327e2f5143fd6288bc85a38b",
+      "verified": true
+    },
+    {
+      "scenario": "csv-20",
+      "calls": 2,
+      "before": 13406,
+      "after": 13406,
+      "observations_sha256": "37e7d135c0034beb519cd78e5b8a65aff958fab4485700281c21793b50ecc279",
+      "verified": true
+    },
+    {
+      "scenario": "static",
+      "calls": 2,
+      "before": 82130,
+      "after": 82130,
+      "observations_sha256": "c232be8f31541d10305e34d9a7ee16eb1df94d7619a1cfa493d9c702cb9dd21c",
+      "verified": false
+    },
+    {
+      "scenario": "one-file",
+      "calls": 2,
+      "before": 12163,
+      "after": 12163,
+      "observations_sha256": "bdac85a0622d0a607f89fbe6a18418d6b9da7982aba5e1b67b384fd88b58b402",
+      "verified": true
+    },
+    {
+      "scenario": "review",
+      "calls": 3,
+      "before": 79531,
+      "after": 47402,
+      "observations_sha256": "617fdda91dd9faf4bf6697695e1f9c12526e76e109aab84683cb4500194e8042",
+      "verified": false
+    }
+  ],
+  "totals": {
+    "before": 2013399,
+    "after": 1161689,
+    "calls": 49
+  }
+}

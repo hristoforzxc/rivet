@@ -48,14 +48,76 @@ class PublishedReports(unittest.TestCase):
         r = stats.report(panel)
         headline = docs.headline(panel, r)
         self.assertIn('Промежуточный', headline)
-        self.assertIn(docs.MATRIX, headline)
+        self.assertIn(docs.PREVIEW, headline)
         self.assertNotIn(docs.OVERVIEW, headline)
         self.assertNotIn('×', headline)
         self.assertIn('Terminal-Bench', headline)
         self.assertNotIn('Отношение средних', docs.full_report(panel, r))
-        self.assertEqual(set(chart.documents(panel, r)), {'benchmark-details'})
+        charts = chart.documents(panel, r)
+        self.assertEqual(set(charts), {'benchmark-details', 'benchmarks'})
+        preview = charts['benchmarks']
+        self.assertIn('Решено задач', preview)
+        self.assertIn(f"Общих задач без AA — {n - len(panel.matched('aa'))}", preview)
+        self.assertNotIn('Среднее по 7 наборам', preview)
+        for row in r['products'].values():
+            self.assertIn(f"<strong>{row['binary_passed']}</strong>", preview)
+        self.assertIn('Промежуточно', preview)
+        with self.assertRaisesRegex(ValueError, 'Invalid preview'):
+            chart.overview(replace(panel, status=dict(panel.status, complete=True)), r, counts=True)
         with self.assertRaisesRegex(ValueError, 'Need matched'):
             chart.overview(panel, r)
+
+    def test_no_solutions_chart_if_only_aa_has_matched_data(self):
+        tasks = self.panel.matched('aa')
+        if not tasks:
+            self.skipTest('No fully judged AA task')
+        grades = {key: g for key, g in self.panel.grades.items() if key.startswith(tuple(t+'.' for t in tasks))}
+        panel = replace(self.panel, grades=grades,
+                        status=dict(self.panel.status, complete=False, matched_tasks=len(tasks)))
+        r = stats.report(panel)
+        self.assertEqual(set(chart.documents(panel, r)), {'benchmark-details'})
+        self.assertIn(docs.MATRIX, docs.headline(panel, r))
+        with self.assertRaisesRegex(ValueError, 'Invalid preview'):
+            chart.overview(panel, r, counts=True)
+
+    def test_no_api_diagnostic_removes_whole_tasks_for_every_client_and_preserves_main_result(self):
+        tasks = self.stats['matched']
+        question = tasks['lcb'][0]
+        fact = tasks['aa'][0]
+        def panel_with_no_api(keys):
+            selected = {k: dict(t, usage=dict(t['usage'], calls=int(k not in keys)))
+                        for k, t in self.panel.accepted.items()}
+            return replace(self.panel, accepted=selected)
+
+        exact = stats.report(panel_with_no_api(set()))
+        self.assertEqual(exact['api_sensitivity']['omitted'], {})
+        self.assertEqual(docs._with_api(exact), [])
+        panel = panel_with_no_api({question + '.rivet', question + '.pi', fact + '.freehand'})
+        changed = stats.report(panel)
+        subset = changed['api_sensitivity']
+        self.assertEqual(subset['omitted'], {question: ['rivet', 'pi'], fact: ['freehand']})
+        self.assertEqual(changed['matched'], self.stats['matched'])
+        self.assertEqual(changed['paired'], self.stats['paired'])
+        self.assertIn('All five called the API', stats.table(panel, changed))
+        self.assertIn(f'{question} — Rivet, Pi', docs.full_report(panel, changed))
+        for product, row in subset['products'].items():
+            main = changed['products'][product]
+            self.assertEqual(main['suites'], self.stats['products'][product]['suites'])
+            self.assertEqual(row['binary_tasks'], main['binary_tasks'] - 1)
+            self.assertEqual(row['suites']['aa']['tasks'], main['suites']['aa']['tasks'] - 1)
+            self.assertEqual(row['matched']['runs'], main['matched']['runs'] - 2)
+            self.assertEqual(row['matched']['no_api'], 0)
+
+    def test_no_api_diagnostic_does_not_divide_by_zero_or_publish_a_missing_mean(self):
+        selected = {k: dict(t, usage=dict(t['usage'], calls=0)) for k, t in self.panel.accepted.items()}
+        panel = replace(self.panel, accepted=selected)
+        report = stats.report(panel)
+        self.assertIn('Осталось общих задач — **0**', docs.full_report(panel, report))
+        self.assertNotIn('0/0', stats.table(panel, report))
+        for row in report['api_sensitivity']['products'].values():
+            self.assertIsNone(row['primary'])
+            self.assertIsNone(row['matched']['median_seconds'])
+            self.assertIsNone(row['suites']['aa']['score'])
 
     def test_source_id_and_each_png_are_bound_to_this_export(self):
         root = self.duplicate()

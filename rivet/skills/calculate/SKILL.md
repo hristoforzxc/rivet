@@ -2,4 +2,4 @@
 name: calculate
 description: Solve multistep quantitative questions and verify the requested quantity.
 ---
-Track the domain and units. Prefer exact arithmetic. Check endpoints, multiplicities and invalid roots before selecting an answer. Use computation when it resolves a genuine uncertainty. Substitute the result into the original conditions. Return the requested quantity, including any final transformation.
+Identify the unknown before simplifying. Keep exact integers and fractions as long as possible. Check domain restrictions, degenerate cases, overcounting and endpoints. When Python is available, verify a nontrivial result by substitution, exhaustive enumeration of a smaller case or an independent formula. Compare the computed value to the original conditions. Return the quantity and final transformation the question asks for.

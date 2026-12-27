@@ -1,10 +1,14 @@
 """Run explicit, paired stdin/stdout examples from the user's request."""
 
 from dataclasses import dataclass
+import json
+from pathlib import Path
 import re
+import tempfile
 from time import monotonic
 
 from . import evidence
+from .workspace import Workspace
 
 
 _HEADER = re.compile(r'(?:#{1,6}\s*)?(?:sample|example)\s+(input|output)(?:\s*#?\s*(\d{1,3}))?\s*:?'
@@ -74,6 +78,69 @@ def collect(task, path):
     return Samples(path, cases) if cases else None
 
 
+def _lines(text):
+    return [s.rstrip() for s in text.splitlines()]
+
+
+def predict(samples, code, inputs, timeout):
+    """Validate an independent calculation on the public examples before trying new cases."""
+    if not isinstance(code, str) or not 0 < len(code) <= 6000:
+        raise ValueError('Expected a short Python reference function')
+    if not isinstance(inputs, list) or not 1 <= len(inputs) <= 6:
+        raise ValueError('Supply one to six small stdin cases')
+    known = {data for data, _ in samples.cases}
+    additional = []
+    for data in inputs:
+        if not isinstance(data, str) or not data.strip() or len(data) > 512 or '\0' in data:
+            raise ValueError('Expected nonempty stdin strings of up to 512 characters')
+        data.encode('utf-8')
+        data = data.replace('\r\n', '\n')
+        if not data.endswith('\n'):
+            data += '\n'
+        if data not in known:
+            additional.append(data)
+            known.add(data)
+    if not additional:
+        raise ValueError('No new case beyond public examples')
+    # Do not pass expected answers, the draft, or access to the working copy to the
+    # reference. Its output is data and is never interpolated into executable code.
+    items = [s for s, _ in samples.cases] + additional
+    source = code + '\n\n_trial_inputs = ' + repr(items) + '\n' + _REFERENCE
+    with tempfile.TemporaryDirectory(prefix='rivet-reference-') as tmp:
+        reply = Workspace(Path(tmp)).check(source, timeout=timeout, verify=True)
+    if not reply['ok']:
+        raise ValueError('Independent calculation did not finish. Treat it as inconclusive.')
+    try:
+        values = json.loads(reply['output'])
+    except (ValueError, RecursionError):
+        raise ValueError('Expected only the return values from reference') from None
+    if (not isinstance(values, list) or len(values) != len(items)
+            or any(not isinstance(v, str) or len(v) > _MAX_BLOCK or '\0' in v for v in values)):
+        raise ValueError('Invalid reference output')
+    for value in values:
+        value.encode('utf-8')
+    values = [s.replace('\r\n', '\n').rstrip('\n') for s in values]
+    for i, (_, expected) in enumerate(samples.cases, 1):
+        if _lines(values[i - 1]) != _lines(expected):
+            raise ValueError(f'Independent calculation disagrees with public example {i}. Discard it.')
+    return Samples(samples.path, tuple(zip(additional, values[len(samples.cases):], strict=True)))
+
+
+_REFERENCE = '''
+import json as _json
+_trial_results = []
+for _case in _trial_inputs:
+    _value = reference(_case)
+    if type(_value) is not str or len(_value) > 4096:
+        raise ValueError('Expected a short stdout string')
+    _trial_results.append(_value)
+for _case, _value in reversed(list(zip(_trial_inputs, _trial_results))):
+    if reference(_case) != _value:
+        raise ValueError('Inconsistent answers from reference')
+print(_json.dumps(_trial_results, ensure_ascii=False))
+'''
+
+
 @dataclass(frozen=True)
 class Samples:
     path: str
@@ -98,7 +165,7 @@ class Samples:
             except (OSError, ValueError):
                 return dict(passed=passed, total=len(self.cases), error='Could not finish on one project revision')
             actual = result['output'].rstrip('\n')
-            if result['ok'] and [s.rstrip() for s in actual.splitlines()] == [s.rstrip() for s in expected.splitlines()]:
+            if result['ok'] and _lines(actual) == _lines(expected):
                 passed += 1
             elif len(mismatches) < 3:
                 mismatches.append(dict(stdin=data[:180], expected=expected[:160],

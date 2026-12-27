@@ -24,6 +24,31 @@ def probe_excluded(task):
     return bool(_NO_EXEC.search(request_text(task)))
 
 
+_STATIC_REQUEST = re.compile(
+    r"(?:^|[.!?;]\s+)(?:[-*•]\s*)?(?:(?:please|пожалуйста),?\s+)?(?:"
+    r"(?:do not|don't|never)\s+(?:run|execute|test)"
+    r"(?:\s+(?:(?:the|any|this|my|our|project|generated|local)\s+){0,3}"
+    r"(?:it|them|code|commands?|programs?|scripts?|tests?|checks?|anything|solution))?"
+    r"|(?:static[- ]only|static (?:analysis|review|inspection) only|no (?:execution|tests|code execution))"
+    r"|не (?:запускай|выполняй|тестируй)(?:те)?(?: (?:код|тесты|его|их|программу|решение|скрипт|проверки|ничего))?"
+    r"|только статическ(?:ий анализ|ая проверка)|без запуска(?: кода| тестов)?)"
+    r"(?=\s*(?:$|[.!?;,]))", re.I | re.M)
+
+_NO_COMPUTER = re.compile(
+    r"\b(?:(?:do not|don't|don’t|never)\s+(?:use|run|execute|invoke)|without(?:\s+(?:using|running|executing))?|no)"
+    r"\s+(?:any\s+|a\s+)?(?:python(?:\s+\d+)?|tools?|code execution|calculators?|external computation)\b"
+    r"|\b(?:не\s+(?:используй|применяй|запускай)(?:те)?|без(?:\s+(?:использования|запуска))?)\s+"
+    r"(?:python|питон[а]?|инструмент(?:ы|ов)?|калькулятор[а]?)\b", re.I)
+
+
+def execution_excluded(task):
+    """A direct request to avoid execution overrides the runtime's optional tool permissions."""
+    from .constraints import directives
+    from .recall import QUOTED
+    request = directives(request_text(task))
+    return bool(_STATIC_REQUEST.search(request) or _NO_COMPUTER.search(QUOTED.sub('…', request)))
+
+
 def _statement(lines, start, *, doctest=False, limit=850, first=None):
     """Read one bounded logical line. Never append a second statement to make one parse."""
     parts = []

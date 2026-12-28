@@ -98,6 +98,18 @@ class Contracts(unittest.TestCase):
                 r = self.run_agent(task, 'tally.py', PROGRAM, execute=execute)
                 self.assertNotIn('public_examples', r)
 
+    def test_order_of_operations_is_separate_from_order_of_output(self):
+        from rivet import streams
+
+        for condition in ('You can apply the operations in any order.',
+                          'By performing the following operation one or more times in any order, count the pairs.',
+                          'The moves may be performed in any order.', 'Можно выполнять шаги в любом порядке.'):
+            task = SCRIPT + '\n' + condition
+            self.assertEqual(len(streams.collect(task, 'tally.py').cases), 2)
+            for ambiguous in ('Print the steps in any order.', 'You may return any valid solution.',
+                              'Выведите операции в любом порядке.', 'Several outputs are possible.'):
+                self.assertIsNone(streams.collect(task + ' ' + ambiguous, 'tally.py'))
+
     def test_fenced_stdio_data_is_never_parsed_as_python(self):
         fence = chr(96) * 3
         data = "x = 'a'\nprint(x)"

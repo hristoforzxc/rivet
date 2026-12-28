@@ -105,7 +105,8 @@ def respond(base, deadline, calls, mode):
     """Answer in a child process with no project, controller state, dataset or provider key."""
     prompt = sys.stdin.buffer.read().decode('utf-8')
     try:
-        result = answer(prompt, client=Client(base=base), compute=mode == 'compute', limit=calls,
+        result = answer(prompt, client=Client(base=base), compute=mode in ('compute', 'local-first'),
+                        local_first=mode == 'local-first', limit=calls,
                         skill='read-chart' if mode == 'chart' else 'auto', seconds=deadline - time.perf_counter())
         print(json.dumps({'text': result['answer'], 'skill': result['skill']}))
     except Failure as exc:
@@ -114,8 +115,10 @@ def respond(base, deadline, calls, mode):
 
 def configure(product, env, base, deadline, calls, mode, visual=False):
     native._check_gateway(base)
-    if product not in PRODUCTS or mode not in ('project', 'closed', 'compute'):
+    if product not in PRODUCTS or mode not in ('project', 'closed', 'compute', 'local-first'):
         raise ValueError('Unknown participant or mode')
+    if mode == 'local-first' and (product != 'rivet' or visual):
+        raise ValueError('Invalid local routing adapter')
     # Provide the same local shell to all products, including headless pwsh clients.
     shell = shutil.which('pwsh')
     if shell:

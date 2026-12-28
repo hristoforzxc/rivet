@@ -10,6 +10,41 @@ FINAL = 'Give only the final answer.'
 
 
 class OptionFormatTests(TestCase):
+    def test_only_explicit_letter_requests_allow_verbatim_value_lookup(self):
+        exact = OPTIONS + 'Return only a letter.'
+        for task, raw, label in [(exact, 'Asha', 'B'), (exact, 'Ivar', 'C'),
+                                 (exact.replace('Ivar', '17.5'), '17.5', 'C'),
+                                 ('А. Тепло\nБ. Холодно\nВ. Сыро\nВерни только букву.', 'Тепло', 'А')]:
+            client = Client(text(raw))
+            result = answer.answer(task, client=client)
+            self.assertEqual(result['answer'], label)
+            self.assertEqual(len(client.calls), 1)
+            self.assertEqual(result['format_warnings'], [])
+        for case, raw in [(OPTIONS + FINAL, 'Asha'), (exact, 'ASHA'), (exact, 'Asha.'),
+                          (exact, 'Asha because she called'), (exact.replace('Sara', 'Asha'), 'Asha'),
+                          (exact.replace('Sara', 'ASHA'), 'Asha'), (exact.replace('Sara', 'C'), 'C'),
+                          (exact.replace('Ivar', '(A) Ivar'), '(A) Ivar'), (exact, '(Z) Ivar'),
+                          (exact + ' Explain.', 'Asha'), (exact.replace('(B)', 'B.'), 'Asha')]:
+            self.assertEqual(constraints.unwrap(case, raw), raw)
+
+    def test_single_choice_guidance_respects_other_formats_and_omits_option_text(self):
+        task = 'Which caption is funniest?\n(A) SECRET1\n(B) SECRET2\n(C) SECRET3\n' + FINAL
+        client = Client(text('(B)'), text('B'))
+        result = answer.answer(task, client=client, compute=True)
+        self.assertEqual(result['answer'], '(B)')
+        self.assertEqual(len(client.calls), 2)
+        for body in client.calls:
+            self.assertIn('parenthesized label', body['instructions'])
+            self.assertNotIn('SECRET', body['instructions'])
+        for extra in ['Return the text.', 'Write the name.', 'Explain your choice.', 'Use Markdown.',
+                      'Choose two answers.', 'Select all that apply.', 'Write in words.', 'Use JSON.',
+                      'Give the answer as a number.', 'Напиши ответ словами.', 'Return only the letter.']:
+            self.assertFalse(constraints.choice_hint(task + ' ' + extra), extra)
+        for change in [task.replace(FINAL, ''), task.replace(FINAL, '"' + FINAL + '"'),
+                       task.replace('(C)', '(A)'), task.replace('(B)', 'B.'),
+                       task.replace('SECRET2', 'SECRET2\nextra'), OPTIONS.replace('Ivar', FINAL)]:
+            self.assertFalse(constraints.choice_hint(change))
+
     def test_a_single_label_with_the_matching_option_is_unambiguous(self):
         for key, raw in [('A', '(A) Sara'), ('B', '(B) Asha'), ('C', '(C) Ivar')]:
             for instruction in ['Reply only with the correct letter.', 'Output just a single letter.']:

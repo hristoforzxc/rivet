@@ -853,6 +853,15 @@ for _continue, (_args, _kwargs, _expected), _rounding in zip(_reuse, _cases, _ro
         _result = _result[:160] if _failures <= 3 else ''
     _results.append(_result)
 if _observe:
+    # Large differential batches can repeat an observation on every row. Keep
+    # all outcomes and up to three examples of each kind within the output cap.
+    if len(_notes) > 24:
+        _shown = {}
+        for _note in _notes:
+            for _field in tuple(_note):
+                _shown[_field] = _shown.get(_field, 0) + 1
+                if _shown[_field] > 3:
+                    del _note[_field]
     _results = dict(results=_results, notes=_notes)
 print('\\nexamples=' + _json.dumps(_results, ensure_ascii=True))
 '''

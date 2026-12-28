@@ -18,6 +18,8 @@ _HELP = """◈  Rivet  ·  Работа с кодом
   python -m rivet [-C ПАПКА] --save-draft ФАЙЛ [--check] [--json] ЗАДАЧА
   python -m rivet [-C ПАПКА] --restore ФАЙЛ [--apply] [--json]
   python -m rivet --answer [--image ФАЙЛ] [--skill ИМЯ] [--check] [--json] ВОПРОС
+  python -m rivet --local [--json] ВОПРОС
+  python -m rivet --local-first [--check] [--json] ВОПРОС
   python -m rivet [-C ПАПКА] --test [--json]
   python -m rivet [-C ПАПКА] --ide [--no-open] [--port ПОРТ]
 
@@ -29,6 +31,9 @@ _HELP = """◈  Rivet  ·  Работа с кодом
 
   -C ПАПКА    Корень проекта. По умолчанию — текущая папка.
   --answer    Отдельный ответ без просмотра проекта. С --check доступен Python.
+  --local     Вычислить по тексту без модели и запуска кода из вопроса.
+              Если ответа нет, код выхода 1. С --json видны промежуточные данные.
+  --local-first  Сначала вычислить короткий ответ. Если данных мало, отправить вопрос модели.
   --image     Передать модели указанный PNG, JPEG или WebP до 12 МиБ.
   --skill     Выбор для --answer. Доступны auto, calculate, choose, recall,
               read-chart, trace-state, constrained-writing, infer-examples.
@@ -139,11 +144,15 @@ def _parse(argv):
     parser.add_argument('--image')
     parser.add_argument('--save-draft')
     parser.add_argument('--restore')
-    for name in ('answer', 'check', 'suite', 'test', 'apply', 'json', 'ide', 'no-open'):
+    for name in ('answer', 'local', 'local-first', 'check', 'suite', 'test', 'apply', 'json', 'ide', 'no-open'):
         parser.add_argument('--' + name, action='store_true')
     parser.add_argument('task', nargs='*')
     args = parser.parse_args(argv)
-    if args.image is not None or args.skill is not None:
+    if args.local and (args.image is not None or args.skill is not None or args.check):
+        raise _Problem('Для --local передайте текст вопроса без --image, --skill и --check.')
+    if args.local_first and (args.local or args.image is not None or args.skill not in (None, 'auto')):
+        raise _Problem('Для --local-first передайте текст вопроса без --local, --image и явного выбора навыка.')
+    if args.image is not None or args.skill is not None or args.local or args.local_first:
         args.answer = True
     if args.restore is not None and (not args.restore or args.task or args.answer or args.check or args.suite
                                      or args.test or args.ide or args.save_draft is not None):
@@ -680,15 +689,35 @@ def _dialog(root, display):
         print('  Черновик отброшен.')
 
 
+def _local(question, machine, report):
+    from . import calculation
+
+    if len(question) > 48_000:
+        raise _Problem('Для --local укажите вопрос длиной до 48 000 символов.')
+    item = calculation.for_prompt(question)
+    report.update(model=None, usage={'calls': 0, 'input_tokens': 0, 'output_tokens': 0, 'computations': 0},
+                  answer=None if item is None else item.value,
+                  calculation=None if item is None else {'method': item.method, 'facts': item.facts})
+    if item is None:
+        raise _Problem('Для этого вопроса нет подходящего локального вычисления.', 1, 'unavailable')
+    if item.value is None:
+        raise _Problem('Есть промежуточные данные. Для однозначного ответа их недостаточно.', 1, 'partial')
+    if not machine:
+        print(_clean(item.value))
+
+
 def _direct(args, report):
-    from .answer import MAX_IMAGE, answer
-    from .provider import Failure, MODEL
 
     if not args.task and sys.stdin.isatty():
         raise _Problem('Укажите вопрос или передайте его через stdin.')
     question = ' '.join(args.task) if args.task else _pipe()
     if not question.strip() or len(question) > 500_000 or '\0' in question:
         raise _Problem('Укажите непустой вопрос длиной до 500 000 символов.')
+    if args.local:
+        return _local(question, args.json, report)
+    from .answer import MAX_IMAGE, answer
+    from .provider import Failure, MODEL
+
     image = None
     if args.image is not None:
         try:
@@ -701,7 +730,7 @@ def _direct(args, report):
             raise _Problem('Не удалось прочитать изображение.') from exc
     report.update(trace=[], model=MODEL, requested_effort=None)
     try:
-        result = answer(question, image=image, compute=args.check,
+        result = answer(question, image=image, compute=args.check, local_first=args.local_first,
                         skill=args.skill or 'auto', emit=report['trace'].append)
     except Failure as exc:
         raise _Problem(provider_error(exc), 1, exc.kind) from exc

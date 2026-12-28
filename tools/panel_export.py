@@ -71,7 +71,7 @@ def records(journal, audit):
     return files
 
 
-def publish(journal, audit, target):
+def publish(journal, audit, target, *, validate=read_panel):
     files = records(journal, audit)
     require(not target.exists(), 'Choose a new export directory')
     target.parent.mkdir(exist_ok=True, parents=True)
@@ -80,7 +80,7 @@ def publish(journal, audit, target):
         staging.mkdir()
         for name, raw in files.items():
             (staging / name).write_bytes(raw)
-        read_panel(staging)
+        validate(staging)
         staging.rename(target)
     return json.loads(files['manifest.json'])
 

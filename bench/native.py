@@ -145,15 +145,19 @@ def _source_sha(root: Path) -> str:
     return digest.hexdigest()
 
 
-def identity() -> dict:
+def identity(*, freehand_only=False) -> dict:
     """Fingerprint installed code, not package metadata, timestamps or session state."""
-    if missing := missing_installations():
+    missing = [setting for setting in missing_installations()
+               if not freehand_only or setting != 'RIVET_OPENCODE_EXE']
+    if missing:
         raise RuntimeError('Missing benchmark tools. Check ' + ', '.join(missing))
     result = {}
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as directory:
         home = Path(directory)
         env = _environment(home)
         for name, command in _COMMANDS.items():
+            if freehand_only and name != 'freehand':
+                continue
             check = subprocess.run([*command, '--version'], cwd=home, env=env, timeout=15,
                                    stdin=subprocess.DEVNULL, capture_output=True)
             version = _VERSIONS[name]

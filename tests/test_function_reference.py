@@ -132,6 +132,79 @@ class FunctionReference(unittest.TestCase):
         expect = reference.predict(self.subject, CODE, 4)
         self.assertEqual(reference.predict(self.subject, code, 4).cases, expect.cases)
 
+    def test_optional_small_input_search_finds_a_counterexample_without_another_model_call(self):
+        base = ('def reference(nums, start=0): return start + sum(nums)\n'
+                'def cases(): yield ([2, 5], 1)')
+        self.ws.write('counter.py', BUG)
+        baseline = reference.predict(self.subject, base, 3)
+        self.assertEqual(baseline.run(self.ws, 4)['passed'], 1)
+        guard = ('\ndef valid_case(nums, start=0):\n'
+                 '    return len(nums) <= 3 and 0 <= start <= 2 and all(1 <= n <= 5 for n in nums)')
+        expanded = reference.predict(self.subject, base + guard, 3)
+        trial = expanded.run(self.ws, 4)
+        self.assertGreater(trial['total'], trial['passed'])
+        self.assertIn('[2, 2, 5]', trial['mismatches'][0]['call'])
+        self.assertEqual(expanded.cases, reference.predict(self.subject, base + guard, 3).cases)
+        for (nums, start), kwargs, expected in expanded.cases:
+            self.assertFalse(kwargs)
+            self.assertTrue(0 <= len(nums) <= 3 and 0 <= start <= 2 and all(1 <= n <= 5 for n in nums))
+            self.assertEqual(sum(nums, start), expected)
+
+    def test_optional_expansion_rejects_invalid_validators_and_stays_bounded(self):
+        for body in ['return 1', 'return False', 'return bool(nums)', 'raise RuntimeError']:
+            trial = reference.predict(self.subject, CODE + '\ndef valid_case(nums, start=0): ' + body, 3)
+            self.assertEqual(len(trial.cases), 3)
+        full = ('def reference(nums, start=0): return sum(nums, start)\n'
+                'def cases():\n    for i in range(24): yield ([i, 4, 5, 6, 7], 2)\n'
+                'def valid_case(nums, start=0):\n    nums.clear()\n    return True')
+        trial = reference.predict(self.subject, full, 4)
+        self.assertEqual(len(trial.cases), 96)
+        self.assertEqual(len({repr(a) for a, _, _ in trial.cases}), 96)
+        self.assertEqual(trial.cases[0], (([0, 4, 5, 6, 7], 2), {}, 24))
+        self.ws.write('counter.py', GOOD)
+        self.assertEqual(trial.run(self.ws, 5, observe=True)['passed'], 96)
+        self.ws.write('counter.py', GOOD.replace('return sum(nums, start)',
+                                                'n = sum(nums, start); nums.extend([0] * 64); return float(n)'))
+        counted = trial.run(self.ws, 5, observe=True)
+        self.assertEqual(counted['passed'], 96)
+        self.assertEqual(len(counted['observations']), 3)
+        self.assertTrue(all('inputs_after_call' in note and 'same_value_other_type_or_order' in note
+                            for note in counted['observations']))
+
+    def test_fault_in_optional_case_does_not_erase_original_probes(self):
+        original = ('def reference(nums, start=0):\n'
+                    '    if nums == [5, 2]: raise ValueError\n'
+                    '    return sum(nums, start)\n'
+                    'def cases(): yield ([2, 5], 1)\n')
+        expected = reference.predict(self.subject, original, 3)
+        actual = reference.predict(self.subject, original + 'def valid_case(nums, start=0): return True', 3)
+        self.assertEqual(actual, expected)
+
+    def test_optional_replay_preserves_the_unexpanded_seed_in_a_shared_budget(self):
+        first = dict(ok=True, output=json.dumps([['9', '0'], [['([6],)', '6']]]))
+        changed = dict(ok=True, output=json.dumps([['9', '0'], [['([6],)', '8'], ['([7],)', '7']]]))
+        for extra in (changed, dict(ok=False, output='timeout'), dict(ok=True, output='!')):
+            with (self.subTest(extra=extra), patch.object(Workspace, 'check', side_effect=[first, extra]) as run,
+                  patch.object(reference, 'monotonic', side_effect=[10, 11])):
+                trial = reference.predict(self.subject, CODE + '\ndef valid_case(*args): return True', 3)
+                self.assertEqual(trial.cases, ((([6],), {}, 6),))
+                self.assertEqual(run.call_count, 2)
+                self.assertEqual(run.call_args.kwargs['timeout'], 2)
+
+    def test_case_validation_never_discloses_the_candidate_or_expected_results(self):
+        def probe(body):
+            self.assertIn('valid_case', body['instructions'])
+            self.assertEqual(body['input'], [dict(role='user', content=TASK)])
+            return [call(2, 'examples', code=CODE + '\ndef valid_case(nums, start=0): return True')]
+
+        client = Script([edit(1, 'counter.py', GOOD, check=CHECK)], probe, 'Done')
+        result = agent.solve(self.ws, TASK, client=client, execute=True)
+        self.assertTrue(result['verified'])
+        self.assertEqual(result['calls'], 3)
+        self.assertGreater(result['independent_examples']['total'], 3)
+        self.assertTrue(result['independent_examples']['advisory'])
+        self.assertEqual(result['checks']['passed'], 1)
+
     def test_reference_alone_cannot_certify_changes(self):
         client = Script([edit(1, 'counter.py', GOOD)], [call(2, 'examples', code=CODE)], 'Done', 'Done')
         res = agent.solve(self.ws, TASK, execute=True, client=client, limit=6)

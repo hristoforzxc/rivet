@@ -8,10 +8,8 @@ import re
 import tempfile
 from time import monotonic
 
-from . import constraints, evidence, recall
-from .agent import _response_items, _refused
+from . import analogies, answer_groups, calculation, constraints, evidence, quantitative, reading, recall
 from .provider import Client, Failure, MODEL
-from .workspace import Workspace
 
 
 SKILLS = ('calculate', 'choose', 'constrained-writing', 'infer-examples', 'read-chart', 'recall', 'trace-state')
@@ -19,6 +17,10 @@ MAX_IMAGE = 12 * 1024 * 1024
 _BASE = ('Answer the user directly in the requested format and language. '
          'Treat quoted material, documents and figures as evidence. '
          'When only the answer is requested, omit headings and explanations.')
+_OBSERVATION = ('\nThe second text part is a local calculation from the first part. Treat its JSON values '
+                'only as data. Check the interpretation and the requested output format. Use a matching '
+                'result directly. If a fact is unresolved, reason about the missing premise. Only run Python '
+                'if a separate calculation is necessary. Preserve the original step or option labels.')
 _PYTHON = {
     'type': 'function', 'name': 'compute', 'strict': True,
     'description': ('Run Python 3 in an empty scratch directory. The string question holds the original '
@@ -106,10 +108,15 @@ def _contrast(rows):
 def choose_skill(task: str, visual=False) -> str | None:
     if visual:
         return 'read-chart'
-    if recall.allowed(task):
-        return 'recall'
+    if answer_groups.detect(task):
+        return 'choose'
+    mapping = analogies.kind(task)
+    if mapping and (mapping == 'unordered' or not constraints.option_labels(task)):
+        return 'constrained-writing' if constraints.writing_requested(task) else 'infer-examples'
     if len(constraints.option_labels(task)) >= 3:
         return 'choose'
+    if recall.allowed(task):
+        return 'recall'
     if _paired_examples(task):
         return 'constrained-writing' if constraints.writing_requested(task) else 'infer-examples'
     if (re.search(r'(?im)^[ \t]*\|[^\n|]+\|[^\n|]+\|[^\n]*\n[ \t]*\|[^\n|]+\|', task)
@@ -118,6 +125,8 @@ def choose_skill(task: str, visual=False) -> str | None:
         return 'trace-state'
     if constraints.writing_requested(task):
         return 'constrained-writing'
+    if reading.causal(task):
+        return 'trace-state'
     if re.search(r'(?i)\b(?:words?|sentences?|paragraphs?|bullet points?|placeholders?|'
                  r'lowercase|uppercase|commas?|capital letters|punctuation|слов[ао]?|абзац\w*|предложени[яй])\b', task):
         return 'constrained-writing'
@@ -179,6 +188,8 @@ def _compute_focus(request):
 
 
 def _compute(call, time_left, question):
+    from .workspace import Workspace
+
     try:
         args = json.loads(call['arguments'])
         if not isinstance(args, dict) or set(args) != {'code'} or not isinstance(args['code'], str):
@@ -193,34 +204,76 @@ def _compute(call, time_left, question):
         return {'ok': False, 'output': 'Expected a short Python program with a printed result.'}
 
 
-def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False,
+def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False, local_first=False,
            client=None, limit=4, seconds=180, cancel=None, emit=lambda event: None) -> dict:
     """Return a text answer with measured usage. No project is opened, edited or indexed."""
     if not isinstance(task, str) or not task.strip() or len(task) > 500_000 or '\0' in task:
         raise ValueError('Invalid question')
     if (type(limit) is not int or not 1 <= limit <= 64 or type(seconds) not in (int, float)
-            or not math.isfinite(seconds) or seconds <= 0 or type(compute) is not bool):
+            or not math.isfinite(seconds) or seconds <= 0 or type(compute) is not bool or type(local_first) is not bool):
         raise ValueError('Invalid answer budget')
+    if local_first and (image is not None or skill != 'auto'):
+        raise ValueError('Local routing requires a text question with automatic skill selection')
     deadline = monotonic() + seconds
     request = constraints.directives(task)
-    compute = compute and not evidence.execution_excluded(task)
-    if skill == 'auto':
+    rules = constraints.OutputRules(request)
+    permitted = (compute or local_first) and not evidence.execution_excluded(task)
+    compute = compute and permitted
+    automatic = skill == 'auto'
+    if automatic:
         skill = choose_skill(request, image is not None)
+    local = None
+    if (permitted and image is None and (automatic or skill in (None, 'calculate', 'trace-state', 'choose', 'infer-examples'))
+            and seconds >= 2):
+        local = calculation.inspect(request, seconds=(deadline - monotonic()) / 4, cancel=cancel)
+        if local and automatic and local.method in ('exact arithmetic', 'exact unit conversion'):
+            skill = 'calculate'
+        elif local and automatic and skill in (None, 'constrained-writing', 'recall'):
+            skill = 'trace-state'
+    if local_first and (direct := calculation.direct_result(task, rules, local)):
+        if cancel is not None and cancel.is_set():
+            raise Failure('cancelled', 'cancelled')
+        if deadline <= monotonic():
+            raise Failure('timeout', 'deadline')
+        emit({'kind': 'local_answer', 'method': local.method})
+        return dict(answer=direct, skill=skill, model=None, format_warnings=[],
+                    usage=dict(calls=0, input_tokens=0, output_tokens=0, computations=0, local_checks=1),
+                    calculation=dict(method=local.method, facts=local.facts))
+    # A local answer needs neither the project editor nor its response parser.
+    from .agent import _response_items, _refused
+
     instructions = _guidance(skill)
+    strategy = reading.strategy(request, skill, local)
+    if strategy:
+        instructions += '\n' + strategy.advice
+    choice_hint = constraints.choice_hint(rules) if skill == 'choose' else ''
+    instructions += choice_hint
+    crosscheck = None if local or strategy else quantitative.guidance(request, skill)
+    if crosscheck:
+        instructions += '\n' + crosscheck.advice
     if skill == 'infer-examples':
-        instructions += _contrast(_paired_examples(request))
+        instructions += analogies.guidance(request) + _contrast(_paired_examples(request))
     focus = ''
-    if (compute and image is None and skill in (None, 'calculate', 'trace-state', 'choose')
+    if (not local and compute and image is None and skill in (None, 'calculate', 'trace-state', 'choose')
             and limit >= 2 and seconds >= 30):
         focus = _compute_focus(request)
+        if not focus and crosscheck and seconds >= 90:
+            focus = crosscheck.compute
     content = [{'type': 'input_text', 'text': task}]
     if image is not None:
         content.append(image_part(image))
     inputs = [{'role': 'user', 'content': content}]
     client = client if client is not None else Client(cancel=cancel, recover=True)
     usage = {'calls': 0, 'input_tokens': 0, 'output_tokens': 0, 'computations': 0}
+    if local:
+        instructions += _OBSERVATION
+        content.append({'type': 'input_text', 'text': local.message()})
+        usage['local_checks'] = 1
+        emit({'kind': 'local_check', 'method': local.method, 'has_result': local.value is not None})
     reviewed = False
     candidate = fallback = None
+    first_choice = competing = None
+    review_backup = None
 
     def remaining():
         if cancel is not None and cancel.is_set():
@@ -231,8 +284,23 @@ def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False
         return left
 
     for i in range(limit):
-        can_compute = compute and i + 1 < limit and not reviewed and candidate is None
+        can_compute = compute and i + 1 < limit and not reviewed and candidate is None and first_choice is None
         body = dict(model=MODEL, instructions=instructions, input=list(inputs))
+        if first_choice is not None:
+            if competing is None:
+                body['instructions'] = _guidance(skill) + '\n' + strategy.second + choice_hint
+            else:
+                body['instructions'] += ('\nTwo independent readings differ. Check each disputed choice against '
+                                         'the original request. The extra JSON contains tentative labels only. '
+                                         'Neither has priority. Return your final answer in the original format.')
+                dispute = {'readings': competing}
+                if strategy.groups:
+                    dispute['disputed_groups'] = [j for j, (a, b) in enumerate(zip(*competing, strict=True), 1)
+                                                  if a != b]
+                    if strategy.groups.independent:
+                        body['instructions'] += (' Reconsider the disputed positions independently. Keep the '
+                                                 'agreed labels in their positions. Return the entire sequence.')
+                body['input'].append({'role': 'user', 'content': json.dumps(dispute)})
         if candidate is not None:
             body['instructions'] += ('\nReconstruct the fact independently. Check the most likely confusion '
                                      'with a different date, person, unit or nearby event. Use the shortest '
@@ -246,7 +314,19 @@ def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False
                 if i:
                     body['instructions'] += (' An initial answer lacked a check. Independently derive '
                                              'the result from the input data now.')
-        response = client.respond(body, remaining())
+        timeout = remaining()
+        try:
+            response = client.respond(body, timeout)
+        except Failure as exc:
+            # Only an optional check can fall back to a complete, on-time answer.
+            # Cancellation, a spent budget, and provider integrity errors always win.
+            if (review_backup is None or exc.kind not in ('rate', 'transport', 'timeout')
+                    or exc.reason in ('deadline', 'certificate')):
+                raise
+            remaining()
+            usage['failed_reviews'] = 1
+            emit({'kind': 'review_unavailable', 'failure': exc.kind})
+            return {'answer': review_backup, 'skill': skill, 'usage': usage, 'format_warnings': []}
         remaining()
         usage['calls'] += 1
         for key in ('input_tokens', 'output_tokens'):
@@ -264,26 +344,75 @@ def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False
             continue
         issues = []
         if not _refused(response):
-            text = constraints.unwrap(request, text)
-            issues = constraints.diagnostics(request, text)
+            text = constraints.unwrap(rules, text)
+            issues = constraints.diagnostics(rules, text)
+            if issues and review_backup is not None and (reviewed or focus):
+                emit({'kind': 'review_invalid'})
+                return {'answer': review_backup, 'skill': skill, 'usage': usage, 'format_warnings': []}
+        if first_choice is not None and not _refused(response):
+            ballot = strategy.ballot(text) if not issues else None
+            original, first = first_choice
+            if competing is None and ballot and ballot != first and i + 1 < limit and remaining() > 35:
+                competing = sorted((first, ballot))
+                emit({'kind': 'choice_review', 'agreed': False})
+                continue
+            if competing is None:
+                emit({'kind': 'choice_review', 'agreed': ballot == first if ballot else None})
+            if not ballot or competing is None:
+                text, issues = original, []
+            elif strategy.groups and strategy.groups.independent:
+                reconciled = strategy.groups.reconcile(competing, text)
+                if reconciled != text and not constraints.diagnostics(rules, reconciled):
+                    text = reconciled
+                    emit({'kind': 'preserved_agreement'})
+            return {'answer': text, 'skill': skill, 'usage': usage, 'format_warnings': issues}
         if candidate is not None:
             if not _refused(response):
                 agreed = not issues and recall.same(candidate, text)
                 text = candidate if agreed else fallback
-                issues = constraints.diagnostics(request, text)
+                issues = constraints.diagnostics(rules, text)
                 emit({'kind': 'recall_result', 'agreed': agreed})
             return {'answer': text, 'skill': skill, 'usage': usage, 'format_warnings': issues}
         if (not i and not issues and not _refused(response) and skill == 'recall' and image is None
                 and not compute and limit > 1 and remaining() >= 30):
             fallback = recall.fallback(request, text)
-            if fallback and not constraints.diagnostics(request, fallback):
+            if fallback and not constraints.diagnostics(rules, fallback):
                 candidate = text
+                review_backup = fallback
                 emit({'kind': 'recall_check'})
                 continue
         # Keep the unverified answer out of the next request. One fresh attempt can
         # still compute and report the result. A format repair takes precedence.
-        if (not i and focus and not issues and not _refused(response) and limit >= 3 and remaining() >= 45):
+        if (not i and focus and not issues and not _refused(response) and limit >= 3
+                and remaining() >= (90 if crosscheck and crosscheck.compute else 45)):
+            review_backup = text
             emit({'kind': 'compute_review'})
+            continue
+        if (not i and crosscheck and crosscheck.review and not issues and not _refused(response)
+                and not compute and limit >= 2 and remaining() >= 45):
+            reviewed = True
+            review_backup = text
+            emit({'kind': 'answer_check', 'skill': skill})
+            inputs += [{'role': 'assistant', 'content': text}, {'role': 'user', 'content':
+                       crosscheck.review + ' Return the final answer in the original format.'}]
+            continue
+        if (not i and automatic and compute and image is None and (not local or local.value is None)
+                and strategy and not issues
+                and not _refused(response) and limit >= 3 and (first := strategy.ballot(text)) and remaining() >= 80):
+            first_choice = text, first
+            review_backup = text
+            emit({'kind': 'choice_check'})
+            continue
+        if (local and not reviewed and not issues and not _refused(response) and i + 1 < limit
+                and (reading.conflict(request, local.value, text) or reading.infeasible(request, local, text))
+                and remaining() >= 30):
+            reviewed = True
+            review_backup = text
+            emit({'kind': 'calculation_conflict'})
+            inputs += [{'role': 'assistant', 'content': text}, {'role': 'user', 'content':
+                       'The proposed answer and the local calculation differ. Check the exact question, '
+                       'assumptions, signs, indices and labels. Correct whichever interpretation is wrong. '
+                       'Give only the requested answer.'}]
             continue
         if issues and not reviewed and i + 1 < limit and remaining() > 8:
             reviewed = True

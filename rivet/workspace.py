@@ -4,6 +4,7 @@ from contextlib import ExitStack, contextmanager, suppress
 from dataclasses import dataclass, field
 from difflib import unified_diff
 import hashlib
+import json
 import math
 import os
 from pathlib import Path, PureWindowsPath
@@ -526,7 +527,7 @@ class Workspace:
             self._undo.clear()
 
     def check(self, code: str, timeout: float = 10, *, hash_seed=None, verify=False, versions=None,
-              expected_versions=None, capture=None, question=None) -> dict:
+              expected_versions=None, capture=None, question=None, inferred_rules=None, group_ids=None) -> dict:
         """Run caller-approved code in a scratch copy, not an OS security sandbox."""
         if not isinstance(timeout, (float, int)) or not 0 < timeout < math.inf:
             raise ValueError("Expected a positive timeout")
@@ -536,6 +537,24 @@ class Workspace:
                 raise ValueError('Invalid question data')
             # _text forbids NUL in Python. The remainder is UTF-8 data only.
             source += b'\0' + question.encode('utf-8')
+        if inferred_rules is not None:
+            if (question is not None or not capture or not isinstance(inferred_rules, list)
+                    or not 1 <= len(inferred_rules) <= 64):
+                raise ValueError('Expected bounded rule data for generation only')
+            data = json.dumps(inferred_rules, allow_nan=False, ensure_ascii=True).encode('ascii')
+            if len(data) > 32_768:
+                raise ValueError('Rule data too large')
+            source += b'\0\0' + data
+        if group_ids is not None:
+            if (question is not None or inferred_rules is not None or not capture or not expected_versions
+                    or not isinstance(group_ids, dict) or not 2 <= len(group_ids) <= 8
+                    or group_ids.keys() != expected_versions.keys()
+                    or not all(isinstance(k, str) and len(k) <= 512 and isinstance(v, list) and v
+                               for k, v in group_ids.items())
+                    or sum(map(len, group_ids.values())) > 128_000
+                    or not all(type(i) is int and 1 <= i <= 128_000 for rows in group_ids.values() for i in rows)):
+                raise ValueError('Expected bounded group numbers for versioned inputs during generation only')
+            source += b'\0\0' + json.dumps(group_ids, separators=(',', ':')).encode('ascii')
         capture_paths = {}
         if capture is not None:
             if not verify:
@@ -606,7 +625,15 @@ if os.name == 'posix':
     resource.setrlimit(resource.RLIMIT_FSIZE, ({_COPY_LIMIT},) * 2)
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 source, _separator, _data = sys.stdin.buffer.read().partition(b'\\0')
-if _separator:
+if _separator and _data.startswith(b'\\0'):
+    import json as _json
+    _observations = _json.loads(_data[1:])
+    if isinstance(_observations, dict):
+        group_ids = _observations
+    else:
+        inferred_rules = _observations
+    del _json, _observations
+elif _separator:
     question = _data.decode('utf-8')
 del _separator, _data
 source = source.decode('utf-8')

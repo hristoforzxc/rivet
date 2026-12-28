@@ -1,0 +1,147 @@
+{
+  "cases": {
+    "clean": {
+      "data_sha256": "d866669a27d93fc5696cc0c8f2ac4bfd91a2acf328895d17a4cd768a7b21d1e6",
+      "exact_union": {
+        "f1": 0.999037,
+        "matched": 20744,
+        "precision": 0.998075,
+        "predicted": 20784,
+        "recall": 1.0,
+        "truth": 20744
+      },
+      "name_date": {
+        "f1": 0.999037,
+        "matched": 20744,
+        "precision": 0.998075,
+        "predicted": 20784,
+        "recall": 1.0,
+        "truth": 20744
+      },
+      "rivet": {
+        "f1": 0.999807,
+        "matched": 20744,
+        "precision": 0.999614,
+        "predicted": 20752,
+        "recall": 1.0,
+        "truth": 20744
+      },
+      "rows": 18360
+    },
+    "combined": {
+      "data_sha256": "b76aae73d672e7252a817ccfc9ed251b0a5eedb5a5ce0959c10d160c6267eb89",
+      "exact_union": {
+        "f1": 0.611506,
+        "matched": 10188,
+        "precision": 0.805694,
+        "predicted": 12645,
+        "recall": 0.492745,
+        "truth": 20676
+      },
+      "name_date": {
+        "f1": 0.303895,
+        "matched": 3749,
+        "precision": 0.937953,
+        "predicted": 3997,
+        "recall": 0.181321,
+        "truth": 20676
+      },
+      "rivet": {
+        "f1": 0.86384,
+        "matched": 16178,
+        "precision": 0.964124,
+        "predicted": 16780,
+        "recall": 0.782453,
+        "truth": 20676
+      },
+      "rows": 18358
+    },
+    "edits": {
+      "data_sha256": "5c37ba60b1f7585588136567c6879f1608940d9c2db1918aee966ed02b633ce5",
+      "exact_union": {
+        "f1": 0.945271,
+        "matched": 18861,
+        "precision": 0.998359,
+        "predicted": 18892,
+        "recall": 0.897544,
+        "truth": 21014
+      },
+      "name_date": {
+        "f1": 0.704113,
+        "matched": 11426,
+        "precision": 0.998689,
+        "predicted": 11441,
+        "recall": 0.543733,
+        "truth": 21014
+      },
+      "rivet": {
+        "f1": 0.997424,
+        "matched": 20906,
+        "precision": 1.0,
+        "predicted": 20906,
+        "recall": 0.994861,
+        "truth": 21014
+      },
+      "rows": 18496
+    },
+    "shared": {
+      "data_sha256": "5d2f0914a8ead40305a8adecbe73c041c58e618d56effc6a378be136f22f0c10",
+      "exact_union": {
+        "f1": 0.827585,
+        "matched": 20227,
+        "precision": 0.713575,
+        "predicted": 28346,
+        "recall": 0.984953,
+        "truth": 20536
+      },
+      "name_date": {
+        "f1": 0.737527,
+        "matched": 12469,
+        "precision": 0.939143,
+        "predicted": 13277,
+        "recall": 0.607178,
+        "truth": 20536
+      },
+      "rivet": {
+        "f1": 0.988351,
+        "matched": 20320,
+        "precision": 0.987222,
+        "predicted": 20583,
+        "recall": 0.989482,
+        "truth": 20536
+      },
+      "rows": 18269
+    },
+    "sparse": {
+      "data_sha256": "deaa4221f69a54139477a57dfb9ea1677f95ad908e6708bed6d52b63f9a274cb",
+      "exact_union": {
+        "f1": 0.881274,
+        "matched": 16653,
+        "precision": 0.998441,
+        "predicted": 16679,
+        "recall": 0.788718,
+        "truth": 21114
+      },
+      "name_date": {
+        "f1": 0.698574,
+        "matched": 11341,
+        "precision": 0.998767,
+        "predicted": 11355,
+        "recall": 0.537132,
+        "truth": 21114
+      },
+      "rivet": {
+        "f1": 0.989403,
+        "matched": 20680,
+        "precision": 0.999565,
+        "predicted": 20689,
+        "recall": 0.979445,
+        "truth": 21114
+      },
+      "rows": 18577
+    }
+  },
+  "households_per_case": 3200,
+  "kind": "synthetic record linkage diagnostic",
+  "seed": 880132
+}

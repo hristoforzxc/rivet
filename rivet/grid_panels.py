@@ -3,7 +3,6 @@ from collections import Counter, defaultdict
 from itertools import permutations
 
 from .grid_layouts import _dims, _reduce
-from .grid_search import _transpose
 
 
 def _routes(pairs):

@@ -1,6 +1,5 @@
 """Check tabular previews against the bytes exposed by the real workspace."""
 
-import json
 from pathlib import Path
 import tempfile
 import unittest

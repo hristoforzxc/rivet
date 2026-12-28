@@ -219,7 +219,7 @@ class _Corpus:
             states.append(self.replay([rule], states[-1]))
         return states
 
-    def conditions(self, state, errors, literal=False):
+    def conditions(self, state, errors, literal=False, *, bilateral=False):
         labels = self.groups + (self.symbols[1:] if literal else [])
         labels = [key for key in labels if state[key]]
         left = [('', self.full)] + [(key, self.shift(state, key, True)) for key in labels]
@@ -233,7 +233,7 @@ class _Corpus:
                 if not positions & errors:
                     continue
                 for r, rhs in right:
-                    if l and r and (l not in self.groups or r not in self.groups):
+                    if not bilateral and l and r and (l not in self.groups or r not in self.groups):
                         continue
                     mask = positions & rhs
                     if mask & errors and mask not in seen:
@@ -323,7 +323,7 @@ class _Search:
         self.remember(rules)
         return rules
 
-    def insert(self, rules, errors, *, literal=False, minimum=3, penalty=1.):
+    def insert(self, rules, errors, *, literal=False, minimum=3, penalty=1., bilateral=False):
         """A replacement can become useful only after a particular earlier change."""
         c = self.corpus
         states = c.prefixes(rules)
@@ -334,7 +334,7 @@ class _Search:
             self.checkpoint()
             state = states[i]
             active = {t: c.goal[t] & errors for t in c.targets if t not in blocked and c.goal[t] & errors}
-            for x, l, r, mask in c.conditions(state, errors, literal):
+            for x, l, r, mask in c.conditions(state, errors, literal, bilateral=bilateral):
                 self.checkpoint()
                 todo = mask & errors
                 if todo.bit_count() < minimum:
@@ -346,9 +346,10 @@ class _Search:
                 if hits < minimum:
                     continue
                 rule = Rule(x, t, l, r)
-                if i and (rule, mask) in seen:
+                if i and not bilateral and (rule, mask) in seen:
                     continue
-                seen.add((rule, mask))
+                if not bilateral:
+                    seen.add((rule, mask))
                 result = c.replay(rules[i:], c.change(state, rule, mask))
                 gain = before - c.errors(result).bit_count() - penalty*c.complexity(rule)
                 if gain > score:
@@ -577,6 +578,40 @@ class _Search:
                 previous, rules = value, candidate
         return rules
 
+    def refine_context(self, rules):
+        """Test specific neighbours after trying simpler, broadly supported rules.
+
+        A literal on both sides can be quite rare. A candidate must apply to at
+        least two positions and reduce alignment errors after the entire suffix.
+        First reconsider over-broad substitutions, then add missing interactions.
+        """
+        c = self.corpus
+        for _ in range(8):
+            _, errors = self.remember(rules)
+            if not errors:
+                break
+            best, loss = None, errors.bit_count()
+            for i, state in enumerate(c.prefixes(rules)[:-1]):
+                old = rules[i]
+                if not state[old.source] & errors:
+                    continue
+                mask = c.match(state, old)
+                for x, l, r, changed in c.conditions(state, state[old.source], True, bilateral=True):
+                    self.checkpoint()
+                    if x != old.source or not (changed ^ mask) & errors or changed.bit_count() < 2:
+                        continue
+                    replacement = Rule(x, old.target, l, r)
+                    result = c.replay(rules[i+1:], c.change(state, replacement, changed))
+                    value = c.errors(result).bit_count()
+                    if value < loss:
+                        best, loss = rules[:i] + [replacement] + rules[i+1:], value
+            if best is None and len(rules) < 64:
+                best = self.insert(rules, errors, literal=True, minimum=2, penalty=.5, bilateral=True)
+            if not best:
+                break
+            rules = self.prune(self.move(best))
+        return rules
+
     def run(self):
         self.checkpoint(True)
         aligned = _align(self.pairs, self.groups, self.checkpoint)
@@ -595,6 +630,7 @@ class _Search:
             rules = self.improve(rules)
         rules = self.merge(rules)
         rules = self.adjust(rules)
+        rules = self.refine_context(rules)
         self.remember(self.prune(rules))
 
 

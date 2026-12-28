@@ -1,0 +1,124 @@
+"""Small, explicit calculations based only on the user's message."""
+
+from contextvars import ContextVar
+from dataclasses import dataclass
+import json
+import re
+from time import monotonic
+
+
+_limit = ContextVar('calculation_budget', default=None)
+
+
+def checkpoint():
+    """Stop optional work without sharing deadlines between concurrent requests."""
+    current = _limit.get()
+    if current is not None:
+        end, cancel = current
+        if monotonic() >= end or (cancel is not None and cancel.is_set()):
+            raise TimeoutError('Local calculation interrupted')
+
+
+@dataclass(frozen=True)
+class Calculation:
+    method: str
+    facts: dict
+    value: str | None = None
+
+    def message(self):
+        data = {'method': self.method, **self.facts}
+        if self.value is not None:
+            data['result'] = self.value
+        return json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+
+
+def option(text, value):
+    """Resolve exactly one labelled option with identical text. Never guess a partial match."""
+    labels = re.findall(r'(?m)^\(([A-Z])\)[ \t]+([^\r\n]+)$', text)
+    hits = [letter for letter, body in labels if body.strip() == value]
+    if len(hits) == 1 and len(dict(labels)) == len(labels):
+        return '(' + hits[0] + ')'
+    return None
+
+
+def for_prompt(prompt):
+    """Apply the same tool permission and quotation rules as an assisted answer."""
+    from . import constraints, evidence
+
+    if evidence.execution_excluded(prompt):
+        return None
+    return inspect(constraints.directives(prompt))
+
+
+_EXPLANATION = re.compile(r'\b(?:explain|explanation|justify|rationale|show (?:your |the )?(?:work|steps)|'
+                          r'(?:with|give|show|include|provide|describe|return) (?:the |your |an? )?'
+                          r'(?:proof|reason|reasoning|derivation|explanation)|step.by.step|'
+                          r'json|(?:(?:as|in|using|use|output|return) (?:a )?)markdown|markdown (?:answer|output|table)|'
+                          r'xml|latex|in words|объясн\w*|поясн\w*|обосну\w*|пошагов\w*|словами)\b', re.I)
+
+
+def direct_result(task, request, item):
+    """Accept only a complete computation that also satisfies the short-answer contract."""
+    from . import constraints
+
+    rules = constraints.prepare(request)
+    request = rules.task
+    if (not item or not item.value or _EXPLANATION.search(request)
+            or '\n'.join(line.strip() for line in task.splitlines()) != request):
+        return None
+    kind = rules.kind
+    if item.method not in ('exact arithmetic', 'exact unit conversion') and kind not in ('integer', 'decimal', 'letter'):
+        if not rules.final_only:
+            return None
+    value = constraints.unwrap(rules, item.value)
+    if value and not constraints.diagnostics(rules, value):
+        return value
+    return None
+
+
+def inspect(request, *, seconds=1.25, cancel=None):
+    """Stay silent if the input is incomplete, ambiguous or too large for a quick check."""
+    if (not isinstance(request, str) or not 3 <= len(request) <= 48_000 or '\0' in request
+            or not seconds > 0 or (cancel is not None and cancel.is_set())):
+        return None
+    token = _limit.set((monotonic() + min(seconds, 1.25), cancel))
+    try:
+        return _inspect(request.replace('\r\n', '\n'))
+    except TimeoutError:
+        return None
+    finally:
+        _limit.reset(token)
+
+
+def _checks():
+    """Load the next group only if none of the earlier checks answered the question."""
+    from . import conversion
+    yield conversion.measure
+    from . import formulas
+    yield formulas.direct
+    from . import sequences
+    yield from (sequences.brackets, sequences.collate, sequences.check_sort, sequences.exchanges,
+                formulas.arithmetic, formulas.logic)
+    from . import deduction, tables
+    yield from (deduction.truth, deduction.positions, tables.aggregate)
+    from . import paths, geometry, schedules
+    yield from (paths.walk, paths.ring, paths.relatives, geometry.drawing, schedules.meeting)
+    from . import collections_log, quantities, dates
+    yield from (collections_log.inventory, quantities.holdings, dates.chain)
+    from . import precedence, rule_text
+    yield from (precedence.adjectives, rule_text.infer)
+    from . import analogies, numerals
+    yield from (analogies.translate, analogies.masked, numerals.infer)
+
+
+def _inspect(request):
+    for check in _checks():
+        checkpoint()
+        try:
+            item = check(request)
+            if item is not None and len(item.message()) <= 1800:
+                checkpoint()
+                return item
+        except (ValueError, ArithmeticError, RecursionError, LookupError):
+            continue
+    return None

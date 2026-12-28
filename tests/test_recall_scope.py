@@ -79,6 +79,15 @@ class RecallScope(unittest.TestCase):
         self.assertIsNone(recall.fallback(task + 'x' * 8000, 'one'))
         self.assertIsNone(recall.fallback(task, 'one\ntwo'))
 
+    def test_preference_in_the_same_sentence_is_not_an_output_format(self):
+        for noun in ('wrong answer', 'incorrect answer'):
+            task = ('Where was it held? If you do not know the answer, or you need more context to answer '
+                    'the question, be clear about this - better to say so than give a ' + noun + '.')
+            client = Client(text('Oslo'), text('Bergen'))
+            self.assertEqual(answer.answer(task, client=client)['answer'], "I don't know.")
+            self.assertEqual(len(client.calls), 2)
+            self.assertIsNone(recall.fallback(task.replace('be clear about this', 'answer null'), 'Oslo'))
+
     def test_answer_quotes_do_not_influence_selection_of_the_fallback(self):
         task = 'When did "Bridge West" open? Do not guess. If unsure, reply with "NA".'
         self.assertEqual(recall.fallback(task, '1991'), 'NA')

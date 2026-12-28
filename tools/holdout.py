@@ -42,7 +42,9 @@ _CLIENT_011 = ('bench/__init__.py', 'bench/driver.py', 'bench/native.py', 'rivet
 _ENGINES = _PRODUCTS[:2]
 _VARIABLE = ('rivet/agent.py', 'rivet/__init__.py')
 _SUPPORT = ('rivet/drafts.py', 'rivet/preview.py', 'rivet/evidence.py', 'rivet/streams.py',
+            'rivet/table_preview.py', 'rivet/record_linkage.py',
             'rivet/history.py', 'rivet/reference.py', 'rivet/scaling.py', 'rivet/constraints.py', 'rivet/recall.py',
+            'rivet/rewrites.py', 'rivet/rewrite_task.py', 'rivet/answer_groups.py',
             'rivet/grids.py', 'rivet/grid_search.py', 'rivet/grid_rules.py',
             'rivet/grid_relations.py', 'rivet/grid_layouts.py', 'rivet/grid_patterns.py', 'rivet/grid_paint.py',
             'rivet/grid_panels.py', 'rivet/grid_counts.py', 'rivet/grid_motion.py', 'rivet/grid_routes.py',

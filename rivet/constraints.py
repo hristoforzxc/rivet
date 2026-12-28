@@ -1,9 +1,12 @@
 """Check explicit answer constraints using only the visible request and draft."""
 
+from dataclasses import dataclass
+from functools import cached_property
 import json
 import operator
 import re
 
+from . import answer_groups
 from .recall import QUOTED
 
 
@@ -34,6 +37,8 @@ _LETTER = re.compile(r'\b(?:reply|respond|return|output|answer) (?:with )?(?:onl
                      r'(?:(?:a|the|single|option|correct|corresponding|answer|capital) ){0,5}letter\b', re.I)
 _INTEGER = re.compile(r'\b(?:reply|respond|return|output|answer) (?:with )?(?:only|just) (?:with )?'
                       r'(?:(?:an|the|single|final|exact) ){0,4}integer\b', re.I)
+_EXACT_INTEGER = re.compile(r'(?im)^(?:[-*][ \t]+)?(?:your |the )?final answer must be '
+                            r'(?:only )?an exact integer[.!]?[ \t]*$')
 _RANGE = re.compile(r'\s*,?\s*(?:from\s+([+-]?[0-9]{1,18})\s+to\s+([+-]?[0-9]{1,18})'
                     r'|(?:in\s+)?\[\s*([+-]?[0-9]{1,18})\s*,\s*([+-]?[0-9]{1,18})\s*\])'
                     r'(?:\s+inclusive)?\s*(?=$|[.?!](?:\s|$))', re.I)
@@ -45,6 +50,46 @@ _RU_INTEGER = re.compile(r'\b(?:верни|выведи|напиши|укажи)
 _RU_LETTER = re.compile(r'\b(?:верни|выведи|напиши|укажи) (?:только|лишь) (?:одну )?букву\b', re.I)
 _JSON_SHAPE = re.compile(r'\s+(array|object)\b(?!\s+(?:or|and)\b)', re.I)
 _FENCE = re.compile(r'\x60{3}(?:json|text)?[ \t]*\r?\n(.*?)\r?\n[ \t]*\x60{3}', re.I | re.S)
+_CAPITAL_WORDS = re.compile(r'\b(?:use|include|have|write|contain)\s+' + _BOUND +
+                            r'\s+(?:(?:all[- ]caps|uppercase|capitalized in full) words?|'
+                            r'words? in (?:all caps|all capital letters|uppercase))\b'
+                            r'(?=\s*(?:[.?!;]|$))', re.I | re.M)
+_HIGHLIGHT = re.compile(r'\b(?:highlight|emphasize|mark)\s+' + _BOUND +
+                        r'\s+(?P<unit>words?|phrases?|sections?|parts?(?: of (?:your|the) (?:answer|response|text))?)'
+                        r'\s+(?:using|with) (?:(?P<style>single or double|double|single) )?asterisks?\b'
+                        r'(?=\s*(?:[.?!;]|$))', re.I | re.M)
+_SPAN = re.compile(r'(?<![\\*])(\*{1,2})(?![\s*])([^*\r\n]*?)(?<![\s\\])\1(?!\*)')
+_PART = (r'(?:paragraph|line|section|sentence|list item|caption|description|title|heading|bullet(?: point)?|'
+         r'абзац\w*|строк\w*|пункт\w*|предложени\w*|заголов\w*)')
+_BEFORE_PART = re.compile(r'\b(?:each|every|first|last|second|third|кажд\w*|перв\w*|последн\w*)\s+'
+                          r'(?:\w+\s+){0,2}' + _PART + r'\b|\b(?:in|for) (?:the |your )?' + _PART + r'\b', re.I)
+_AFTER_PART = re.compile(r'\s+(?:per|each|apiece|(?:for|in) (?:each|every)|в кажд\w*|'
+                         r'(?:in|for|of) (?:(?:the|your) )?(?:(?:first|last|second|third) )?' + _PART + r'|'
+                         r'in (?:all caps|all capital letters|uppercase|bold|italics)|'
+                         r'(?:that|which) (?:start|end|contain|begin)\w*|(?:start|end|beginn)ing with|'
+                         r'containing|with (?:the )?(?:letter|prefix|suffix))\b', re.I)
+
+
+def _qualified(task, match):
+    """A per-unit or subset limit cannot be checked by counting the whole response."""
+    before = re.split(r'[.?!;\n]', task[max(0, match.start()-128):match.start()])[-1]
+    after = task[match.end():match.end()+96]
+    return bool(_BEFORE_PART.search(before) or _AFTER_PART.match(after)
+                or re.search(r"\b(?:do not|don['’]t|must not|never|avoid|не)\s+(?:\w+\s+)?$", before, re.I)
+                or re.search(r'\b(?:highlight|emphasize|mark|capitalize|underline|italicize|bold)\s+$', before, re.I))
+
+
+def _marked(match, text):
+    style = (match['style'] or '').lower()
+    size = {'single': 1, 'double': 2}.get(style)
+    unit = 'word' if match['unit'].lower().startswith('word') else 'span'
+    label = f'{style}-asterisk' if size else 'highlighted'
+    count = 0
+    for span in _SPAN.finditer(text):
+        if size and len(span[1]) != size:
+            continue
+        count += _length('word', span[2])[1] if unit == 'word' else 1
+    return f'{label} {unit}', count
 
 
 # Attribute the length to the requested output, never to a source noun phrase.
@@ -100,8 +145,21 @@ def _number(token):
     return int(token) if token.isdecimal() else _NUMBERS[token.lower()]
 
 
+def _visible(task):
+    """Hide the contents of quoted examples, keeping original offsets for literal arguments."""
+    return QUOTED.sub(lambda match: '…' * len(match[0]), task)
+
+
+def _literal_arguments(pattern, task, visible):
+    for match in pattern.finditer(task):
+        if visible[match.start()] != '…':
+            yield match
+
+
 def writing_requested(task):
-    return bool(_COUNT.search(QUOTED.sub('…', task))) or next(_writing_rules(task), None) is not None
+    visible = _visible(task)
+    return (bool(_COUNT.search(visible) or _CAPITAL_WORDS.search(visible) or _HIGHLIGHT.search(visible))
+            or next(_writing_rules(task), None) is not None)
 
 
 def directives(task):
@@ -139,10 +197,43 @@ def _json(text):
         return False
 
 
+@dataclass(frozen=True, repr=False)
+class OutputRules:
+    """Share parsing across one answer and its reviews. No process-wide prompt cache."""
+
+    task: str
+
+    @cached_property
+    def visible(self):
+        return _visible(self.task)
+
+    @cached_property
+    def kind(self):
+        return _visible_format(self.visible)
+
+    @cached_property
+    def final_only(self):
+        return bool(_FINAL_ONLY.search(self.visible))
+
+    @cached_property
+    def choice(self):
+        return _single_choice(self)
+
+
+def prepare(task):
+    return task if isinstance(task, OutputRules) else OutputRules(task)
+
+
 def _format(task):
+    return prepare(task).kind
+
+
+def _visible_format(task):
     found = {kind for kind, rule in (('json', _JSON), ('letter', _LETTER), ('integer', _INTEGER),
                                      ('integer', _RU_INTEGER), ('letter', _RU_LETTER), ('decimal', _PRECISION))
              if rule.search(task)}
+    if _EXACT_INTEGER.search(task) and not re.search(r'\b(?:explain|justify|show your|reasoning)\b', task, re.I):
+        found.add('integer')
     return next(iter(found)) if len(found) == 1 else None
 
 
@@ -174,16 +265,19 @@ _FINAL_ONLY = re.compile(r'\b(?:give|provide|output|return|write|state|reply wit
                          r'\b(?:верни|напиши|укажи) только (?:итоговый )?ответ\b', re.I)
 _OTHER_CHOICE = re.compile(r'\b(?:explain|explanation|reasoning|justify|rationale|full text|option text|'
                            r'(?:return|include|provide|give|write) (?:the )?(?:text|name|value)|'
-                           r'list the|not the letter|all (?:that|correct)|multiple (?:choices|answers)|'
+                           r'list the|not (?:the |a )?letter|all (?:that|correct)|multiple (?:choices|answers)|'
+                           r'in (?:your own )?words|verbatim|without (?:the )?label|copy (?:the )?(?:answer|choice)|'
                            r'(?:select|choose) (?:two|three|several|[2-9])|concatenat\w*|'
-                           r'поясн\w*|объясн\w*|обосну\w*|все (?:ответы|варианты)|текст ответа)\b', re.I)
+                           r'поясн\w*|объясн\w*|обосну\w*|все (?:ответы|варианты)|текст ответа|'
+                           r'не букву|словами|дословно)\b', re.I)
 
 
-def _option_echo(task, answer, kind):
-    """Drop only a verbatim option echo with its own label in a contiguous, unique list."""
-    if kind not in (None, 'letter') or len(answer) > 1032:
+def _single_choice(rules):
+    """Recognize one contiguous block of uniformly labelled alternatives."""
+    task, kind = rules.task, rules.kind
+    if kind not in (None, 'letter') or len(task) > 48_000:
         return None
-    if kind is None and not _FINAL_ONLY.search(task):
+    if kind is None and not rules.final_only:
         return None
     rows = list(_OPTION.finditer(task))
     if not 3 <= len(rows) <= 33:
@@ -193,24 +287,55 @@ def _option_echo(task, answer, kind):
             or any(task[a.end():b.start()].strip() for a, b in zip(rows, rows[1:]))):
         return None
     context = task[:rows[0].start()] + '\n' + task[rows[-1].end():]
-    if _OTHER_CHOICE.search(context):
+    if _OTHER_CHOICE.search(context) or kind is None and not _FINAL_ONLY.search(_visible(context)):
         return None
+    return rows, labels
+
+
+def choice_hint(task):
+    """Preserve the user's labels without quoting arbitrary option text in instructions."""
+    rules = prepare(task)
+    task = rules.task
+    if len(task) > 48_000 or not rules.final_only or rules.kind is not None:
+        return ''
+    if not (block := rules.choice):
+        return ''
+    rows, _ = block
+    context = task[:rows[0].start()] + '\n' + task[rows[-1].end():]
+    if (not rows[0][1].startswith('(') or re.search(r'\b(?:format as|bold|markdown|latex|json|xml|code block|'
+            r'comma[- ]separated|return the result|as (?:a |an )?number|numeric|цифрами|числом)\b', context, re.I)):
+        return ''
+    return ('\nFor a single choice with no different output format specified, return only its original '
+            'parenthesized label. Check it against the selected text once more.')
+
+
+def _option_echo(rules, answer):
+    """Only map a bare option value if the user explicitly requires a letter."""
+    if len(answer) > 1032 or not (block := rules.choice):
+        return None
+    kind = rules.kind
+    rows, labels = block
     if kind == 'letter' and re.fullmatch(r'\([A-ZА-ЯЁ]\)|[A-ZА-ЯЁ][.):]', answer):
         label = answer.strip('().:')
         return label if label in labels else None
     for m, label in zip(rows, labels):
         if m[0].strip() == answer:
             return m[1] if kind is None and m[1].startswith('(') else label
+    if kind == 'letter' and not re.match(r'^(?:\(?[A-Za-zА-Яа-яЁё][.):](?:\s|$)|[A-Za-zА-Яа-яЁё]$)', answer):
+        hits = [label for m, label in zip(rows, labels) if m[2].strip() == answer]
+        if len(hits) == 1 and len({m[2].strip().casefold() for m in rows}) == len(rows):
+            return hits[0]
     return None
 
 
 def unwrap(task, text):
     """Strip only an unambiguous presentation wrapper. Never choose among candidate answers."""
-    kind = _format(task)
-    if re.search(r'(?i)\b(?:markdown|code (?:block|fence)|backticks?|bold|latex)\b', task):
+    rules = prepare(task)
+    kind = rules.kind
+    if re.search(r'(?i)\b(?:markdown|code (?:block|fence)|backticks?|bold|latex)\b', rules.visible):
         return text
     inner = text.strip()
-    if echo := _option_echo(task, inner, kind):
+    if echo := _option_echo(rules, inner):
         return echo
     if not kind:
         return text
@@ -249,9 +374,12 @@ def _length(unit, text):
 def diagnostics(task, text):
     """Return a bounded set of actionable discrepancies, never the contents of user data."""
     problems = []
-    kind = _format(task)
+    rules = prepare(task)
+    task, visible, kind = rules.task, rules.visible, rules.kind
+    if kind is None and (groups := answer_groups.detect(task)):
+        problems.extend(groups.issues(text))
     if kind == 'json':
-        shapes = {m[1].lower() for match in _JSON.finditer(task) if (m := _JSON_SHAPE.match(task, match.end()))}
+        shapes = {m[1].lower() for match in _JSON.finditer(visible) if (m := _JSON_SHAPE.match(visible, match.end()))}
         if not _json(text):
             problems.append('response is not a single valid JSON value with unique keys')
         elif len(shapes) == 1:
@@ -259,9 +387,9 @@ def diagnostics(task, text):
             if not text.lstrip().startswith('[' if shape == 'array' else '{'):
                 problems.append(f'expected JSON {shape} at the top level')
     if kind == 'integer':
-        problems.extend(_number_issues(task, text.strip()))
+        problems.extend(_number_issues(visible, text.strip()))
     if kind == 'decimal':
-        digits = {int(m[1]) for m in _PRECISION.finditer(task)}
+        digits = {int(m[1]) for m in _PRECISION.finditer(visible)}
         if len(digits) == 1:
             n = digits.pop()
             suffix = rf'\.[0-9]{{{n}}}' if n else ''
@@ -272,14 +400,14 @@ def diagnostics(task, text):
         alphabet = '[A-Za-zА-Яа-яЁё]' if labels or _RU_LETTER.search(task) else '[A-Za-z]'
         if not re.fullmatch(alphabet, text.strip()) or labels and text.strip().upper() not in labels:
             problems.append('expected only one of the option letters')
-    if ',' in text and _NO_COMMA.search(task):
+    if ',' in text and _NO_COMMA.search(visible):
         problems.append('unexpected comma')
-    casing = _CASE.search(task)
+    casing = _CASE.search(visible)
     if casing:
         lower = casing[1].lower().startswith('lower')
         if (text.lower() if lower else text.upper()) != text:
             problems.append('check the requested letter case throughout the response')
-    for match in _BOUNDARY.finditer(task):
+    for match in _literal_arguments(_BOUNDARY, task, visible):
         if len(problems) >= 6:
             break
         if match['end'].lower() in ('start', 'begin'):
@@ -287,15 +415,23 @@ def diagnostics(task, text):
                 problems.append('check the exact required opening')
         elif not text.strip().endswith(match['value']):
             problems.append('check the exact required ending')
-    for pattern in (_COUNT, _OCCURRENCES):
-        for i, match in enumerate(pattern.finditer(task)):
+    for pattern in (_COUNT, _OCCURRENCES, _CAPITAL_WORDS, _HIGHLIGHT):
+        matches = (_literal_arguments(pattern, task, visible) if pattern is _OCCURRENCES
+                   else pattern.finditer(visible))
+        for i, match in enumerate(matches):
             if len(problems) >= 6 or i >= 16:
                 break
             rel, n = match['relation'].lower(), _number(match['number'])
+            if _qualified(visible, match):
+                continue
             if pattern is _COUNT:
                 if match['unit'].lower().startswith('placeholder') and not re.search(r'(?i)bracket|\[.+?\]', task):
                     continue
                 label, count = _length(match['unit'].lower(), text)
+            elif pattern is _CAPITAL_WORDS:
+                label, count = 'all-caps word', sum(w.isupper() for w in re.findall(r'[^\W\d_]+', text))
+            elif pattern is _HIGHLIGHT:
+                label, count = _marked(match, text)
             else:
                 token = r'(?<!\w)' + re.escape(match['value']) + r'(?!\w)'
                 label, count = 'keyword', len(re.findall(token, text, re.I))

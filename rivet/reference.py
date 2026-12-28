@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import tempfile
+from time import monotonic
 import warnings
 
 from . import evidence
@@ -18,6 +19,7 @@ from .workspace import Workspace
 _LIMITS = re.compile(r'(?im)^[ \t]*(?:[#*>]{1,4}[ \t]*)?(?:constraints|input limits|ограничения(?: на входные данные)?)'
                      r'[ \t*:]*$|\b(?:time complexity|worst[- ]case time|асимптотик\w*|сложност\w* по времени)\b')
 _MAX_NEW = 24
+_MAX_EXPANDED = 96
 
 
 def eligible(subject, task):
@@ -38,12 +40,12 @@ def _parsed(value):
         return evidence._literal(ast.parse(value, mode='eval').body)
 
 
-def _decode(subject, output):
+def _decode(subject, output, *, maximum=_MAX_EXPANDED):
     # Values returned by a child are untrusted. Parse a restricted literal tree,
     # then reconstruct calls from builtin values. Never execute the child's text.
     control, additional = json.loads(output)
     if (not isinstance(control, list) or len(control) != len(subject.cases) or not isinstance(additional, list)
-            or not 1 <= len(additional) <= _MAX_NEW):
+            or not 1 <= len(additional) <= maximum):
         raise ValueError('Unexpected number of cases')
     known = set()
     for (args, kwargs, expected), answer in zip(subject.cases, control, strict=True):
@@ -74,19 +76,37 @@ def predict(subject, code, timeout):
             or any(subject.continuations) or any(r is not None for r in subject.roundings)):
         raise ValueError('Need independent, unrounded public examples')
     public = [(args, kwargs) for args, kwargs, _ in subject.cases]
-    source = code + '\n\n_controls = ' + repr(public) + f'\n_max_new = {_MAX_NEW}\n' + _RUNNER
+    end = monotonic() + timeout
+    preamble = code + '\n\n_controls = ' + repr(public) + f'\n_max_new = {_MAX_NEW}\n'
+    baseline = _run(subject, preamble, 0, timeout)
+    if 'valid_case' in code and (left := end - monotonic()) > 0.15:
+        # A validator can fail, run out of time, or affect a stateful reference.
+        # Keep the independently replayed baseline until the entire extension agrees.
+        try:
+            extended = _run(subject, preamble, _MAX_EXPANDED, left)
+        except (OSError, ValueError):
+            return baseline
+        prefix = extended.cases[:len(baseline.cases)]
+        if evidence._expectation(prefix, strict=True) == evidence._expectation(baseline.cases, strict=True):
+            return extended
+    return baseline
+
+
+def _run(subject, preamble, capacity, timeout):
+    source = preamble + f'_max_expanded = {capacity}\n' + _RUNNER
     with tempfile.TemporaryDirectory(prefix='rivet-reference-') as tmp:
         response = Workspace(Path(tmp)).check(source, timeout=timeout, verify=True)
     if not response['ok']:
         raise ValueError('Independent calculation did not finish consistently. Treat it as inconclusive.')
     try:
-        return _decode(subject, response['output'])
+        return _decode(subject, response['output'], maximum=capacity or _MAX_NEW)
     except (SyntaxError, TypeError, ValueError, OverflowError, RecursionError):
         raise ValueError('Reference must match every public example and supply new, valid literal cases.') from None
 
 
 _RUNNER = '''
 import copy as _copy
+import itertools as _it
 import json as _json
 _tried = []
 
@@ -102,12 +122,75 @@ def _trial(args, kwargs):
     _tried.append((_copy.deepcopy(args), _copy.deepcopy(kwargs), value))
     return value
 
+def _edits(value):
+    if type(value) is int and abs(value) <= 10 ** 9:
+        yield from (0, 1, -1, value + 1, value - 1, -value)
+    elif type(value) in (str, list, tuple) and len(value) <= 16:
+        yield value[::-1]
+        yield value[1:] + value[:1]
+        yield value[:0]
+        for i in range(len(value)):
+            prefix, item, suffix = value[:i], value[i:i+1], value[i+1:]
+            yield prefix + suffix
+            yield prefix + item + item + suffix
+            if suffix:
+                yield prefix + suffix[:1] + item + suffix[1:]
+            if i:
+                yield prefix + value[:1] + suffix
+            if type(value) is not str and type(value[i]) is int:
+                for x in _edits(value[i]):
+                    yield prefix + type(value)([x]) + suffix
+
+def _neighbors(args):
+    # Rotate among parameters so one list cannot monopolize the search.
+    generators = [_edits(a) for a in args]
+    for edits in _it.zip_longest(*generators, fillvalue=_missing):
+        for i, item in enumerate(edits):
+            if item is not _missing:
+                yield args[:i] + (item,) + args[i+1:]
+
+def _legal(valid, args, kwargs):
+    try:
+        return valid(*_copy.deepcopy(args), **_copy.deepcopy(kwargs)) is True
+    except Exception:
+        return False
+
+def _expand(valid):
+    # The reviewer supplies the domain. Only its own small positional examples
+    # are mutated. Keep all handwritten controls and their answers unchanged.
+    seeds = [args for args, kwargs, _ in _tried[len(_controls):] if 0 < len(args) <= 8]
+    if not seeds or any(not _legal(valid, a, k) for a, k, _ in _tried):
+        return
+    seen = {ascii(a) for a, k, _ in _tried if not k}
+    size = len(_json.dumps([_public_results, _extra_results], separators=(',', ':')))
+    if size > 10500:
+        return
+    streams = [_neighbors(seed) for seed in seeds]
+    candidates = (x for batch in _it.zip_longest(*streams, fillvalue=_missing) for x in batch if x is not _missing)
+    for args in _it.islice(candidates, 512):
+        text = ascii(args)
+        if text in seen or len(text) > 1024:
+            continue
+        seen.add(text)
+        if not _legal(valid, args, {}):
+            continue
+        entry = [text, _trial(args, {})]
+        size += len(_json.dumps(entry, separators=(',', ':'))) + 1
+        if size > 10500:
+            return
+        _extra_results.append(entry)
+        if len(_extra_results) >= _max_expanded:
+            return
+
+_missing = object()
 _public_results = [_trial(a, k) for a, k in _controls]
 _extra_results = []
 for _inputs in cases():
     if type(_inputs) is not tuple or len(ascii(_inputs)) > 1024 or len(_extra_results) >= _max_new:
         raise ValueError('Expected a bounded sequence of argument tuples')
     _extra_results.append([ascii(_inputs), _trial(_inputs, {})])
+if _max_expanded and callable(globals().get('valid_case')):
+    _expand(valid_case)
 for _a, _k, _value in reversed(_tried):
     if _answer(_a, _k) != _value:
         raise ValueError('Inconsistent reference')

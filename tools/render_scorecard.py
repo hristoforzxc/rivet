@@ -2,7 +2,6 @@
 from base64 import b64encode
 from html import escape
 import json
-from pathlib import Path
 
 from .scorecard import DATA, ROOT, calculate, require
 

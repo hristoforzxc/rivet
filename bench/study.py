@@ -32,8 +32,9 @@ _CALLS, _SECONDS, _SCORE_SECONDS = 10, 240, 10
 _SCORE_HASH_SEED = 42
 _MAX_FAILURES = 3
 _SOURCES = ('rivet/__init__.py', 'rivet/provider.py', 'rivet/agent.py', 'rivet/workspace.py', 'rivet/preview.py',
-            'rivet/drafts.py',
+            'rivet/drafts.py', 'rivet/table_preview.py', 'rivet/record_linkage.py',
             'rivet/history.py', 'rivet/reference.py', 'rivet/scaling.py', 'rivet/constraints.py', 'rivet/recall.py',
+            'rivet/rewrites.py', 'rivet/rewrite_task.py', 'rivet/answer_groups.py',
             'rivet/evidence.py', 'rivet/streams.py', 'rivet/grids.py', 'rivet/grid_search.py', 'rivet/grid_rules.py',
             'rivet/grid_relations.py', 'rivet/grid_layouts.py', 'rivet/grid_patterns.py', 'rivet/grid_paint.py',
             'rivet/grid_panels.py', 'rivet/grid_counts.py', 'rivet/grid_motion.py', 'rivet/grid_routes.py',
@@ -281,7 +282,7 @@ def _check_api(api, *, calls=_CALLS, output=OUTPUT_TOKENS):
             raise ValueError('Inconsistent token count')
 
 
-def classify(row, *, calls=_CALLS, seconds=_SECONDS):
+def classify(row, *, calls=_CALLS, seconds=_SECONDS, allow_offline=False):
     """Return (status, reason); only 'score' can earn a pass from private tests."""
     api, client = row['api'], row['client']
     _check_api(api, calls=calls)
@@ -304,7 +305,7 @@ def classify(row, *, calls=_CALLS, seconds=_SECONDS):
         return 'budget', 'call_limit' if detail in ('call_limit', 'budget') else 'deadline'
     if detail.startswith('native_os_error_') and not api['calls']:
         return 'infra', detail
-    if client['code'] != 0 or client['final'] is not True or detail or not api['calls']:
+    if client['code'] != 0 or client['final'] is not True or detail or (not api['calls'] and not allow_offline):
         return 'client', detail or 'missing_evidence'
     if row.get('snapshot_error') == 'snapshot_io':
         return 'infra', 'snapshot_io'

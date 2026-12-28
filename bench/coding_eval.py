@@ -180,16 +180,18 @@ def _cases(row):
     return method, public, private
 
 
+def audit_entry(source, entry):
+    """Verify a selected entry. Never return actual test inputs or reference outputs."""
+    method, public, private = _cases(json.loads(_record(source, entry)))
+    return dict(id=entry.id, platform=entry.group[0], difficulty=entry.group[1],
+                interface='functional' if method else 'stdin',
+                public=len(public), private=len(private), sha256=entry.digest,
+                prompt_sha256=hashlib.sha256(entry.prompt.encode()).hexdigest())
+
+
 def audit(source: Path, count: int = 12, seed: str = _SEED) -> list[dict]:
     """Validate every selected case and return a manifest safe to publish."""
-    manifest = []
-    for entry in _selection(source, count, seed):
-        method, public, private = _cases(json.loads(_record(source, entry)))
-        manifest.append(dict(id=entry.id, platform=entry.group[0], difficulty=entry.group[1],
-                             interface='functional' if method else 'stdin',
-                             public=len(public), private=len(private), sha256=entry.digest,
-                             prompt_sha256=hashlib.sha256(entry.prompt.encode()).hexdigest()))
-    return manifest
+    return [audit_entry(source, entry) for entry in _selection(source, count, seed)]
 
 
 def _matches(actual, expected, method):

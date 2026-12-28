@@ -1,6 +1,7 @@
 """Run explicit, paired stdin/stdout examples from the user's request."""
 
 from dataclasses import dataclass
+from itertools import zip_longest
 import json
 from pathlib import Path
 import re
@@ -17,6 +18,11 @@ _AMBIGUOUS = re.compile(r'\b(?:any (?:one (?:of )?|valid |possible |correct )?(?
                         r'(?:multiple|several) (?:valid |possible |correct )?(?:answers|outputs|solutions)|'
                         r'(?:absolute|relative) (?:or relative )?error|any order|interactive problem|'
                         r'любой (?:допустимый |правильный )?ответ|в любом порядке)\b', re.I)
+_ACTION_ORDER = re.compile(
+    r'\b(?:(?:perform(?:ing)?|apply(?:ing)?|execut(?:e|ing)) (?:the )?(?:following |these |each )?'
+    r'(?:operations?|moves?|steps?)(?: (?:one or more times|any number of times|once|repeatedly))?'
+    r'|(?:operations?|moves?|steps?) (?:can|may) be (?:performed|applied|executed)) in any order\b'
+    r'|\b(?:выполнять|применять) (?:эти |следующие )?(?:операции|действия|шаги) в любом порядке\b', re.I)
 _MAX_CASES = 8
 _MAX_BLOCK = 4096
 
@@ -54,7 +60,7 @@ def collect(task, path):
     if (not path or not path.endswith('.py') or evidence.probe_excluded(task) or len(task) > 65_536
             or not re.search(r'\b(?:stdin|standard input|стандартн\w* ввод\w*)\b', task[:2048], re.I)
             or not re.search(r'\b(?:stdout|standard output|стандартн\w* вывод\w*)\b', task[:2048], re.I)
-            or _AMBIGUOUS.search(task)):
+            or _AMBIGUOUS.search(_ACTION_ORDER.sub('', task))):
         return None
     lines = task.splitlines()
     pairs = {}
@@ -82,6 +88,42 @@ def _lines(text):
     return [s.rstrip() for s in text.splitlines()]
 
 
+def _alternatives(data):
+    """Suggest only small, numeric edits. The independent checker decides legality."""
+    lines = data.split('\n')
+    for i in reversed(range(len(lines))):
+        tokens = lines[i].split()
+        if not 1 <= len(tokens) <= 32 or not all(re.fullmatch(r'-?[0-9]{1,9}', t) for t in tokens):
+            continue
+
+        def changed(values):
+            return '\n'.join(lines[:i] + [' '.join(values)] + lines[i+1:])
+
+        if len(tokens) >= 2:
+            yield changed(tokens[::-1])
+            yield changed([tokens[0]] * len(tokens))
+            yield changed(tokens[1:])
+        for j, token in enumerate(tokens):
+            value = int(token)
+            for replacement in (0, 1, -1, value - 1, value + 1, -value):
+                yield changed(tokens[:j] + [str(replacement)] + tokens[j+1:])
+
+
+def _proposals(seeds, known):
+    if len(seeds) >= 6:
+        return []
+    known = set(known)
+    result = []
+    for row in zip_longest(*map(_alternatives, seeds)):
+        for candidate in row:
+            if candidate and len(candidate) <= 512 and candidate not in known:
+                known.add(candidate)
+                result.append(candidate)
+                if len(result) >= 64:
+                    return result
+    return result
+
+
 def predict(samples, code, inputs, timeout):
     """Validate an independent calculation on the public examples before trying new cases."""
     if not isinstance(code, str) or not 0 < len(code) <= 6000:
@@ -102,32 +144,87 @@ def predict(samples, code, inputs, timeout):
             known.add(data)
     if not additional:
         raise ValueError('No new case beyond public examples')
+    # Exhaustive search can be practical only on smaller controls. Pick them by
+    # a single input-size bound before any execution. The draft is still checked
+    # against every public sample independently of the optional reference.
+    limit = re.match(r'\A# max_input_tokens: ([1-9][0-9]{0,3})[ \t]*\r?\n', code)
+    if limit:
+        maximum = int(limit[1])
+        skipped = tuple(i for i, (data, _) in enumerate(samples.cases, 1) if len(data.split()) > maximum)
+        if skipped:
+            controls = tuple(case for i, case in enumerate(samples.cases, 1) if i not in skipped)
+            if len(controls) < 2:
+                raise ValueError('Size-limited reference needs at least two public controls')
+            samples = Samples(samples.path, controls, skipped)
+        if any(len(data.split()) > maximum for data in additional):
+            raise ValueError('New case exceeds the declared input size')
     # Do not pass expected answers, the draft, or access to the working copy to the
     # reference. Its output is data and is never interpolated into executable code.
+    end = monotonic() + timeout
+    baseline = _predict(samples, code, additional, [], timeout)
+    proposals = _proposals(additional, known) if 'valid_input' in code else []
+    if limit:
+        proposals = [data for data in proposals if len(data.split()) <= maximum]
+    if proposals and (left := end - monotonic()) > 0.15:
+        try:
+            extended = _predict(samples, code, additional, proposals, left)
+        except (OSError, ValueError):
+            return baseline
+        if extended.cases[:len(baseline.cases)] == baseline.cases:
+            return extended
+    return baseline
+
+
+def _predict(samples, code, seeds, proposals, timeout):
+    additional = list(seeds)
     items = [s for s, _ in samples.cases] + additional
-    source = code + '\n\n_trial_inputs = ' + repr(items) + '\n' + _REFERENCE
+    source = (code + '\n\n_trial_inputs = ' + repr(items) + '\n_candidates = ' + repr(proposals)
+              + f'\n_capacity = {6 - len(additional)}\n' + _REFERENCE)
     with tempfile.TemporaryDirectory(prefix='rivet-reference-') as tmp:
         reply = Workspace(Path(tmp)).check(source, timeout=timeout, verify=True)
     if not reply['ok']:
         raise ValueError('Independent calculation did not finish. Treat it as inconclusive.')
     try:
-        values = json.loads(reply['output'])
-    except (ValueError, RecursionError):
+        values, selected = json.loads(reply['output'])
+    except (TypeError, ValueError, RecursionError):
         raise ValueError('Expected only the return values from reference') from None
-    if (not isinstance(values, list) or len(values) != len(items)
+    if (not isinstance(selected, list) or len(selected) + len(additional) > 6
+            or not all(type(i) is int and 0 <= i < len(proposals) for i in selected)
+            or selected != sorted(set(selected))):
+        raise ValueError('Invalid sample selection')
+    additional.extend(proposals[i] for i in selected)
+    if (not isinstance(values, list) or len(values) != len(items) + len(selected)
             or any(not isinstance(v, str) or len(v) > _MAX_BLOCK or '\0' in v for v in values)):
         raise ValueError('Invalid reference output')
     for value in values:
         value.encode('utf-8')
     values = [s.replace('\r\n', '\n').rstrip('\n') for s in values]
-    for i, (_, expected) in enumerate(samples.cases, 1):
-        if _lines(values[i - 1]) != _lines(expected):
+    public_count = len(samples.cases) + len(samples.skipped_controls)
+    indices = (n for n in range(1, public_count + 1) if n not in samples.skipped_controls)
+    for i, (_, expected), observed in zip(indices, samples.cases, values[:len(samples.cases)], strict=True):
+        if _lines(observed) != _lines(expected):
             raise ValueError(f'Independent calculation disagrees with public example {i}. Discard it.')
-    return Samples(samples.path, tuple(zip(additional, values[len(samples.cases):], strict=True)))
+    return Samples(samples.path, tuple(zip(additional, values[len(samples.cases):], strict=True)),
+                   samples.skipped_controls)
 
 
 _REFERENCE = '''
 import json as _json
+_selected = []
+
+def _valid(case):
+    try:
+        return valid_input(case) is True
+    except Exception:
+        return False
+
+if _candidates and callable(globals().get('valid_input')) and all(_valid(case) for case in _trial_inputs):
+    for _i, _case in enumerate(_candidates):
+        if _valid(_case):
+            _selected.append(_i)
+            _trial_inputs.append(_case)
+            if len(_selected) >= _capacity:
+                break
 _trial_results = []
 for _case in _trial_inputs:
     _value = reference(_case)
@@ -137,7 +234,7 @@ for _case in _trial_inputs:
 for _case, _value in reversed(list(zip(_trial_inputs, _trial_results))):
     if reference(_case) != _value:
         raise ValueError('Inconsistent answers from reference')
-print(_json.dumps(_trial_results, ensure_ascii=False))
+print(_json.dumps([_trial_results, _selected], ensure_ascii=False))
 '''
 
 
@@ -145,6 +242,7 @@ print(_json.dumps(_trial_results, ensure_ascii=False))
 class Samples:
     path: str
     cases: tuple
+    skipped_controls: tuple = ()
 
     def run(self, workspace, timeout, *, versions=None):
         end = monotonic() + timeout

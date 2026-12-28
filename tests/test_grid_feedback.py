@@ -11,7 +11,7 @@ from rivet.agent import solve
 from rivet.workspace import Workspace
 from test_agent import Script, call, edit, outputs
 from test_grid_search import grid, problem
-from test_grid_tools import TASK, SAMPLE, WRONG, RIGHT, fit
+from test_grid_tools import TASK, SAMPLE, WRONG, fit
 
 
 class PairFacts(unittest.TestCase):

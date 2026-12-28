@@ -59,6 +59,34 @@ class ScalingQuestions(unittest.TestCase):
         self.assertEqual(len(scaling.questions(SOURCE + '\n'+SOURCE)), 1)
         self.assertEqual(len(scaling.questions('while data:\n data.pop(0)\n data.sort()\n sorted(data)\n sum(data[:2])')), 3)
 
+    def test_storage_questions_require_two_variable_dimensions(self):
+        for text in ('Memory limit: 256 MiB', 'Use linear space complexity', 'Ограничение памяти 32 МБ'):
+            self.assertTrue(scaling.relevant(text))
+        for source in ('a = [[0] * (n + 1) for _ in range(m)]', 'a = [n * [0]] * m',
+                       'a = [[f(i, j) for j in cols] for i in rows]',
+                       'a = [[None] * len(rows) for _ in range(len(items))]'):
+            with self.subTest(source=source):
+                hit, = scaling.questions(source)
+                self.assertEqual(hit['line'], 1)
+                self.assertIn('memory limit', hit['question'])
+        for source in ('a = [0] * n', 'a = [[0]*3 for _ in range(n)]', 'a = [[0]*n for _ in range(2)]',
+                       'a = [row for row in data]', 'a = [[0]*n for i in range(m) if valid(i)]'):
+            self.assertFalse(scaling.questions(source))
+
+    def test_scan_copy_and_membership_costs_only_when_repeated(self):
+        for source, word in (('r = [data.count(k) for k in queries]', 'lookup'),
+                             ('r = [data.index(k) for k in queries]', 'scan'),
+                             ('r = [k for k in words if k not in set(data)]', 'rebuilt'),
+                             ('for i in indexes:\n output.append(data[i:])', 'slices'),
+                             ('while items:\n items = items[1:]', 'slices')):
+            with self.subTest(source=source):
+                hit, = scaling.questions(source)
+                self.assertIn(word, hit['question'])
+        for source in ('k in set(data)', 'data.index(k)', 'for k in keys:\n result = k in seen',
+                       'for k in words:\n result = k in set("abc")', '[data[i:i+3] for i in indexes]',
+                       'for i in indexes:\n data[i:] = replacement', 'for i in rows:\n total += sum(data[:3])'):
+            self.assertFalse(scaling.questions(source))
+
     def test_advisory_question_enters_fresh_review_but_not_the_independent_request(self):
         with tempfile.TemporaryDirectory() as tmp:
             ws = Workspace(Path(tmp))

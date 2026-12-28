@@ -1,0 +1,99 @@
+{
+  "kind": "synthetic reference expansion diagnostic",
+  "repetitions": 16,
+  "sources": {
+    "evidence.py": "bbf066e61174409a559604acce4e18a580bf4cf907d53a5448f3222d5bd06315",
+    "reference.py": "faa5e08f347c6fcdd6d79c3d6e4a744b019ef6cbeeba93f0743536599cac210c",
+    "reference_check.py": "974a75b024a28f473b80681e759e249ba46c3daf6abf7c73ebae0c93a7762a1e"
+  },
+  "tasks": {
+    "adjacent transitions": {
+      "controls_detected": 145,
+      "distinguishable": 10,
+      "domain": 364,
+      "expanded_cases": 734,
+      "expanded_detected": 160,
+      "mutations": 10,
+      "original_cases": 96,
+      "original_detected": 160,
+      "trials": 160
+    },
+    "ascending runs": {
+      "controls_detected": 281,
+      "distinguishable": 21,
+      "domain": 781,
+      "expanded_cases": 1327,
+      "expanded_detected": 336,
+      "mutations": 26,
+      "original_cases": 96,
+      "original_detected": 302,
+      "trials": 336
+    },
+    "count bounded pairs": {
+      "controls_detected": 87,
+      "distinguishable": 6,
+      "domain": 5467,
+      "expanded_cases": 1528,
+      "expanded_detected": 96,
+      "mutations": 6,
+      "original_cases": 96,
+      "original_detected": 95,
+      "trials": 96
+    },
+    "count inversions": {
+      "controls_detected": 107,
+      "distinguishable": 7,
+      "domain": 781,
+      "expanded_cases": 1297,
+      "expanded_detected": 112,
+      "mutations": 8,
+      "original_cases": 96,
+      "original_detected": 112,
+      "trials": 112
+    },
+    "interval overlap length": {
+      "controls_detected": 77,
+      "distinguishable": 6,
+      "domain": 784,
+      "expanded_cases": 809,
+      "expanded_detected": 96,
+      "mutations": 6,
+      "original_cases": 96,
+      "original_detected": 95,
+      "trials": 96
+    },
+    "max subarray allowing empty": {
+      "controls_detected": 89,
+      "distinguishable": 7,
+      "domain": 781,
+      "expanded_cases": 1252,
+      "expanded_detected": 112,
+      "mutations": 7,
+      "original_cases": 96,
+      "original_detected": 109,
+      "trials": 112
+    },
+    "palindromic substrings": {
+      "controls_detected": 253,
+      "distinguishable": 16,
+      "domain": 364,
+      "expanded_cases": 725,
+      "expanded_detected": 256,
+      "mutations": 16,
+      "original_cases": 96,
+      "original_detected": 256,
+      "trials": 256
+    }
+  },
+  "totals": {
+    "controls_detected": 1039,
+    "distinguishable": 73,
+    "domain": 9322,
+    "expanded_cases": 7672,
+    "expanded_detected": 1168,
+    "mutations": 79,
+    "original_cases": 672,
+    "original_detected": 1129,
+    "trials": 1168
+  }
+}

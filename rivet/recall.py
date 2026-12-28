@@ -59,7 +59,9 @@ def fallback(task, candidate):
         matches = list(_LITERAL.finditer(clause))
         if not matches:
             # Don't invent a different format for e.g. "if unsure, reply null".
-            direction = re.sub(r'\b(?:the answer|to answer|say so|say this)\b', '', clause)
+            # In a preference such as "better to admit it than give a wrong
+            # answer", answer is a noun. Keep real output instructions visible.
+            direction = re.sub(r'\b(?:(?:the|wrong|incorrect) answer|to answer|say so|say this)\b', '', clause)
             if _OTHER_FORMAT.search(direction):
                 return None
             continue

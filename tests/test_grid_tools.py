@@ -251,7 +251,7 @@ class GridTools(unittest.TestCase):
     def test_disallow_unrelated_writes_and_ineligible_or_ambiguous_input(self):
         for task, execution in ((TASK,False),('Explain pairs.json.',True),('Do not write result.json. '+TASK,True),
                                 ('Do not run code. '+TASK,True), ('Write result.json with statistics.',True)):
-            result=self.ask([fit(1,RIGHT)], 'Done', task=task, execute=execution)
+            self.ask([fit(1,RIGHT)], 'Done', task=task, execute=execution)
             self.assertNotIn('transform',{t['name'] for t in self.script.requests[0]['tools']})
             self.assertEqual(self.ws.changes(), [])
         self.ask([fit(1,RIGHT,'wrong.json')],'Done')

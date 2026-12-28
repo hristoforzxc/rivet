@@ -1,0 +1,500 @@
+"""Parse numbered English implications without turning missing premises into negations."""
+
+from decimal import Decimal
+from fractions import Fraction
+import re
+
+from .calculation import Calculation, checkpoint
+from .conversion import unit_scale
+from .rulebook import Fact, Rule, resolve
+
+
+# Only paraphrases that preserve both argument roles and the polarity of an action.
+_SAME = (
+    ('a photograph of', 'a photo of'),
+    ('one of the pieces in its possession', 'one of its pieces'),
+    ('one of the weapons of', 'a weapon from'),
+    ('one castle for', 'a castle for'),
+    ('the castle that belongs to', 'the castle of'),
+    ('a square that belongs to', 'a square of'),
+    ('the houses that are occupied by', 'the houses occupied by'),
+    ('the company whose owner is', 'the company owned by'),
+    ('the wall constructed by', 'the wall built by'),
+    ('the companionship of', 'the company of'),
+    ('the cards that she has', 'her cards'),
+    ('the king (i.e. the most important piece)', 'the king'),
+    ('inside the pool located besides', 'in the pool next to'),
+    ('close to the green fields', 'near the green fields'),
+    ('something that is supposed to be a secret to', 'a secret to'),
+    ('some $$$ to', 'money to'),
+    ('to persuade', 'to convince'),
+)
+_MODIFIER = re.compile(r'^(?:(?:also |unquestionably |definitely |surely |, surely, )|'
+                       r'(?:will|does|should)(?:, without hesitation,|, surely,)? |is going to )+')
+_PARTICLE = re.compile(r'(?:,? too|,? undoubtedly|,? without a doubt| unavoidably| with no doubts| for sure|'
+                       r' \(this may or may not be problematic\))$')
+_SINGULAR = {'has': 'have', 'is': 'be', 'does': 'do', 'goes': 'go', 'was': 'was'}
+
+
+def _action(phrase):
+    phrase = _MODIFIER.sub('', _PARTICLE.sub('', phrase))
+    negative = re.match(r'(?:not |never |is not going to )', phrase)
+    if negative:
+        phrase = phrase[negative.end():]
+    elif phrase.startswith('is not '):
+        negative = True
+        phrase = 'is ' + phrase[7:]
+    if re.fullmatch(r'has \w+ friends? that (?:is|are) \w+ and \w+ friends? that (?:is|are) not', phrase):
+        return 'have ' + phrase[4:], not negative
+    if not phrase or re.search(r'\b(?:unless|either|except|perhaps|maybe|or|nor|never|not|whenever|then|if)\b', phrase):
+        raise ValueError('Unsupported qualification')
+    verb, gap, obj = phrase.partition(' ')
+    if not re.fullmatch(r'[a-z]{2,32}', verb):
+        raise ValueError('Invalid action')
+    if verb in _SINGULAR:
+        verb = _SINGULAR[verb]
+    elif verb.endswith('ies'):
+        verb = verb[:-3] + 'y'
+    elif verb.endswith(('ches', 'shes', 'sses', 'xes', 'zzes')):
+        verb = verb[:-2]
+    elif verb.endswith('s') and not verb.endswith('ss'):
+        verb = verb[:-1]
+    return verb + gap + obj, not negative
+
+
+def _split(text, names, default=None):
+    text = text.removeprefix('that ').removeprefix('the ')
+    if re.match(r'(?:perhaps|maybe|not|unless|never|either|possibly|if)\b', text):
+        raise ValueError('Ambiguous subject')
+    if text.startswith(('something ', 'someone ', 'anyone ')):
+        return '*', text.partition(' ')[2]
+    if text.startswith(('it ', 'they ')) and default:
+        return default, text.partition(' ')[2]
+    if text.startswith(('it ', 'they ')):
+        raise ValueError('Unbound pronoun')
+    if text.startswith('"') and (m := re.fullmatch(r'"([\w -]{1,48})" (.+)', text)):
+        return m[1], m[2]
+    for name in names:
+        if text.startswith(name + ' '):
+            return name, text[len(name)+1:]
+    who, gap, phrase = text.partition(' ')
+    if not gap or not re.fullmatch(r"[\w'-]{1,48}", who):
+        raise ValueError('Missing subject')
+    return who, phrase
+
+
+def _sentence(text, names, default=None):
+    who, predicate = _split(text, names, default)
+    return Fact(who, *_action(predicate))
+
+
+# Different surface forms map to the same two strings: antecedent(s), conclusion.
+_IMPLICATIONS = tuple(map(re.compile, (
+    r'if (.+?),? then (.+)',
+    r'from observing that (.+?), one can conclude (?:the following: |that )(.+)',
+    r'there exists an? (?:animal|person|object) which (.+?)\? then,? (.+)',
+    r'if you are positive that (?:you saw )?(.+?), you can be certain that (.+)',
+    r'if you see that (.+?), what can you certainly conclude\? you can conclude that (.+)',
+    r'are you certain that (.+?)\? then you can also be certain that (.+)',
+    r'be careful when (.+?) because in this case (.+)',
+)))
+_VARIABLE = re.compile(r'^(?:an? (?:animal|person|object)|one (?:animal|person|object)|'
+                       r'one of the (?:animals|people|objects)|something|someone|anyone) ')
+_ANY = re.compile(r'^(?:at least one (?:animal|person|object)|there is evidence that one '
+                  r'(?:animal|person|object), no matter which one,) ')
+_AND = re.compile(r' (?:and(?: also(?: at the same time)?)?|but) (?:it |2\) |secondly )?')
+
+
+def _parts(line):
+    if match := re.fullmatch(r'(?:regarding|here is an important piece of information about) the (.+?)[,:] '
+                             r'if it (.+?),? then (?:we can conclude that )?it (.+)', line):
+        name, body, head = match.groups()
+        return 'the ' + name + ' ' + body, 'the ' + name + ' ' + head
+    if match := re.fullmatch(r'(.+?) if it \(the (.+?)\) (.+)', line):
+        if not match[1].startswith('the ' + match[2] + ' '):
+            raise ValueError('Ambiguous pronoun')
+        return 'the ' + match[2] + ' ' + match[3], match[1]
+    if match := re.fullmatch(r'for the (.+?), if (?:the belief is that |you have two pieces of evidence 1\) )'
+                             r'(.+?), then you can add (.+) to your conclusions', line):
+        return match[2], match[3].strip('"')
+    if match := re.fullmatch(r'in order to conclude that (.+?), two pieces of evidence are required: firstly (.+)', line):
+        return match[2], match[1]
+    if line.startswith('the living creature that '):
+        left, sep, right = line.partition(' will ')
+        if sep:
+            return 'something ' + left.removeprefix('the living creature that '), 'it will ' + right
+    if match := re.fullmatch(r'(.+?)(?:, in the case where | whenever )(.+)', line):
+        return match[2], match[1]
+    line = line.removeprefix('one of the rules of the game is that ').removeprefix('this is a basic rule: ')
+    for pattern in _IMPLICATIONS:
+        if match := pattern.fullmatch(line):
+            body, head = match.groups()
+            if line.startswith('there exists '):
+                body = 'at least one object ' + body
+            if head.startswith('the conclusion that ') and head.endswith(' follows immediately and effectively'):
+                head = head.removeprefix('the conclusion that ').removesuffix(' follows immediately and effectively').strip('"')
+            return body, head
+    raise ValueError('Unrecognized implication')
+
+
+def _clause(number, line, names):
+    body, head = _parts(line)
+    head = re.sub(r'^(?:the same animal|that animal|this animal|that person|the same person) ', 'it ', head)
+    if variable := _ANY.match(body) or _VARIABLE.match(body):
+        predicates = _AND.split(body[variable.end():])
+        requires = tuple(Fact('*', *_action(x)) for x in predicates)
+        then = _sentence(head, names, '*')
+    else:
+        parts = re.split(r' (?:and|but|however) (?:2\) |secondly )?(?=(?:the |that )(?![\w -]+ combined$))', body)
+        requires = tuple(_sentence(x, names) for x in parts)
+        then = _sentence(head, names, requires[0].subject if len(parts) == 1 else None)
+    if len(requires) > 6 or (len(requires) > 1 and head.startswith('it ') and requires[0].subject != '*'):
+        raise ValueError('Ambiguous compound implication')
+    return Rule(number, requires, then)
+
+
+_RULE = re.compile(r'\brule\s*(\d{1,4}): ')
+_PREFERENCE = re.compile(r'rule\s*(\d{1,4}) is preferred over rule\s*(\d{1,4})\.')
+
+
+def _parse(text, *, positions=None):
+    first = _RULE.search(text)
+    if not first:
+        raise ValueError('No numbered implications')
+    start, tail = text[:first.start()].strip(), text[first.start():]
+    match = re.fullmatch(r'(?:.*?\b(?:current state|initial facts|facts)(?: of the game)?(?: is as follows\.|:)) '
+                         r'(.+?) (?:and the rules of the game are as follows\.|rules:)', start)
+    if not match:
+        raise ValueError('No initial facts')
+    state = match[1]
+    rules, sep, query = tail.partition(' a rule is only applicable if ')
+    if sep:
+        query = query.partition('truth value of the statement, ')[2]
+    else:
+        rules, sep, query = tail.partition(' query: ')
+    if not sep or not query.startswith('does ') or '?' not in query:
+        raise ValueError('No proposition')
+    query = query[5:].split('?', 1)[0]
+    labels = _RULE.split(rules)[1:]
+    if not labels or len(labels) > 256:
+        raise ValueError('Rule limit')
+    preferences = set()
+    if pref := _PREFERENCE.search(labels[-1]):
+        labels[-1], priorities = labels[-1][:pref.start()], labels[-1][pref.start():]
+        if _PREFERENCE.sub('', priorities).strip():
+            raise ValueError('Unknown preference')
+        preferences = {(int(a), int(b)) for a, b in _PREFERENCE.findall(priorities)}
+    names = set(re.findall(r'\(the ([\w-]+ [\w-]+)\)', text))
+    names.update(re.findall(r'\bthe ([\w-]+ (?!definitely |unquestionably )[\w-]+)(?= (?:will |does |is named |has a card |is currently ))', text))
+    # An object repeated as a multi-word subject can disambiguate the action boundary.
+    names.update(re.findall(r'\b(?:of|to|with|at|for|by|from) the ([\w-]+ [\w-]+)(?=[.,?])', text))
+    names.update(re.findall(r'(?:regarding|information about) the ([\w-]+ [\w-]+)[,:] if it', text))
+    names = sorted(names, key=lambda x: (-len(x), x))
+    facts = set()
+    for number, sentence in enumerate(state.removesuffix('.').split('. '), 1):
+        action, *rest = re.split(r', (?:and )?', sentence)
+        item = _sentence(action, names)
+        facts.add(item)
+        if positions is not None:
+            positions.setdefault(item.subject, []).append(number)
+        for extra in rest:
+            facts.add(Fact(item.subject, *_action(extra)))
+    clauses = []
+    for index, line in zip(labels[::2], labels[1::2]):
+        checkpoint()
+        if not line.strip().endswith('.') or len(line) > 600:
+            raise ValueError('Incomplete implication')
+        clauses.append(_clause(int(index), line.strip()[:-1], names))
+    return facts, clauses, preferences, _sentence(query, names)
+
+
+_NUMBERS = ('zero one two three four five six seven eight nine ten eleven twelve '
+            'thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty').split()
+_VALUE = {name: n for n, name in enumerate(_NUMBERS)}
+
+
+def _number(value):
+    return int(value) if value.isdecimal() and len(value) <= 6 else _VALUE.get(value)
+
+
+def _only(facts, who, pattern):
+    hits = [m[1] for x in facts if x.subject == who and x.positive and (m := re.fullmatch(pattern, x.predicate))]
+    return hits[0] if len(hits) == 1 else None
+
+
+def _months(raw):
+    if raw and (match := re.fullmatch(r'(\w+)( and a half)? (year|month)s?', raw)):
+        value = _number(match[1])
+        if value is not None:
+            return (value + (0.5 if match[2] else 0)) * (12 if match[3] == 'year' else 1)
+    return None
+
+
+def _fits(facts, who, name, box):
+    sides = sorted(Decimal(x) for x in box.split(' x '))
+    if min(sides) <= 0:
+        return None
+    size = r'(\d{1,6}(?:\.\d{1,6})?) inches'
+    if len(sides) == 3:
+        diameter = _only(facts, who, rf'have a {name} with a diameter of ' + size)
+        radius = _only(facts, who, rf'have a {name} with a radius of ' + size)
+        if bool(diameter) ^ bool(radius):
+            width = Decimal(diameter) if diameter else Decimal(radius) * 2
+            if width > 0:
+                return width <= sides[0]
+    if len(sides) == 2:
+        flat = _only(facts, who, rf'have a (\d{{1,6}} x \d{{1,6}}) inches {name}')
+        if flat:
+            dims = sorted(Decimal(n) for n in flat.split(' x '))
+            if min(dims) > 0 and all(a <= b for a, b in zip(dims, sides)):
+                return True
+            if dims[0] > sides[0] or sum(x*x for x in dims) > sum(s*s for s in sides):
+                return False
+    return None
+
+
+_RELATIONS = {'more than': '>', 'greater than': '>', 'over': '>', 'fewer than': '<',
+              'less than': '<', 'under': '<', 'at most': '<=', 'no more than': '<=',
+              'at least': '>=', 'no fewer than': '>=', 'exactly': '='}
+_BOUND = '(?:' + '|'.join(sorted(_RELATIONS, key=len, reverse=True)) + ')'
+_COUNT = re.compile(r'have (?:(' + _BOUND + r') )?(\w+) ([a-z]{2,30})')
+_SIZE = re.compile(r'(weigh|last|measure|be) (?:(' + _BOUND + r') )?'
+                   r'(\d{1,12}(?:[./]\d{1,8})?) ([a-z]{1,24})( long| tall| wide| high| deep| old)?')
+
+
+def _interval(op, n, *, discrete=False):
+    """(Lower, closed, upper, closed). All supported quantities are nonnegative."""
+    if op == '=':
+        return n, True, n, True
+    if op in ('>', '>='):
+        return n + int(discrete and op == '>'), discrete or op == '>=', None, False
+    return 0, True, n - int(discrete and op == '<'), discrete or op == '<='
+
+
+def _intersect(left, right):
+    a, ac, b, bc = left
+    c, cc, d, dc = right
+    if c > a or c == a and not cc:
+        a, ac = c, cc
+    if d is not None and (b is None or d < b or d == b and not dc):
+        b, bc = d, dc
+    if b is not None and (a > b or a == b and not (ac and bc)):
+        return None
+    return a, ac, b, bc
+
+
+_IRREGULAR = {'people': 'person', 'men': 'man', 'women': 'woman', 'teeth': 'tooth', 'feet': 'foot',
+              'mice': 'mouse', 'geese': 'goose', 'children': 'child', 'buses': 'bus', 'leaves': 'leaf'}
+_PRESERVE = {'news', 'series', 'species', 'axes', 'bases', 'gas', 'lens', 'dice'}
+
+
+def _noun(word):
+    """Use a small set of reversible inflections. Leave ambiguous plurals intact."""
+    if word in _IRREGULAR:
+        return _IRREGULAR[word]
+    if word in _PRESERVE or word.endswith(('ss', 'us', 'is')):
+        return word
+    if word.endswith(('ches', 'shes', 'sses', 'xes', 'zzes')):
+        return word[:-2]
+    if len(word) > 3 and word.endswith('ies'):
+        return word[:-3] + 'y'
+    return word.removesuffix('s')
+
+
+def _measure(predicate):
+    """Map one explicit count or physical measurement to its own semantic axis."""
+    if m := _COUNT.fullmatch(predicate):
+        n = 0 if m[2] == 'no' and not m[1] else _number(m[2])
+        if n is not None:
+            return ('count', _noun(m[3])), _RELATIONS.get(m[1], '='), n
+    if (m := _SIZE.fullmatch(predicate)) and (scale_info := unit_scale(m[4])):
+        verb, relation, number, unit, suffix = m.groups()
+        dimension, scale = scale_info
+        expected = {'weigh': 'mass', 'last': 'time'}.get(verb)
+        if expected and (suffix or dimension != expected):
+            return None
+        if verb == 'be' and not suffix:
+            return None
+        if suffix and dimension not in ({'time'} if suffix == ' old' else
+                                        {'time', 'length'} if suffix == ' long' else {'length'}):
+            return None
+        return (verb, suffix, dimension), _RELATIONS.get(relation, '='), Fraction(number) * scale
+    return None
+
+
+_INVERSE = {'<': ('>=',), '<=': ('>',), '>': ('<=',), '>=': ('<',), '=': ('<', '>')}
+
+
+def _observations(facts):
+    """Index each subject and dimension once, before literal fact matching can skip it."""
+    bounds = {}
+    for fact in facts:
+        checkpoint()
+        if (known := _measure(fact.predicate)) is None:
+            continue
+        axis, op, n = known
+        key = fact.subject, axis
+        prior = bounds.get(key, ((0, True, None, False),))
+        # Negating equality makes two disjoint regions. Keep the hole, including
+        # both endpoints on a discrete axis, irrespective of premise order.
+        choices = (op,) if fact.positive else _INVERSE[op]
+        regions = [_interval(x, n, discrete=axis[0] == 'count') for x in choices]
+        current = tuple(span for old in prior for region in regions if (span := _intersect(old, region)))
+        if not current:
+            raise ValueError('Inconsistent measurement bounds')
+        if len(current) > 128:
+            raise ValueError('Too many disjoint measurement intervals')
+        bounds[key] = current
+    return bounds
+
+
+def _compare_bounds(bounds, who, predicate):
+    if (goal := _measure(predicate)) is None:
+        return None
+    key, op, n = goal
+    if regions := bounds.get((who, key)):
+        target = _interval(op, n, discrete=key[0] == 'count')
+        common = tuple(_intersect(region, target) for region in regions)
+        if not any(common):
+            return False
+        if common == regions:
+            return True
+    return None
+
+
+def _comparison(facts, item, bounds):
+    """Evaluate only explicit measurements. Leave world knowledge and fuzzy dates to the model."""
+    who, predicate = item.subject, item.predicate
+    if (decision := _compare_bounds(bounds, who, predicate)) is not None:
+        return decision
+    if m := re.fullmatch(r'be (more|less) than (.+) old', predicate):
+        ages = [_only(facts, who, pattern) for pattern in (r'be (.+) old', r'was born (.+) ago')]
+        ages = {_months(age) for age in ages if age}
+        target = _months(m[2])
+        if target is not None and len(ages) == 1 and None not in ages:
+            return ages.pop() > target if m[1] == 'more' else ages.pop() < target
+    side = r'\d{1,6}(?:\.\d{1,6})?'
+    if m := re.fullmatch(rf'have a (\w+) that fits in a ({side}(?: x {side}){{1,2}}) inches box', predicate):
+        return _fits(facts, who, m[1], m[2])
+    if m := re.fullmatch(r"have a name whose first letter is the same as the first letter of the ([\w -]+)'s name", predicate):
+        names = [_only(facts, x, r'be named (\w+)') for x in (who, m[1])]
+        if all(names):
+            return names[0][0] == names[1][0]
+    if m := re.fullmatch(r'have a (\w+) whose color starts with the letter "(\w)"', predicate):
+        color = _only(facts, who, rf'have a {m[1]} that is (\w+) in color')
+        if color:
+            return color.startswith(m[2])
+    if m := re.fullmatch(r'have more money than the ([\w-]+(?: [\w-]+)?)(?: and the ([\w-]+(?: [\w-]+)?) combined)?', predicate):
+        owners = [who] + [value for value in m.groups() if value]
+        amounts = [_only(facts, name, r'have (\d{1,10}) dollars?') for name in owners]
+        if all(amounts) and len(set(owners)) == len(owners):
+            return int(amounts[0]) > sum(map(int, amounts[1:]))
+    if m := re.fullmatch(r'have (more|fewer|less) than (\w+) (\w+)', predicate):
+        noun = re.escape(_noun(m[3])) + 's?'
+        n = _number(m[2])
+        pair = _only(facts, who, rf'have (\w+ {noun} that (?:is|are) \w+ and \w+ {noun} that (?:is|are) not)')
+        if n is not None and pair and (who, ('count', _noun(m[3]))) not in bounds:
+            counts = [_number(side.split()[0]) for side in pair.split(' and ')]
+            if None not in counts:
+                return sum(counts) > n if m[1] == 'more' else sum(counts) < n
+    return None
+
+
+def _missing_quantity(facts, heads, item):
+    """Absence blocks a proof of either sign. Never infer a zero count from silence."""
+    if result := _measure(item.predicate):
+        if result[0][0] != 'count':
+            return False
+        noun = result[0][1]
+    elif m := re.fullmatch(r'have a (\w+) that fits in a [\d. x]+ inches box', item.predicate):
+        noun = m[1]
+    else:
+        return False
+    mention = re.compile(r'\b' + re.escape(noun) + r's?\b')
+    if any(mention.search(head) for head in heads):
+        return False
+    return not any(x.subject == item.subject and mention.search(x.predicate) for x in facts)
+
+
+def _leaves(facts, rules, question, *, require_support=False):
+    """Separate measurements and unresolved contextual premises from ordinary play actions."""
+    external = {}
+    bounds = _observations(facts)
+    heads = {c.conclusion.predicate for c in rules}
+    measurements = set()
+    direct = _compare_bounds(bounds, question.subject, question.predicate)
+    if direct is not None:
+        measurements.add(Fact(question.subject, question.predicate, direct))
+    names = {x.subject for x in facts}
+    grounded = set()
+    for c in rules:
+        for item in c.requires:
+            checkpoint()
+            if (item in facts or item.opposite() in facts or item.predicate in heads
+                    or item.predicate.split()[0] not in {'be', 'have', 'work', 'own', 'took', 'created',
+                                                       'purchased', 'killed', 'weigh', 'last', 'measure'}):
+                continue
+            if item.subject == '*':
+                if item not in grounded and _measure(item.predicate):
+                    grounded.add(item)
+                    if len(grounded) * len(names) > 2048:
+                        raise ValueError('Measurement grounding limit')
+                    for name in names:
+                        checkpoint()
+                        bound = item.bind(name)
+                        if bound not in facts and bound.opposite() not in facts:
+                            if _compare_bounds(bounds, name, item.predicate) == item.positive:
+                                measurements.add(bound)
+                continue
+            result = _comparison(facts, item, bounds)
+            if result is None:
+                if not require_support or not _missing_quantity(facts, heads, item):
+                    external.setdefault(item, []).append(c.number)
+            elif result == item.positive:
+                measurements.add(item)
+    facts.update(measurements)
+    return external
+
+
+def _render(tree, external, rules, positions):
+    if isinstance(tree, str):
+        return tree
+    item, yes, no = tree
+    related = sorted(set(external[item]))
+    branch = {'premise_of_rules': related}
+    first = rules[related[0]]
+    if len(first.requires) > 1:
+        branch['premise_in_first_rule'] = first.requires.index(item) + 1
+    # Refer back to the input by number. Do not duplicate user text or count
+    # any of the facts inferred during evaluation as an original observation.
+    if item.subject in positions:
+        branch['initial_sentences_about_subject'] = positions[item.subject][:12]
+    if not item.positive:
+        branch['needs_explicit_negative_support'] = True
+    branch['if_provable'] = _render(yes, external, rules, positions)
+    branch['otherwise'] = _render(no, external, rules, positions)
+    return branch
+
+
+def infer(text):
+    if not re.search(r'\brule\s*\d{1,4}:', text, re.I) or not re.search(r'\bdoes\b', text, re.I):
+        return None
+    text = ' '.join(text.casefold().split())
+    if not all(re.search(rf'\b{word}\b', text) for word in ('proved', 'disproved', 'unknown')):
+        return None
+    for before, after in _SAME:
+        text = text.replace(before, after)
+    positions = {}
+    facts, rules, priorities, question = _parse(text, positions=positions)
+    require_support = bool(re.search(r'\b(?:all (?:of )?(?:its |the )?(?:antecedents|premises) '
+                                     r'(?:can|must) be (?:proved|proven)|use only the stated facts)\b', text))
+    external = _leaves(facts, rules, question, require_support=require_support)
+    decision = resolve(facts, rules, priorities, question, external)
+    details = {'rules': len(rules), 'priorities': len(priorities)}
+    if not isinstance(decision, str):
+        details['instruction'] = ('Check each indicated premise against the initial facts. Count sentences '
+                                  'from 1 after the facts heading. Verify both the subject and the predicate. '
+                                  'Follow if_provable only with support. Missing evidence does not prove a negative.')
+        details['cases'] = _render(decision, external, {r.number: r for r in rules}, positions)
+        return Calculation('conditional rule inference', details)
+    return Calculation('prioritized rule inference', details, decision)

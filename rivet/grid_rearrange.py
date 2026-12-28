@@ -3,7 +3,7 @@ from collections import Counter
 from functools import partial
 from itertools import groupby
 
-from .grid_search import _Scene, _STEPS, _box, _crop, _groups, _transpose
+from .grid_search import _Scene, _STEPS, _box, _transpose
 from .grid_rearrange_motion import infer_motion
 from .grid_rearrange_frames import infer_frames
 

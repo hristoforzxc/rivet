@@ -152,6 +152,7 @@ class Journal:
         return row
 
     def _accept(self, reservation, row):
+        _same(row.get('allow_offline'), reservation.get('allow_offline'), 'Unplanned offline policy')
         for k in ('plan', 'seq', 'key', 'suite', 'task', 'product', 'attempt', 'utc'):
             _same(row[k], reservation[k], 'Incorrect attempt metadata')
         if row['reservation'] != reservation['id']:

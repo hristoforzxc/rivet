@@ -32,7 +32,7 @@ class Client:
 class AnswerTests(TestCase):
     def test_no_project_or_tuning(self):
         client = Client(text('A'))
-        with patch.object(answer.Workspace, '__init__', side_effect=AssertionError):
+        with patch('rivet.workspace.Workspace.__init__', side_effect=AssertionError):
             r = answer.answer('Pick one.\nA. Up\nB. Down\nC. Left', client=client)
         self.assertEqual((r['skill'], r['answer']), ('choose', 'A'))
         self.assertEqual(set(client.calls[0]), {'model', 'instructions', 'input'})
@@ -65,8 +65,10 @@ class AnswerTests(TestCase):
         events = []
         result = answer.answer('Calculate 17*3', client=client, compute=True, limit=2, emit=events.append)
         self.assertEqual(result['answer'], '51')
-        self.assertEqual(result['usage'], {'calls': 2, 'input_tokens': 16, 'output_tokens': 4, 'computations': 1})
-        self.assertEqual(events, [{'kind': 'compute', 'ok': True}])
+        self.assertEqual(result['usage'], {'calls': 2, 'input_tokens': 16, 'output_tokens': 4, 'computations': 1,
+                                           'local_checks': 1})
+        self.assertEqual(events, [{'kind': 'local_check', 'method': 'exact arithmetic', 'has_result': True},
+                                  {'kind': 'compute', 'ok': True}])
         self.assertNotIn('tools', client.calls[-1])
         self.assertIn('51', client.calls[-1]['input'][-1]['output'])
         self.assertEqual(len(client.calls[0]['input']), 1)

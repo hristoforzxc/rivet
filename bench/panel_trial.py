@@ -40,8 +40,9 @@ def capture(inv, slot, key):
         with (native.profile(work, Path(folder) / 'home') as env,
               panel_clients.PanelGateway(key, calls, seconds, provider.OUTPUT_TOKENS,
                                          mode=mode, image=q.image) as gateway):
+            adapter = 'local-first' if slot.get('allow_offline') and slot['product'] == 'rivet' else mode
             client, reply, elapsed = panel_clients.measured(slot['product'], work, env, gateway.base,
-                                                            q.prompt, calls, seconds, mode, q.image is not None)
+                                                            q.prompt, calls, seconds, adapter, q.image is not None)
         api = gateway.report()
         row = dict(elapsed=elapsed, client=client, reply=reply, api=api, images=gateway.attached, files=None)
         try:
@@ -80,7 +81,10 @@ def classify(row):
         if (type(event.get('completed')) is not bool or type(event.get('tool_calls')) is not int
                 or event['tool_calls'] < 0 or not event['failure'] and not event['completed']):
             raise ValueError('Invalid completion evidence')
-    status, reason = study.classify(row, calls=calls, seconds=seconds)
+    offline = row.get('allow_offline', False)
+    if type(offline) is not bool or offline and row['suite'] != 'bbeh':
+        raise ValueError('Unexpected offline policy')
+    status, reason = study.classify(row, calls=calls, seconds=seconds, allow_offline=offline)
     if status == 'infra':
         return status, reason
     if row.get('snapshot_error') == 'snapshot_io' or row['client']['detail'] == 'draft_error':
@@ -207,6 +211,12 @@ def grade(inv, row, judges):
         return dict(passed=False, points=0, **({'grade': 'D'} if q.suite == 'aa' else {}))
     if q.suite in ('lcb', 'terminal'):
         return _project_score(inv, q, row['files'])
+    if row.get('allow_offline') and row['product'] == 'rivet' and row['api']['calls'] == 0:
+        # Offline grading replays the prompt alone, independently of the CLI and the reference.
+        from rivet import calculation, constraints
+        expected = calculation.direct_result(q.prompt, constraints.directives(q.prompt), calculation.for_prompt(q.prompt))
+        if not expected or expected != row['reply']:
+            raise ValueError('Cannot reproduce the offline submission')
     if q.suite in JUDGED:
         fingerprint = judge_sha(inv, row)
         judge = judges.get(fingerprint)

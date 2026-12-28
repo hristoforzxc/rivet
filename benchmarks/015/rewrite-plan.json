@@ -1,0 +1,12 @@
+{
+  "check": "exact_changed/changed",
+  "count": 12,
+  "generator": "tools/rewrite_synthetic.py",
+  "metric": "exact/total",
+  "pinned": {
+    "baseline": "000644b97e24fc8da52022987a6d6fcd74f8100ebcf32e6a25816d3a242ede6f",
+    "rivet/rewrites.py": "ec41b94fbe3fe16baa2b41fe1977fbd9676076dc95888742d823b51d79375a18",
+    "tools/rewrite_synthetic.py": "cc59957c98b6729112506a25551d7fe8c7d39d80e9a60ad6c6f00c4014f28239"
+  },
+  "seed": "rivet-transfer-4-locked-20261228"
+}

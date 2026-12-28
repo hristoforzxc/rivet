@@ -129,18 +129,18 @@ def _usage(row, maximum, output_limit):
     require(_code(row['reason']), 'Invalid failure code')
 
 
-def _order(slots):
+def _order(slots, block_size):
     keys = tuple(slots)
     for band in (1, 4):
-        for block in range(0, len(keys), 40):
+        for block in range(0, len(keys), block_size):
             for attempt in range(band, band + 3):
-                for key in keys[block:block + 40]:
+                for key in keys[block:block + block_size]:
                     yield key, attempt
 
 
 def _trials(plan, slots, rows):
     accepted, requests, counts, seen = {}, {}, Counter(), set()
-    order = _order(slots)
+    order = _order(slots, plan['retry_block_tasks'] * len(plan['clients']))
     previous, end = plan['id'], datetime.fromisoformat(plan['created']).timestamp()
     for n, row in enumerate(rows, 1):
         expected = next((pair for pair in order if pair[0] not in accepted), None)
@@ -168,7 +168,9 @@ def _trials(plan, slots, rows):
         else:
             require(type(row['timeout']) is bool and type(row['final']) is bool, 'Invalid completion flags')
         if status == 'score':
-            require(row['usage']['completed'] > 0, 'Unobserved submission')
+            offline = (plan.get('kind') == 'rivet-five-client-routing' and slot.get('allow_offline') is True
+                       and suite == 'bbeh' and row['usage']['calls'] == 0)
+            require(row['usage']['completed'] > 0 or offline, 'Unobserved submission')
             if budget['mode'] != 'project':
                 require(row['final'] and not row['timeout'] and row['seconds'] <= budget['seconds'] and
                         not row['reason'], 'No timely final answer')
@@ -188,6 +190,8 @@ def _trials(plan, slots, rows):
 def _judges(plan, requests, rows):
     suites = {q['id']: q['suite'] for q in plan['questions']}
     counts, verdicts, ids = Counter(), {}, set()
+    if not rows and not requests:
+        return verdicts, counts
     judge = plan['judge']
     for row in rows:
         h, suite, number = row['request'], row['suite'], row['attempt']
@@ -240,7 +244,7 @@ def _terminal(result, task):
 
 
 def _grades(plan, slots, accepted, judges, rows):
-    coding = {t['id']: t for t in plan['inputs']['coding']['manifest']}
+    coding = {t['id']: t for t in plan['inputs']['coding']['manifest']} if 'lcb' in plan['suites'] else {}
     grades = {}
     lengths = {}
     for item in rows:
@@ -290,7 +294,7 @@ def _status(plan, trials, calls, slots, accepted, counts, pending, judge_counts,
     coverage = Counter(slots[k]['task'] for k in grades)
     return dict(plan=plan['id'], planned=len(slots), attempts=len(trials), accepted=len(accepted),
                 interrupted=sum(t['seconds'] is None for t in trials), infra=len(trials)-len(accepted),
-                scored=len(grades), matched_tasks=sum(n == len(CLIENTS) for n in coverage.values()),
+                scored=len(grades), matched_tasks=sum(n == len(plan['clients']) for n in coverage.values()),
                 exhausted=sum(k not in accepted and counts[k] >= plan['max_attempts'] for k in slots),
                 remaining_grader_requests=len(pending),
                 exhausted_grades=sum(judge_counts[h] >= plan['judge']['attempts'] for h in pending),
@@ -311,10 +315,10 @@ class Panel:
 
     def matched(self, suite):
         return [q['id'] for q in self.plan['questions'] if q['suite'] == suite and
-                all(f"{q['id']}.{p}" in self.grades for p in CLIENTS)]
+                all(f"{q['id']}.{p}" in self.grades for p in self.plan['clients'])]
 
 
-def _read(root):
+def _read(root, *, schedule=_schedule):
     root = Path(root)
     names = ARTIFACTS | {'manifest.json'}
     require({p.name for p in root.iterdir()} == names, 'Unexpected export contents')
@@ -331,7 +335,7 @@ def _read(root):
             manifest['files'] == {k: sha256(v).hexdigest() for k, v in files.items()}, 'Export checksum mismatch')
     plan, audit = (_record(files[k][:-1]) for k in ('plan.json', 'audit.json'))
     require(plan['id'] == manifest['plan'] and manifest['audit'] == audit['id'], 'Wrong plan or audit')
-    slots = _schedule(plan)
+    slots = schedule(plan)
     trials, calls, scores = ([_record(line, sealed=name == 'scores') for line in files[name+'.jsonl'].split(b'\n')[:-1]]
                              for name in ('trials', 'judges', 'scores'))
     accepted, counts, requests, chain = _trials(plan, slots, trials)

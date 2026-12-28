@@ -11,6 +11,9 @@ from .domains import Domains
 _NAME = r'[A-Z][a-zA-Z\x27-]{0,39}'
 _DIRECT = re.compile(r'(' + _NAME + r') (tells? the truth|lies?)')
 _SPEAKER = re.compile(r'(' + _NAME + r') (?:says|claims)(?: that)? (.{1,240})')
+_OBSERVATION = re.compile(_NAME + r' (?:(?:saw|noticed|heard|found) (?:an?|the) [a-z-]+(?: [a-z-]+){0,2}|'
+                          r'(?:thinks|believes|suspects)(?: that)? (?:their (?:friend|neighbor|neighbour)|' +
+                          _NAME + r') (?:is (?:telling the truth|lying)|lies|tells the truth))')
 _QUERY = re.compile(r'\bDo(?:es)? (.{1,150}?) tell the truth\?')
 _COUNT = re.compile(r'(?:(?:either )?(?:(only|exactly|all) (one|two|three) of ))?'
                     r'(' + _NAME + r'), (' + _NAME + r'),? and (' + _NAME + r')'
@@ -101,6 +104,10 @@ def truth(text):
     if not queries:
         return None
     statements = [s.strip() for s in rest[:queries[0].start()].strip().removesuffix('.').split('.')]
+    # A belief reported by the narrator is not a statement uttered by its subject.
+    # Never discard an unknown quote or infer the truthfulness of the observer.
+    count = len(statements)
+    statements = [s for s in statements if not _OBSERVATION.fullmatch(s)]
     query = [name for q in queries for name in re.split(r',\s*(?:and )?| and ', q[1])]
     if not 1 <= len(query) <= 12 or not all(re.fullmatch(_NAME, name) for name in query):
         return None
@@ -116,7 +123,8 @@ def truth(text):
     possibilities = [sorted(v ^ bit for v in possible)
                      for possible, bit in zip(db.possibilities(roots), signs)]
     labels = ['unknown' if len(group) > 1 else ('yes' if group[0] else 'no') for group in possibilities]
-    return Calculation('consistent truth assignments', {'claims': len(statements), 'people': len(aliases),
+    return Calculation('consistent truth assignments', {'claims': len(statements), 'observations': count - len(statements),
+                       'people': len(aliases),
                        'query': query, 'feasible_values': possibilities}, ', '.join(labels))
 
 

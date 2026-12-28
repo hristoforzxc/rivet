@@ -94,6 +94,16 @@ def _marked(match, text):
 
 # Attribute the length to the requested output, never to a source noun phrase.
 _START = r'(?:^|[.!?;]\s+)(?:(?:please|пожалуйста,?)\s+)?'
+_END_CLAUSE = r'(?=\s*(?:[.!?;]|$))'
+_WRAP = re.compile(
+    _START + r'(?:(?:make sure to )?(?:wrap|surround|enclose) (?:your|the) (?:entire |whole )?'
+    r'(?:response|answer|reply|text) (?:in|with) double (?:quotation marks|quotes)'
+    r'|заключи(?:те)? (?:весь )?(?:текст|ответ) в двойные кавычки)' + _END_CLAUSE, re.I | re.M)
+_RESPONSE_CASE = re.compile(
+    _START + r'(?:(?:(?:your|the) (?:entire |whole )?(?:reply|response|answer|text) (?:must|should) be '
+    r'(?:in (?:english|russian) and )?(?:use only |all |in )?|(?:use english and )?only use )'
+    r'(lowercase|uppercase|capital)(?: letters)?|(?:напиши(?:те)? весь ответ|весь ответ напиши(?:те)?) '
+    r'(строчными|заглавными) буквами)' + _END_CLAUSE, re.I | re.M)
 _WORD_TARGET = re.compile(
     _START + r'(?:(?:write|compose|draft|create|produce|give me)\s+(?:an?\s+)?'
     r'([1-9][0-9]{0,4})[-‐‑]word\s+[a-z]+\b|'
@@ -114,7 +124,8 @@ _FREQUENCY = re.compile(
     _START + r'(?:(?:use|include|repeat) (?:the )?letter |(?:the )?letter |'
     r'(?:используй|повтори)(?:те)? букву |буква )' + _GLYPH +
     r'\s+(?:(?:(?:must|should) (?:appear|occur)|должна (?:встречаться|появиться))\s+)?'
-    + _BOUND + r'\s+(?:times?|раз[а]?)\b(?=\s*(?:[.!?;]|$))', re.I | re.M)
+    + _BOUND + r'\s+(?:times?|раз[а]?)\b(?: (?:in|throughout) (?:your|the) (?:reply|answer|response|text)'
+    r'| во вс[её]м (?:ответе|тексте))?' + _END_CLAUSE, re.I | re.M)
 
 
 def _writing_rules(task):
@@ -159,6 +170,7 @@ def _literal_arguments(pattern, task, visible):
 def writing_requested(task):
     visible = _visible(task)
     return (bool(_COUNT.search(visible) or _CAPITAL_WORDS.search(visible) or _HIGHLIGHT.search(visible))
+            or bool(_WRAP.search(visible) or _RESPONSE_CASE.search(visible))
             or next(_writing_rules(task), None) is not None)
 
 
@@ -338,6 +350,9 @@ def unwrap(task, text):
     if echo := _option_echo(rules, inner):
         return echo
     if not kind:
+        if (inner and _WRAP.search(rules.visible) and not re.search(r'["“”«»\x60]', inner)
+                and not _BOUNDARY.search(rules.task) and not re.search(r'(?i)\b(?:json|xml|verbatim)\b', rules.visible)):
+            return '"' + inner + '"'
         return text
     fence = _FENCE.fullmatch(inner)
     if fence:
@@ -364,7 +379,8 @@ def _length(unit, text):
         return 'paragraph', len(re.split(r'\n\s*\n', text.strip())) if text.strip() else 0
     if unit.startswith(('sentence', 'предложени')):
         # Only advisory. Abbreviations and prose containing code can be ambiguous.
-        plain = re.sub(r'(?i)\b(?:e\.g|i\.e|mr|mrs|dr|ms|prof|etc|vs)\.', 'abbr', text)
+        plain = re.sub(r'(?m)^[ \t]*[0-9]{1,4}\.[ \t]+(?=\S)', '', text)
+        plain = re.sub(r'(?i)\b(?:e\.g|i\.e|mr|mrs|dr|ms|prof|etc|vs)\.', 'abbr', plain)
         return 'sentence (estimated)', len(re.findall(r'''[.!?…]+[»”’"')\]]*(?=\s|$)''', plain))
     if unit.startswith('placeholder'):
         return 'square-bracket placeholder', len(re.findall(r'\[[^\[\]\n]+\]', text))
@@ -402,9 +418,11 @@ def diagnostics(task, text):
             problems.append('expected only one of the option letters')
     if ',' in text and _NO_COMMA.search(visible):
         problems.append('unexpected comma')
-    casing = _CASE.search(visible)
+    if kind is None and _WRAP.search(visible) and not re.fullmatch(r'".+"|“.+”|«.+»', text.strip(), re.S):
+        problems.append('enclose the entire response in double quotes')
+    casing = _CASE.search(visible) or _RESPONSE_CASE.search(visible)
     if casing:
-        lower = casing[1].lower().startswith('lower')
+        lower = next(value for value in casing.groups() if value).lower().startswith(('lower', 'строчн'))
         if (text.lower() if lower else text.upper()) != text:
             problems.append('check the requested letter case throughout the response')
     for match in _literal_arguments(_BOUNDARY, task, visible):
@@ -450,3 +468,23 @@ def diagnostics(task, text):
         if not _REL[rel](count, n):
             problems.append(f'{label} count = {count}, requested {rel} {n}')
     return list(dict.fromkeys(problems))[:6]
+
+
+def word_gap(issues):
+    """Return the additional words needed for an unambiguous exact-length requirement."""
+    gaps = set()
+    for issue in issues:
+        if m := re.fullmatch(r'word count = (\d{1,7}), requested exactly (\d{1,5})', issue):
+            gaps.add(int(m[2]) - int(m[1]))
+    return gaps.pop() if len(gaps) == 1 else None
+
+
+def revision_hint(issues):
+    """Give a numeric edit target for a single explicit word count. No request or draft text."""
+    delta = word_gap(issues)
+    if not delta:
+        return ''
+    direction = 'more' if delta > 0 else 'fewer'
+    unit = 'word' if abs(delta) == 1 else 'words'
+    return (f'. The revision needs {abs(delta)} {direction} {unit}. Keep the other constraints intact. '
+            'Recount after editing, including headings and any required phrases.')

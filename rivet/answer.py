@@ -275,6 +275,7 @@ def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False
     candidate = fallback = None
     first_choice = competing = None
     review_backup = None
+    length_draft = None
 
     def remaining():
         if cancel is not None and cancel.is_set():
@@ -361,6 +362,11 @@ def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False
         if not _refused(response):
             text = constraints.unwrap(rules, text)
             issues = constraints.diagnostics(rules, text)
+            if length_draft and (gap := constraints.word_gap(issues)):
+                prior, warnings, distance = length_draft
+                if abs(gap) > distance:
+                    emit({'kind': 'retained_draft'})
+                    return {'answer': prior, 'skill': skill, 'usage': usage, 'format_warnings': warnings}
             if issues and review_backup is not None and (reviewed or focus):
                 emit({'kind': 'review_invalid'})
                 return {'answer': review_backup, 'skill': skill, 'usage': usage, 'format_warnings': []}
@@ -431,10 +437,12 @@ def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False
             continue
         if issues and not reviewed and i + 1 < limit and remaining() > 8:
             reviewed = True
+            if skill == 'constrained-writing' and len(issues) == 1 and (gap := constraints.word_gap(issues)):
+                length_draft = text, issues, abs(gap)
             emit({'kind': 'review', 'issues': issues})
             inputs += [{'role': 'assistant', 'content': text}, {'role': 'user', 'content':
                        'Recheck these possible conflicts against the original request. Return the complete '
-                       'corrected answer only. ' + '. '.join(issues)}]
+                       'corrected answer only. ' + '. '.join(issues) + constraints.revision_hint(issues)}]
             continue
         return {'answer': text, 'skill': skill, 'usage': usage, 'format_warnings': issues}
     raise Failure('budget', 'missing_final')

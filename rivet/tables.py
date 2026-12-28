@@ -79,16 +79,25 @@ def _markdown(text, height, width):
     elif 'were rotated to the right i times' in text:
         data = [[row[(i+j+1) % width] for j in range(width)] for i, row in enumerate(data)]
         kind = 'undo row rotations'
-    elif 'row-order' in text and '"ERROR"' in text:
+    elif '"ERROR"' in text:
+        orders = re.findall(r'\b(row|column)-order\b', text)
+        if len(orders) != 1 or re.search(r'\b(?:not|except) (?:in )?(?:row|column)-order\b', text, re.I):
+            raise ValueError('Expected a single replacement order')
         blocks = re.findall(r'\[([^\[\]]+)\]', text)
         if len(blocks) != 1:
             raise ValueError
         cells = [v.strip() for v in blocks[0].split(',')]
         if len(cells) != sum(row.count('ERROR') for row in data):
             raise ValueError('Wrong number of replacements')
-        stream = iter(cells)
-        data = [[next(stream) if s == 'ERROR' else s for s in row] for row in data]
-        kind = 'replace cells in row order'
+        if not all(v and v != 'ERROR' for v in cells):
+            raise ValueError('Missing replacement')
+        positions = [(row, col) for row, values in enumerate(data) for col, v in enumerate(values) if v == 'ERROR']
+        column_first = orders[0] == 'column'
+        if column_first:
+            positions.sort(key=lambda p: (p[1], p[0]))
+        for (row, col), value in zip(positions, cells, strict=True):
+            data[row][col] = value
+        kind = 'replace cells in column order' if column_first else 'replace cells in row order'
     elif 'buggy' not in text:
         kind = 'parse markdown'
     else:

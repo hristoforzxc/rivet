@@ -100,10 +100,40 @@ def walk(text):
 _RING = re.compile(r'circular path consisting of (\d{1,4}) connected dots\..*?where you find (?:an? )?([^.,]+)\. '
                    r'Moving in a (clockwise|counter-clockwise) direction from the ([^,]+), '
                    r'the elements on the path are ([^.]+)\. Starting from the ([^,]+), ([^.]+)\.')
-_TURN = re.compile(r'you move around the ring by (\d{1,6}) steps? in a (clockwise|counter-clockwise) direction')
+_TURN = re.compile(r'[Yy]ou move around the ring by (\d{1,6}) steps? in a (clockwise|counter-clockwise) direction')
+_SIGHTING = re.compile(_TURN.pattern + r'(?:' + _SIGHT + r')?')
+_CIRCLE = re.compile(r'circular (?:grid|path) consisting of (\d{1,4}) connected dots\.'
+                     r'(?: Starting from a vertex, you will move along the edges of the circular (?:grid|path)\.)?'
+                     r' Initially, you are positioned [^.\n]{1,160}?' + _SIGHT + r'\. ')
+
+
+def _sightings(text, start):
+    size = _count(start[1])
+    steps, sep, query = text[start.end():].partition('. What will you find?')
+    if size < 2 or not sep or len(steps) > 38000 or text.count('What will you find?') != 1:
+        return None
+    pos, known = 0, {0: start[2]}
+    turns = steps.split('. ')
+    for step in turns:
+        turn = _SIGHTING.fullmatch(step)
+        if not turn or not int(turn[1]):
+            return None
+        direction = 1 if turn[2] == 'clockwise' else -1
+        pos = (pos + direction * int(turn[1])) % size
+        if turn[3] and known.setdefault(pos, turn[3]) != turn[3]:
+            return None
+    value = known.get(pos)
+    if value is None and re.search(r'\bnot (?:previously )?seen\b[^.\n]{0,120}"unknown"', query):
+        value = 'unknown'
+    return Calculation('modular walk with observations', {'size': size, 'turns': len(turns),
+                       'landmarks': len(known), 'end_index': pos}, value)
 
 
 def ring(text):
+    if 'move around the ring' in text and 'the elements on the path are' not in text and (start := _CIRCLE.search(text)):
+        if text.count('connected dots.') != 1:
+            return None
+        return _sightings(text, start)
     if 'circular path' not in text or len(text)>8000:
         return None
     data = _RING.search(text)

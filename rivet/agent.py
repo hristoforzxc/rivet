@@ -182,7 +182,8 @@ where K is an integer bound on whitespace-separated fields. At least two public 
 all new inputs must fit. Supply a few NEW stdin strings in inputs, including a boundary and a case
 where plausible algorithms disagree. Include any required sizes or case counts. For numeric
 input, optionally define valid_input(data) returning True only for a complete legal input,
-including counts, distinctness and ranges. Rivet can then fill unused slots with small edits.
+including counts, distinctness and ranges. Rivet can fill unused slots by varying values,
+dimensions and edge lists. For graphs check vertex numbering and all structural restrictions.
 Omit the validator if unsure about the constraints. Do not guess
 expected answers, inspect files, read stdin, print, use the network or install packages. If an
 independent calculation is impractical or execution is excluded, reply SKIP."""

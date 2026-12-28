@@ -1,7 +1,7 @@
 """Run explicit, paired stdin/stdout examples from the user's request."""
 
 from dataclasses import dataclass
-from itertools import zip_longest
+from itertools import combinations, zip_longest
 import json
 from pathlib import Path
 import re
@@ -155,9 +155,55 @@ def _numeric_edits(data):
                 yield changed(tokens[:j] + [str(replacement)] + tokens[j+1:])
 
 
+def _edge_lists(data):
+    """Try N M followed by M pairs or weighted triples. Only a validator can admit them."""
+    lines = data.splitlines()
+    if not 1 <= len(lines) <= 34:
+        return
+    prefix = '1\n' if len(lines) > 1 and lines[0].strip() == '1' else ''
+    head, *body = [s.split() for s in (lines[1:] if prefix else lines)]
+    if (len(head) != 2 or not all(re.fullmatch(r'[0-9]{1,2}', s) for s in head)
+            or not 1 <= (n := int(head[0])) <= 32 or int(head[1]) != len(body)):
+        return
+    width = len(body[0]) if body else 2
+    if width not in (2, 3) or any(len(row) != width or not all(re.fullmatch(r'-?\d{1,9}', x) for x in row)
+                                  for row in body):
+        return
+    edges = [tuple(map(int, row)) for row in body]
+    vertices = {v for edge in edges for v in edge[:2]}
+    starts = [base for base in (1, 0) if all(base <= v < n + base for v in vertices)]
+    if not starts:
+        return
+
+    def encode(size, rows):
+        return prefix + f'{size} {len(rows)}\n' + ''.join(' '.join(map(str, row)) + '\n' for row in rows)
+
+    # Try a chord or bridge between existing vertices before attaching an isolate.
+    pairs = {tuple(sorted(e[:2])) for e in edges}
+    weight = edges[0][2:] if edges else ()
+    for pair in combinations(sorted(vertices), 2):
+        if pair not in pairs:
+            yield encode(n, edges + [pair + weight])
+            break
+    if edges:
+        yield encode(n, edges[:-1])
+    yield encode(n + 1, edges)
+    for start in starts:
+        nodes = range(start, n + start)
+        for pair in combinations(nodes, 2):
+            if pair not in pairs and not set(pair) <= vertices:
+                yield encode(n, edges + [pair + weight])
+                break
+    if edges:
+        yield encode(n, edges[1:])
+        yield encode(n, list(reversed(edges)))
+        yield encode(n, [(v, u, *w) for u, v, *w in edges])
+        yield encode(n, [])
+
+
 def _alternatives(data):
     """Mix structural and scalar proposals. The independent checker decides legality."""
-    for variants in zip_longest(_resized(data), _numeric_edits(data)):
+    for variants in zip_longest(_resized(data), _edge_lists(data), _numeric_edits(data)):
         yield from (v for v in variants if v is not None)
 
 

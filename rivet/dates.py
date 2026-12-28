@@ -1,6 +1,7 @@
 """Calendar and duration primitives for text with explicit chained assignments."""
 
 from datetime import date, timedelta
+import operator
 import re
 
 from .calculation import Calculation
@@ -14,6 +15,7 @@ _DATE = re.compile(fr'\b(?:\d{{4}}-(?:\d{{1,2}}|{_MONTH})-\d{{1,2}}|\d{{1,2}}[-/
                    fr'{_MONTH} \d{{1,2}}, \d{{4}}|\d{{1,2}} {_MONTH},? \d{{4}})\b')
 _WEEKDAY = re.compile(r'\b(' + '|'.join(_DAYS) + r')\b')
 _HMS = re.compile(r'\b(\d{1,5}):(\d{1,2}):(\d{1,2})\b')
+_TRAVEL = re.compile(r'\b(\d{1,5}):(\d{1,2})(?::(\d{1,2}))?\s*(?:\(hh:mm(?::ss)?\)\s*)?later\b', re.I)
 _CLOCK = re.compile(r'(?<![\w:.-])(\d{1,2})(?::(\d{1,2})(?::(\d{1,2}))?)?\s*(AM|PM|\(24hr\))(?!\w)')
 _UNIT = re.compile(r'\b(\d{1,6}) (days?|weeks?|months?|years?|hours?)\b')
 _OFFSET = re.compile(r'([+-])(\d\d)([0-5]\d)\b')
@@ -115,7 +117,12 @@ def _calendar(text):
         _read_date(tokens[0], order or 'md')
         year = int(re.search(r'\b\d{4}\b', tokens[0])[0])
         if age := re.search(r'(\d{1,4})(?:st|nd|rd|th)? anniversary', lower):
-            return year-int(age[1])
+            before, _, after = lower.partition('what year')
+            if 'established' in before and 'anniversary' in after:
+                return year + int(age[1])
+            if 'anniversary' in before and 'established' in after:
+                return year - int(age[1])
+            return None
         if len(amounts)==1 and amounts[0][1]=='year' and 'construction' in lower:
             if 'started construction' in lower:
                 return year+amounts[0][0]
@@ -125,6 +132,14 @@ def _calendar(text):
     values = [_read_date(token, order) for token in tokens]
     if len(values) == 2:
         a, b = values
+        if not amounts and 'how many days' in lower:
+            people = re.findall(r'\b(\w+) was born on ', lower)
+            compare = re.search(r'how many days is (\w+) (older|younger) than (\w+)\?', lower)
+            if compare and len(people) == 2 and set(people) == {compare[1], compare[3]} and len(set(people)) == 2:
+                births = dict(zip(people, values))
+                distance = (births[compare[3]] - births[compare[1]]).days
+                distance *= 1 if compare[2] == 'older' else -1
+                return distance if distance >= 0 else None
         if 'months' in lower and ('months old' in lower or 'months younger' in lower) and a.day==b.day:
             return abs((b.year-a.year)*12 + b.month-a.month)
         if 'years old' in lower and 'birthday' in lower and b>=a:
@@ -155,7 +170,8 @@ def _calendar(text):
     amount, unit = amounts[0]
     if re.search(r'\b(?:ago|before (?:it|me|now)|delivered on)\b', lower):
         amount = -amount
-    elif not re.search(r'\b(?:from now|after (?:it|me|today)|moved forward)\b', lower):
+    elif not re.search(r'\b(?:from now|after (?:it|me|today)|moved forward)\b', lower) and not (
+            'expires on' in lower and re.search(r'\bfrom expir(?:y|ation)\b', lower)):
         return None
     if ('yesterday' in lower and 'day after yesterday' not in lower or
             'tomorrow' in lower and 'day before tomorrow' not in lower):
@@ -193,17 +209,32 @@ def _zone(text):
             return None
         days, tail = divmod(delta, 86400)
         return (days, *_duration(tail))
-    if len(clocks) == 1 and 'what time' in text.lower():
-        day, sec = divmod(_clock(clocks[0]) + offsets[1]-offsets[0], 86400)
+    if len(clocks) == 1 and re.search(r'\bwhat (?:is the )?time\b', text, re.I):
+        duration = 0
+        seconds = bool(clocks[0][3])
+        if re.search(r'\b(?:later|earlier|after|before)\b', text, re.I):
+            delays = _TRAVEL.findall(text)
+            if len(delays) != 1 or len(re.findall(r'\b(?:later|earlier|after|before)\b', text, re.I)) != 1:
+                return None
+            hours, minutes, secs = delays[0]
+            if max(int(minutes), int(secs or 0)) >= 60:
+                return None
+            duration = int(hours)*3600 + int(minutes)*60 + int(secs or 0)
+            seconds |= bool(secs)
+        day, sec = divmod(_clock(clocks[0]) + duration + offsets[1]-offsets[0], 86400)
         h,m,s = _duration(sec)
-        return ('same_day' if not day else f'{day:+d}') + f', {h:02d}:{m:02d}' + (f':{s:02d}' if clocks[0][3] else '')
+        return ('same_day' if not day else f'{day:+d}') + f', {h:02d}:{m:02d}' + (f':{s:02d}' if seconds else '')
     return None
 
 
 def _elapsed(text):
     clocks = [_clock(m) for m in _CLOCK.finditer(text)]
-    if len(clocks)==2 and 'started' in text and 'finished' in text:
-        if re.search(r'\bfinished (?:at [^,?]{1,30} )?(?:on )?the next day\b', text):
+    start = re.search(r'\b(?:s[tr]arted|began)\b', text)
+    end = re.search(r'\b(?:finished|ended)\b', text)
+    if len(clocks) == 2 and start and end:
+        if start.start() > end.start():
+            clocks.reverse()
+        if re.search(r'\b(?:finished|ended) (?:at [^,?]{1,30} )?(?:on )?the next day\b', text):
             return _duration(86400 + clocks[1] - clocks[0])
         if clocks[0]>clocks[1] and 'next day' not in text:
             return None
@@ -252,7 +283,12 @@ def _weekday(text):
         return _DAYS[(start+n)%7]
     if not unit.startswith('hour'):
         return None
-    if 'before noon' in text:
+    clocks = list(_CLOCK.finditer(text))
+    if clocks:
+        if len(clocks) != 1 or 'from now' not in text or 'noon' in text:
+            return None
+        low = high = _clock(clocks[0]) // 3600
+    elif 'before noon' in text:
         low, high = 0, 11
     elif 'after noon' in text:
         low, high = 12, 23
@@ -267,50 +303,71 @@ def _weekday(text):
 
 
 
+def _stamp(entry, order, earliest):
+    """Parse a whole entry, preserving the distinction between clock and calendar time."""
+    entry = entry.strip().removeprefix('on ').removeprefix('at ').lstrip()
+    if clock := _CLOCK.fullmatch(entry):
+        return False, _clock(clock)
+    if partial := re.fullmatch(r'in (' + _MONTH + r'),? (\d{4})', entry):
+        if not earliest:
+            raise ValueError('No day specified')
+        return True, _date(partial[2], _NAMES[partial[1]], 1).toordinal() * 86400
+    token = _DATE.match(entry)
+    if not token:
+        raise ValueError('Unsupported timestamp')
+    current = _read_date(token[0], _order([token[0]]) or order)
+    rest = entry[token.end():].strip().removeprefix('at ')
+    clock = _CLOCK.fullmatch(rest)
+    if not clock and (rest or not earliest):
+        raise ValueError('Missing time or unsupported date suffix')
+    return True, current.toordinal() * 86400 + (_clock(clock) if clock else 0)
+
+
+_EXAMS = re.compile(r'^(?:If )?([\w ,]{1,350}) have their exams at (?:the following date/times)?'
+                    r'\s*\([^)]{1,60}\):\s*(.{1,1800}?) respectively[,.]')
+_ACTIVITY = re.compile(r'\bwas ([\w -]{1,50}?) ((?:at|on|in) .{1,65}?)\. (?:He|She) also did some '
+                       r'([\w -]{1,60}?) and ([\w -]{1,60}?) ((?:at|on|in) .{1,65}?) and (.{1,65}?) '
+                       r'respectively\. (?:He|She) was also ([\w -]{1,60}?) ((?:at|on|in) .{1,65}?) and '
+                       r'([\w -]{1,60}?) ((?:at|on|in) .{1,65}?)\.')
+_CUTOFF = re.compile(r'\bstrictly (after|before) the cut[ -]?off (?:date/time|time|date) of ([^.?!]{1,65})[.?!]')
+
+
 def _rank(text):
-    if 'exams at' in text:
-        group = re.search(r'If ([\w ,]{1,350}) have their exams at \([^)]{1,60}\):\s*(.+?) respectively,', text)
-        if not group:
-            return None
+    if group := _EXAMS.match(text):
         names = re.split(r', (?:and )?| and ', group[1])
-        entries = group[2].split('; ')
-        if not 2 <= len(entries)==len(names)==len(set(names)) <= 24:
-            return None
-        stamps = []
-        order = _order(_DATE.findall(group[2]))
-        for entry in entries:
-            m = _CLOCK.search(entry)
-            seconds = _clock(m) if m else 0
-            if match := _DATE.search(entry):
-                seconds += _read_date(match[0], order).toordinal()*86400
-            elif partial := re.fullmatch(r'in ('+_MONTH+r') (\d{4})',entry):
-                if 'earliest' not in text:
-                    return None
-                seconds += _date(partial[2], _NAMES[partial[1]], 1).toordinal()*86400
-            elif not m or m[0] != entry:
-                return None
-            stamps.append(seconds)
-        rows = list(zip(stamps, names))
-        if head := re.search(r'whose exam is (first|last)',text):
-            key = (min if head[1]=='first' else max)(stamps)
-            return '[' + ', '.join(sorted(name for when,name in rows if when==key)) + ']'
-    elif 'activities' in text:
-        parts = re.search(r'was ([\w ]{1,50}?) at\s+(.{1,32}?)\. (?:He|She) also did some (.{1,60}?) and '
-                          r'(.{1,60}?) at (.{1,32}?) and (.{1,32}?) respectively\. (?:He|She) was also '
-                          r'(.{1,60}?) at (.{1,32}?) and (.{1,60}?) at (.{1,32}?)\. Arrange', text)
-        if not parts:
-            return None
-        rows = []
-        for name, stamp in ((1,2),(3,5),(4,6),(7,8),(9,10)):
-            clock = _CLOCK.fullmatch(parts[stamp])
-            if not clock:
-                return None
-            rows.append((_clock(clock), parts[name]))
+        entries = [item.strip().removeprefix('and ') for item in group[2].split(';')]
+    elif 'activities' in text and (group := _ACTIVITY.search(text)):
+        names = [group[i] for i in (1, 3, 4, 7, 9)]
+        entries = [group[i] for i in (2, 5, 6, 8, 10)]
     else:
         return None
-    if len({stamp for stamp,_ in rows})!=len(rows) or not ('ascending' in text or 'descending' in text):
+    if not 2 <= len(entries) == len(names) == len(set(names)) <= 24 or not all(names):
         return None
-    return '[' + ', '.join(name for _,name in sorted(rows, reverse='descending' in text)) + ']'
+    tail = text[group.end():]
+    cutoff = _CUTOFF.search(tail)
+    if cutoff:
+        entries.append(cutoff[2])
+    # A list may mix unambiguous dates such as 25-02-2024 and 07-24-2024.
+    # Infer the order for 03-04-2024 only when the other entries agree.
+    orders = {_order([token]) for entry in entries for token in _DATE.findall(entry)} - {None}
+    order = next(iter(orders)) if len(orders) == 1 else None
+    times = [_stamp(entry, order, 'earliest' in tail) for entry in entries]
+    if len({dated for dated, _ in times}) != 1:
+        return None
+    stamps = [seconds for _, seconds in times]
+    if cutoff:
+        limit = stamps.pop()
+        keep = operator.gt if cutoff[1] == 'after' else operator.lt
+        selected = sorted(name for stamp, name in zip(stamps, names) if keep(stamp, limit))
+    elif head := re.search(r'whose exam is (first|last)', tail):
+        key = (min if head[1] == 'first' else max)(stamps)
+        selected = sorted(name for stamp, name in zip(stamps, names) if stamp == key)
+    elif (len(set(stamps)) == len(stamps) and ('ascending' in tail) != ('descending' in tail)
+          and not re.search(r'\b(?:after|before|cut[ -]?off)\b', tail)):
+        selected = [name for _, name in sorted(zip(stamps, names), reverse='descending' in tail)]
+    else:
+        return None
+    return '[' + ', '.join(selected) + ']'
 
 
 def _solve(text):
@@ -387,7 +444,7 @@ def chain(text):
             n = int(part[1])
             if n != len(answers)+1:
                 return None
-            question = re.sub(r"\b[A-Z]'", lambda m: _expand(m, variables), part[2])
+            question = re.sub(r"\b[A-Z]'(?![A-Za-z])", lambda m: _expand(m, variables), part[2])
             result = _solve(question)
             if result is None:
                 break

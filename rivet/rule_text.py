@@ -45,6 +45,8 @@ def _action(phrase):
     elif phrase.startswith('is not '):
         negative = True
         phrase = 'is ' + phrase[7:]
+    if place := re.fullmatch(r'(?:is|be) in ([\w -]{1,64}) at the moment', phrase):
+        phrase = 'be currently in ' + place[1]
     if re.fullmatch(r'has \w+ friends? that (?:is|are) \w+ and \w+ friends? that (?:is|are) not', phrase):
         return 'have ' + phrase[4:], not negative
     if not phrase or re.search(r'\b(?:unless|either|except|perhaps|maybe|or|nor|never|not|whenever|then|if)\b', phrase):
@@ -460,22 +462,42 @@ def _general_facts(facts, rules, question):
     return extra
 
 
-def _missing_quantity(facts, heads, item):
-    """Absence blocks a proof of either sign. Never infer a zero count from silence."""
-    if result := _measure(item.predicate):
+_TOPICS = (
+    (r'be currently in .+', r'\b(?:in|at|near|from|live|stay|visit|travel|located|abroad|reside)\b'),
+    (r'work in .+', r'^(?:be an? |work |teach\b)|\b(?:job|employed|occupation|career|profession)\b'),
+    (r'work (?:more|fewer|less) hours .+', r'\b(?:work|hours?|shift|overtime|schedule|part-time|full-time)\b'),
+    (r'own .+', r'\b(?:own|have|possess|bought|purchased|received|inherited|acquired|property|belongs?)\b'),
+    (r'have a (?:high|low) salary', r'\b(?:salary|pay|paid|earn|earned|wages?|income|job|dollars?|euros?)\b'),
+    (r'have (?:more|less) money than .+', r'\b(?:money|cash|earn|savings?|wealth|coins?|bills?|dollars?|euros?|'
+                                         r'pounds?|yen|pesos?|rupees?)\b|\d|[$€£¥]'),
+    (r'have a name whose first letter .+', r'\b(?:name|named|called|known as|go by|initials?)\b'),
+)
+
+
+def _support_pattern(predicate):
+    if result := _measure(predicate):
         if result[0][0] != 'count':
-            return False
+            return None
         noun = result[0][1]
-    elif m := re.fullmatch(r'have a (\w+) that fits in a [\d. x]+ inches box', item.predicate):
-        noun = m[1]
-    elif m := re.fullmatch(r'have a (\w+) (?:whose color .+|with a primary color)', item.predicate):
+    elif m := re.fullmatch(r'have a (\w+) (?:that fits in a [\d. x]+ inches box|whose color .+|with a primary color)',
+                           predicate):
         noun = m[1]
     else:
+        return next((re.compile(topic) for pattern, topic in _TOPICS if re.fullmatch(pattern, predicate)), None)
+    return re.compile(r'\b' + re.escape(noun) + r's?\b')
+
+
+def _missing_support(facts, conclusions, item):
+    """Under an explicit evidence requirement, silence blocks a proof of either sign.
+
+    A related observation merely keeps a premise open for interpretation. It
+    cannot by itself prove it. Include potential consequences for this owner.
+    """
+    mention = _support_pattern(item.predicate)
+    if mention is None:
         return False
-    mention = re.compile(r'\b' + re.escape(noun) + r's?\b')
-    if any(mention.search(head) for head in heads):
-        return False
-    return not any(x.subject == item.subject and mention.search(x.predicate) for x in facts)
+    return not (any(f.subject == item.subject and mention.search(f.predicate) for f in facts)
+                or any(f.subject in (item.subject, '*') and mention.search(f.predicate) for f in conclusions))
 
 
 def _leaves(facts, rules, question, *, require_support=False):
@@ -483,7 +505,8 @@ def _leaves(facts, rules, question, *, require_support=False):
     external = {}
     facts.update(_general_facts(facts, rules, question))
     bounds = _observations(facts)
-    heads = {c.conclusion.predicate for c in rules}
+    conclusions = {c.conclusion for c in rules}
+    heads = {c.predicate for c in conclusions}
     measurements = set()
     direct = _compare_bounds(bounds, question.subject, question.predicate)
     if direct is not None:
@@ -511,7 +534,7 @@ def _leaves(facts, rules, question, *, require_support=False):
                 continue
             result = _comparison(facts, item, bounds)
             if result is None:
-                if not require_support or not _missing_quantity(facts, heads, item):
+                if not require_support or not _missing_support(facts, conclusions, item):
                     external.setdefault(item, []).append(c.number)
             elif result == item.positive:
                 measurements.add(item)

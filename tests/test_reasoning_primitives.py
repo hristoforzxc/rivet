@@ -129,6 +129,19 @@ class Arithmetic(TestCase):
                     q.replace('X @ 14', 'Unbound @ 14'), q.replace('8 @ 5', '8 / 0')):
             self.assertIsNone(calculation.inspect(bad))
 
+    def test_intermediate_divisibility_never_turns_an_inconclusive_check_into_true(self):
+        rng = random.Random(83)
+        for i in range(2, 33):
+            n = rng.randint(10**9, 10**12)
+            self.assertIs(self.eval_expr(f'prime({i} * {n})'), False)
+        for expr in ('prime(1000000007)', 'prime(1000000007 * 97)', 'prime(10 * 1000000000000000000)'):
+            with self.assertRaises(ValueError):
+                self.eval_expr(expr)
+        q = ('$a @ b$ equals $1$ if $prime(a)$ and $b$ otherwise.\n'
+             'Let A = $31 * 40000000$.\nCalculate $A @ 9$.')
+        self.assertEqual(calculation.inspect(q).value, '9')
+        self.assertIsNone(calculation.inspect(q.replace('31 * 40000000', '1000000007')))
+
     def test_symbolic_propositions_remain_open_until_forced(self):
         q = 'Only one is true.\n(A) False and (The branch is open.)\n(B) True or (It might rain.)'
         self.assertEqual(calculation.inspect(q).value, '(B)')

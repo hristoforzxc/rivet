@@ -130,9 +130,18 @@ def _call(name, values):
             return _number(factorial(items[0]))
         if name == 'comb' and len(items) == 2 and 0 <= items[1] <= items[0] <= 1024:
             return _number(comb(*items))
-        if name == 'prime' and len(items) == 1 and items[0] <= 10**9:
+        if name == 'prime' and len(items) == 1:
             n = items[0]
-            return n >= 2 and all(n % i for i in range(2, isqrt(n)+1))
+            if n < 2:
+                return False
+            # A small exact divisor is sufficient to reject a large intermediate.
+            # With no such witness, keep the original limit on exhaustive checks.
+            if n > 10**9:
+                if n.bit_length() <= 63 and any(n % i == 0 for i in range(2, 33)):
+                    return False
+                raise ValueError('Prime check exceeds the arithmetic budget')
+            checkpoint()
+            return all(n % i for i in range(2, isqrt(n)+1))
     raise ValueError('Invalid arguments')
 
 

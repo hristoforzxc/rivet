@@ -21,6 +21,8 @@ from .render_scorecard import ASSETS, STATIC, embedded, typefaces
 from .scorecard import require
 
 GROUPS = ('offline', 'replication')
+# Canonical digest of the five content-addressed record IDs in the published v0.15.0 tree.
+ARCHIVE = '6591d02f1c827a9c87b3ea02c529ace95295200140d2693263f197384e88ec1d'
 TITLES = ('Первая выборка', 'Повторная выборка')
 OUTCOMES = ('correct', 'incorrect', 'needs_model', 'error')
 STYLE = """
@@ -77,13 +79,19 @@ def _check_run(data, group, engine, plan):
 
 
 def read(data=evaluation.STUDY):
-    engine = evaluation.check_lock(data / 'engine.json')
+    """Check the published files independently of which Rivet version is installed."""
+    engine = _sealed(data / 'engine.json')
     path = data / 'reasoning-split.json'
     require(evaluation._sha(path) == evaluation.LOCKED_SPLIT, 'Sampling plan changed')
     plan = json.loads(path.read_bytes())
     ids = [i for group in plan['groups'].values() for i in group]
     require(len(set(ids)) == len(ids), 'Samples overlap')
     runs = [_check_run(data, g, engine, plan) for g in GROUPS]
+    ids = {'engine': engine['id']}
+    for group, run in zip(GROUPS, runs, strict=True):
+        ids[group] = run['calculation']
+        ids['routing-' + group] = run['routing']
+    require(panel_data.digest(ids) == ARCHIVE, 'The archived records differ from the v0.15.0 archive')
     totals = Counter()
     for run in runs:
         totals.update(run['outcomes'])
@@ -166,6 +174,11 @@ def main(argv=None):
     mode.add_argument('--fetch-and-replay', action='store_true', help='Download only BBEH to temporary storage and replay')
     args = parser.parse_args(argv)
     stats = read()
+    if args.fetch_and_replay or args.replay is not None:
+        try:
+            evaluation.check_lock(evaluation.STUDY / 'engine.json')
+        except ValueError as exc:
+            raise ValueError('Run the archived BBEH replay from a clean checkout of v0.15.0') from exc
     if args.fetch_and_replay:
         with TemporaryDirectory() as directory:
             _download(Path(directory))

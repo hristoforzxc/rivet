@@ -61,6 +61,33 @@ class LocalResults(TestCase):
                 report._download(self.root)
             self.assertFalse((self.root / 'bbeh.json').exists())
 
+    def test_archive_reads_on_a_new_checkout_but_replay_requires_the_original_engine(self):
+        with (patch.object(report.evaluation, 'check_lock', side_effect=ValueError('different sources')) as lock,
+              patch.object(report, 'urlopen') as download):
+            self.assertEqual(report.read(self.data)['version'], '0.15.0')
+            lock.assert_not_called()
+            with self.assertRaisesRegex(ValueError, 'v0.15.0'):
+                report.main(['--fetch-and-replay'])
+            download.assert_not_called()
+            lock.assert_called_once()
+
+    def test_consistently_resealed_archive_cannot_replace_the_published_one(self):
+        file = self.data / 'engine.json'
+        engine = study._read(file)
+        del engine['id']
+        engine['version'] = '0.0.1'
+        engine = study._seal(engine)
+        study._write(file, engine, replace=True)
+        for group in report.GROUPS:
+            for prefix in ('', 'routing-'):
+                file = self.data / (prefix + group + '.json')
+                record = study._read(file)
+                del record['id']
+                record['engine'] = engine['id']
+                study._write(file, study._seal(record), replace=True)
+        with self.assertRaisesRegex(ValueError, 'archive'):
+            report.read(self.data)
+
     def test_replay_checks_both_routing_and_calculation(self):
         stats = report.read(self.data)
         run = stats['groups'][0]

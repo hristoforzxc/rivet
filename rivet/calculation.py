@@ -60,6 +60,7 @@ _EXPLANATION = re.compile(r'\b(?:explain|explanation|justify|rationale|show (?:y
 _PREDICTIONS = {
     'inferred adjective category precedence': 'adjective grammar induction',
     'undivided closed SVG polygons': 'SVG junction inference',
+    'numeral patterns': 'mixed radix spelling induction',
 }
 
 
@@ -78,7 +79,10 @@ def direct_result(task, request, item):
     item = prediction(item)
     rules = constraints.prepare(request)
     request = rules.task
-    if (not item or not item.value or _EXPLANATION.search(request)
+    wording = request
+    if item and item.method == 'mixed radix spelling induction':
+        wording = re.sub(r'(?im)^((?:spell|write)(?: out)?) in words(?=\s*:)', r'\1', request)
+    if (not item or not item.value or _EXPLANATION.search(wording)
             or '\n'.join(line.strip() for line in task.splitlines()) != request):
         return None
     kind = rules.kind

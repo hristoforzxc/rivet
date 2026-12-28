@@ -135,7 +135,65 @@ def mixed_radix(rows, totals, *, limit=12000):
     return None
 
 
-def _places(rows, totals, word, query):
+def _expansion(weights, number):
+    result = []
+    for weight in reversed(weights):
+        digit, number = divmod(number, weight)
+        if digit:
+            result.append((weight, digit))
+    return result
+
+
+def compose(systems, number):
+    """Require the same complete surface form under every surviving place system."""
+    if not systems or type(number) is not int or number <= 0:
+        return None
+    form = None
+    for weights, mapping in systems:
+        vocab = {value: token for token, value in mapping.items()}
+        tokens = tuple(vocab.get(pair) for pair in _expansion(weights, number))
+        if not tokens or None in tokens or (form is not None and tokens != form):
+            return None
+        form = tokens
+    return form
+
+
+def _reconstruct(rows, totals):
+    """Withhold multi-part examples and infer their spelling without the omitted row."""
+    count = 0
+    for i, row in enumerate(rows):
+        if len(row) < 2:
+            continue
+        rest = rows[:i] + rows[i+1:]
+        if not set(row).issubset(part for r in rest for part in r):
+            continue
+        systems = mixed_radix(rest, totals[:i] + totals[i+1:])
+        result = compose(systems, totals[i])
+        if result:
+            if result != tuple(row):
+                return 0
+            count += 1
+    return count
+
+
+def _spelling(systems, query, instruction, word, high):
+    if re.fullmatch('[1-9][0-9]{0,4}', query) and int(query) <= high:
+        if re.fullmatch(r'(?i)(?:spell(?: out)?|write out)(?: (?:in|using) (?:the )?[\w -]{1,52})?'
+                        r'|write in words', instruction) and not re.search(r'(?i)\b(?:digits|numerals)\b', instruction):
+            if parts := compose(systems, int(query)):
+                return (' ' + word + ' ').join(parts)
+    elif re.fullmatch(r'(?i)(?:write|convert|transcribe)(?: (?:this|it))? (?:in|to) (?:arabic )?(?:digits|numerals)',
+                      instruction):
+        parts = tuple(query.split(' ' + word + ' '))
+        first = systems[0][1]
+        if all(p in first for p in parts):
+            total = sum(first[p][0] * first[p][1] for p in parts)
+            if total <= high and compose(systems, total) == parts:
+                return str(total)
+    return None
+
+
+def _places(rows, totals, word, query, instruction):
     if max(map(len, rows)) < 2 or not (systems := mixed_radix(rows, totals)):
         return None
     common = {k: v for k, v in systems[0][1].items() if all(other[k] == v for _, other in systems)}
@@ -148,13 +206,11 @@ def _places(rows, totals, word, query):
     if len(systems) <= 6:
         facts['weights'] = [weights for weights, _ in systems]
     if len(systems) == 1 and re.fullmatch('[1-9][0-9]{0,4}', query) and int(query) <= max(totals):
-        remaining = int(query)
-        expansion = []
-        for weight in reversed(systems[0][0]):
-            digit, remaining = divmod(remaining, weight)
-            if digit:
-                expansion.append((weight, digit))
-        facts['query_weight_and_digit'] = expansion
+        facts['query_weight_and_digit'] = _expansion(systems[0][0], int(query))
+    if candidate := _spelling(systems, query, instruction, word, max(totals)):
+        checked = _reconstruct(rows, totals)
+        if checked >= 2:
+            facts.update(spelling_check=candidate, reconstructed_rows=checked)
     return facts
 
 
@@ -230,7 +286,7 @@ def infer(text):
         rows = [s.split(delimiter) for s in phrases]
         if any(not part.strip() or word in part.split() for row in rows for part in row):
             continue
-        if not shuffled and (places := _places(rows, totals, word, query)):
+        if not shuffled and (places := _places(rows, totals, word, query, q[0].partition(':')[0].strip())):
             facts.setdefault('place_hypotheses', []).append(places)
             continue
         solutions = supports(rows, totals, shuffled=shuffled)
@@ -253,6 +309,12 @@ def infer(text):
                      'Each given value used once. Check the separator and morphology independently.')
     if not shuffled and (spans := _overlap(phrases, totals)):
         facts['spelling_overlaps'] = spans
+    if not options and len(facts.get('place_hypotheses', [])) == 1:
+        system, = facts['place_hypotheses']
+        if 'spelling_check' in system:
+            facts.update(assumption='The witnessed place and digit spellings combine without inflection.',
+                         inductive_prediction=system.pop('spelling_check'),
+                         reconstructed_rows=system.pop('reconstructed_rows'))
     if facts:
         return Calculation('numeral patterns', facts)
     return None

@@ -284,6 +284,16 @@ def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False
             raise Failure('timeout', 'deadline')
         return left
 
+    # Optional readings can time out after a complete answer is ready. Give
+    # the caller a short window to serialize it and close the transport.
+    reserve = min(2.0, seconds / 50)
+
+    def unavailable(kind):
+        remaining()
+        usage['failed_reviews'] = 1
+        emit({'kind': 'review_unavailable', 'failure': kind})
+        return {'answer': review_backup, 'skill': skill, 'usage': usage, 'format_warnings': []}
+
     for i in range(limit):
         can_compute = compute and i + 1 < limit and not reviewed and candidate is None and first_choice is None
         body = dict(model=MODEL, instructions=instructions, input=list(inputs))
@@ -315,19 +325,19 @@ def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False
                 if i:
                     body['instructions'] += (' An initial answer lacked a check. Independently derive '
                                              'the result from the input data now.')
-        timeout = remaining()
+        margin = reserve if review_backup is not None else 0
+        timeout = remaining() - margin
+        if timeout <= 0:
+            return unavailable('timeout')
         try:
             response = client.respond(body, timeout)
         except Failure as exc:
-            # Only an optional check can fall back to a complete, on-time answer.
-            # Cancellation, a spent budget, and provider integrity errors always win.
+            # Only treat our own shorter review deadline as recoverable.
             if (review_backup is None or exc.kind not in ('rate', 'transport', 'timeout')
-                    or exc.reason in ('deadline', 'certificate')):
+                    or exc.reason == 'certificate'
+                    or (exc.reason == 'deadline' and (exc.kind != 'timeout' or remaining() > margin))):
                 raise
-            remaining()
-            usage['failed_reviews'] = 1
-            emit({'kind': 'review_unavailable', 'failure': exc.kind})
-            return {'answer': review_backup, 'skill': skill, 'usage': usage, 'format_warnings': []}
+            return unavailable(exc.kind)
         remaining()
         usage['calls'] += 1
         for key in ('input_tokens', 'output_tokens'):
@@ -337,7 +347,11 @@ def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False
             if not can_compute or len(actions) != 1 or actions[0]['name'] != 'compute' or _refused(response):
                 raise Failure('protocol', 'unexpected_tool')
             call = actions[0]
-            result = _compute(call, remaining(), evidence.request_text(task))
+            question = evidence.request_text(task)
+            compute_seconds = remaining() - margin
+            if compute_seconds <= 0:
+                return unavailable('timeout')
+            result = _compute(call, compute_seconds, question)
             usage['computations'] += 1
             emit({'kind': 'compute', 'ok': result['ok']})
             inputs.extend([call, {'type': 'function_call_output', 'call_id': call['call_id'],

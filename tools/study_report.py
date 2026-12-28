@@ -1,0 +1,215 @@
+"""Recompute the three Rivet 0.15 comparisons from the predeclared, audited public ledgers."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+from statistics import median
+
+from . import panel_data as data, reasoning_field, reasoning_pair, transfer_pair
+from .panel_docs import _end, _grid, num
+from .scorecard import require
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / 'benchmarks/015'
+STUDIES = {'paired': reasoning_pair, 'field': reasoning_field, 'transfer': transfer_pair}
+PROTOCOL = 'db7292f3c200440fbc8c376b6e2859d89fb1bc96f5f7b939483708d9dc2d25ec'
+TITLES = {'paired': 'BBEH с обязательным вызовом модели', 'field': 'BBEH с правом ответить локально',
+          'transfer': 'Rivet и FreeHand на шести наборах'}
+
+
+def protocols():
+    raw = (DATA / 'protocols.json').read_bytes()
+    plan = data._record(raw[:-1])
+    require(raw.endswith(b'\n') and plan['id'] == PROTOCOL, 'Unexpected protocol list')
+    return plan
+
+
+def read(name, directory, *, partial=False, expected=None):
+    panel = STUDIES[name].read_public(directory)
+    lock = protocols()
+    trial = lock['studies'][name]
+    require(panel.plan['id'] == trial['plan'] and panel.plan['engine'] == lock['engine'] and
+            panel.plan['model'] == lock['model'] and panel.plan['suites'] == trial['suites'] and
+            panel.status['planned'] == trial['slots'] and list(STUDIES[name].CLIENTS) == trial['products'],
+            'This ledger does not match the published protocol')
+    require(expected is None or panel.manifest == expected, 'Unexpected study manifest')
+    require(panel.status['complete'] or partial, 'Incomplete study requires --partial')
+    return analyze(name, panel)
+
+
+def _divide(a, b):
+    return a / b if a is not None and b else None
+
+
+def _metrics(panel, tasks, client):
+    keys = [task + '.' + client for task in tasks]
+    rows = [panel.accepted[k] for k in keys]
+    binary = [k for k in keys if tasks[k.rsplit('.', 1)[0]] != 'aa']
+    local = [k for k, r in zip(keys, rows, strict=True) if not r['usage']['calls'] and r['status'] == 'score']
+    correct = sum(panel.grades[k]['result']['passed'] for k in binary)
+    usage = data._total(rows)
+    usd = sum(panel.accepted[k]['usage']['quarter_micro_usd'] for k in binary) / 4e6
+    return dict(binary=len(binary), correct=correct, offline=len(local),
+                local_correct=sum(panel.grades[k]['result']['passed'] for k in local),
+                median_seconds=median(r['seconds'] for r in rows), calls=usage['calls'],
+                usd=usage['quarter_micro_usd']/4e6, cost_per_correct=_divide(usd, correct),
+                missing=usage['missing_usage'], timeouts=sum(r['timeout'] for r in rows),
+                no_call_failures=sum(not r['usage']['calls'] and r['status'] != 'score' for r in rows))
+
+
+def _contrasts(name, stats):
+    if name == 'paired':
+        rows = [('freehand', stats)]
+    elif name == 'field':
+        rows = stats['contrasts'].items()
+    else:
+        rows = [(s, r) for s, r in stats['suites'].items() if s != 'aa']
+    for key, r in rows:
+        yield dict(label=data.SUITES[key] if name == 'transfer' else data.CLIENTS[key],
+                   wins=r['wins'], losses=r['losses'], ties=r['ties'], delta=r.get('delta_points', r.get('delta')),
+                   p=r.get('exact_p', r.get('exact_two_sided_p')), holm=r.get('holm_p'))
+
+
+def analyze(name, panel):
+    module = STUDIES[name]
+    stats = module.summary(panel)
+    tasks = {t: s for s in panel.plan['suites'] for t in panel.matched(s)}
+    require(len(tasks) == stats['matched'] == panel.status['matched_tasks'] > 0, 'No consistent common sample')
+    metrics = {k: _metrics(panel, tasks, k) for k in module.CLIENTS}
+    for key, result in metrics.items():
+        require(result['correct'] == stats['products'][key]['correct'], 'Different numbers of correct answers')
+    rv, fh = metrics['rivet'], metrics['freehand']
+    primary = 'macro' if name == 'transfer' else 'accuracy'
+    scores = {k: r[primary] for k, r in stats['products'].items()}
+    ratios = dict(accuracy=_divide(scores['rivet'], scores['freehand']),
+                  median_time=_divide(fh['median_seconds'], rv['median_seconds']),
+                  calls=_divide(fh['calls'], rv['calls']),
+                  cost_per_correct=_divide(fh['cost_per_correct'], rv['cost_per_correct']))
+    return dict(name=name, stats=stats, metrics=metrics, ratios=ratios, contrasts=list(_contrasts(name, stats)),
+                versions={k: panel.plan['clients'][k]['version'] for k in metrics}, model=panel.plan['model'],
+                status=panel.status, end=_end(panel))
+
+
+def _table(view):
+    for name, r in view['metrics'].items():
+        n = r['binary']
+        fraction = f"{r['correct']}/{n}" if n else '—'
+        row = [data.CLIENTS[name], view['versions'][name], fraction]
+        if view['name'] == 'field':
+            row.append(f"{r['local_correct']}/{r['offline']}" if r['offline'] else '—')
+        yield [*row, r['calls'], num(r['median_seconds'], 2), num(r['usd'], 4), num(r['cost_per_correct'], 5),
+               r['timeouts'], r['missing']]
+
+
+def _six(view):
+    stats = view['stats']
+    rows = []
+    for key, r in stats['suites'].items():
+        def cell(name):
+            result = r['products'][name]
+            if key == 'aa' or not r['matched']:
+                return num(result['score'])
+            return f"{result['correct']}/{r['matched']} · {num(result['score'])}%"
+        label = data.SUITES[key] + (' · индекс' if key == 'aa' else '')
+        rows.append([label, f"{r['matched']}/{r['planned']}", cell('rivet'), cell('freehand'), num(r['delta'], delta=True)])
+    a, b = (stats['products'][p]['macro'] for p in ('rivet', 'freehand'))
+    rows.append(['**Среднее пяти долей, %**', '', num(a), num(b), num(a-b if a is not None else None, delta=True)])
+    yield from _grid(['Набор', 'Общих', 'Rivet', 'FreeHand', 'Δ'], rows)
+    yield ''
+    yield 'По AA считаем разницу долей верных и неверных ответов, умноженную на 100. Пропуски остаются в знаменателе.'
+    yield ''
+    aa = stats['suites']['aa']['products']
+    yield from _grid(['AA-Omniscience', 'Верные', 'Неверные', 'Частичные', 'Пропуски'],
+                     ([data.CLIENTS[k], *(r['grades'].get(t, 0) for t in 'ABCD')] for k, r in aa.items()))
+    yield ''
+
+
+def markdown(view):
+    name, stats, status = view['name'], view['stats'], view['status']
+    label = 'Завершено' if stats['complete'] else 'Промежуточно'
+    rivet, freehand = (stats['products'][k] for k in ('rivet', 'freehand'))
+    n = stats['matched']
+    lines = [f'# {TITLES[name]}', '', f"**{label}** · {view['end']} · Общих задач — **{n} из {stats['planned']}**. "
+             f"Модель — `{view['model']}`.", '', f'![{TITLES[name]}](images/015/{name}.png)', '']
+    if name == 'transfer':
+        lines += list(_six(view))
+        lines += ['В таблице ниже число решений и цена решения относятся к пяти наборам без AA. '
+                  'Число вызовов, общая стоимость и медиана времени включают AA.', '']
+    else:
+        lines += [f"Rivet решил **{rivet['correct']} из {n}** ({num(100*rivet['accuracy'])}%), "
+                  f"FreeHand — **{freehand['correct']} из {n}** ({num(100*freehand['accuracy'])}%).", '']
+    header = ['Участник', 'Версия', 'Решено']
+    if name == 'field':
+        header.append('Локально, верно / ответов')
+        lines += ['Любой участник мог ответить локально. В эту колонку попали только своевременные ответы без '
+                  'вызова модели. Сбой до первого запроса остаётся неудачей.', '']
+    lines.extend(_grid([*header, 'Вызовы', 'Медиана, с', 'USD', 'USD за решение', 'Тайм-ауты', 'Без учёта токенов'],
+                       _table(view)))
+    lines += ['', 'Расходы оценены по токенам всех зачётных попыток на общих задачах, включая неудачные. '
+              'Цена решения равна этим расходам на задачах с бинарной оценкой, делённым на число решений. '
+              'Последняя колонка показывает, для скольких вызовов нет данных о токенах. '
+              'Прочерк означает отсутствие данных или нулевой знаменатель.', '']
+    ratios = view['ratios']
+    lines += ['## Во сколько раз различаются показатели', '']
+    lines.extend(_grid(['Числитель / знаменатель', 'Показатель', 'Отношение'], [
+        ['Rivet / FreeHand', 'Среднее пяти долей' if name == 'transfer' else 'Доля решений', num(ratios['accuracy'], 3)],
+        *[['FreeHand / Rivet', label, num(ratios[key], 3)] for key, label in [
+            ('median_time', 'Медиана времени'), ('calls', 'Вызовы модели'), ('cost_per_correct', 'Цена решения')]]]))
+    lines += ['', 'Значение выше единицы в каждой строке говорит в пользу Rivet по этому показателю. '
+              'Отношение медиан времени учитывает все общие задачи, включая тайм-ауты.', '', '## Парное сравнение', '',
+              'Победа означает, что из пары задачу решил только Rivet. Ничья включает два неверных ответа. '
+              'Δ — разница долей в процентных пунктах. Для завершённой выборки приводим точное двустороннее '
+              'значение p по критерию Мак-Немара.', '']
+    header = ['Набор' if name == 'transfer' else 'Соперник', 'Победы', 'Ничьи', 'Поражения', 'Δ, п. п.', 'p']
+    if name != 'paired':
+        header.append('p по Холму')
+    lines.extend(_grid(header, ([r['label'], r['wins'], r['ties'], r['losses'], num(r['delta'], delta=True),
+                                 num(r['p'], 5), *([num(r['holm'], 5)] if name != 'paired' else [])]
+                                for r in view['contrasts'])))
+    if not stats['complete']:
+        lines += ['', 'Выборка неполная. Итоговую проверку статистической значимости не проводим.']
+    lines += ['', '## Проверка', '',
+              f"Всего попыток — {status['attempts']}. Из них инфраструктурных сбоев — {status['infra']}. "
+              f"Зачтено запусков — {status['accepted']}, оценено — {status['scored']} из {status['planned']}. "
+              f"Лимит повторов исчерпан у {status['exhausted']} запусков. "
+              f"Запросов без вердикта судьи — {status['remaining_grader_requests']}. "
+              f"Расчётная стоимость всего опыта с повторами и оцениванием — {num(status['estimated_usd'], 4)} USD.", '',
+              f'[Методика](studies.md) · [Обезличенные данные](../benchmarks/015/{name}/) · '
+              f'[Контрольные суммы](images/015/{name}.json)', '', '~~~powershell',
+              f"py -3.12 -B -X utf8 -m tools.study_report {name} --expect {stats['manifest']}"
+              + ('' if stats['complete'] else ' --partial'), '~~~']
+    return '\n'.join(lines) + '\n'
+
+
+def main(argv=None):
+    from . import study_chart as chart
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('name', choices=STUDIES)
+    parser.add_argument('--repo', type=Path, default=ROOT)
+    parser.add_argument('--expect', help='Require an independently recorded manifest ID')
+    parser.add_argument('--partial', action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--render', action='store_true', help='Render in offline Chrome and refresh the report')
+    mode.add_argument('--json', action='store_true', help='Emit metrics without reading the report or image')
+    args = parser.parse_args(argv)
+    name = args.name
+    view = read(name, args.repo/'benchmarks/015'/name, expected=args.expect, partial=args.partial)
+    if args.json:
+        print(data.canonical(view).decode())
+        return
+    dest = args.repo / 'docs/images/015'
+    page = args.repo / 'docs' / (name + '.md')
+    meta = dest / (name + '.json')
+    text = markdown(view).encode()
+    if args.render:
+        chart.capture({name: chart.document(view)}, dest)
+        meta.write_bytes(chart.source(view, dest))
+        page.write_bytes(text)
+    require(meta.read_bytes() == chart.source(view, dest), 'Stale figure or metadata')
+    require(page.read_bytes() == text, 'Stale Markdown report')
+    print(view['stats']['manifest'])
+
+
+if __name__ == '__main__':
+    main()

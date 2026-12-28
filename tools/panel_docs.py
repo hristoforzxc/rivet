@@ -60,8 +60,9 @@ def headline(panel, stats):
         missing = ', '.join(SUITES[s] for s in BINARY if not stats['matched'][s])
         parts.append(f'Для среднего по семи наборам пока не хватает общих оценок по {missing}.')
     if n:
-        parts.append(f"В локальном сравнении без AA у Rivet {version} **{r['binary_passed']} из {n}** решений, "
-                     f"у FreeHand — **{f['binary_passed']} из {n}**. [Результаты по восьми наборам](docs/images/benchmark-details.png)")
+        parts.append(f"В локальном сравнении без AA Rivet {version} решил **{r['binary_passed']} из {n}**, "
+                     f"FreeHand — **{f['binary_passed']} из {n}**.")
+        parts.append(MATRIX)
     return '\n\n'.join(parts)
 
 

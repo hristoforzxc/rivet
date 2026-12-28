@@ -49,6 +49,7 @@ class PublishedReports(unittest.TestCase):
         headline = docs.headline(panel, r)
         self.assertIn('Промежуточный', headline)
         self.assertIn(docs.PREVIEW, headline)
+        self.assertEqual(headline.count(docs.MATRIX), 1)
         self.assertNotIn(docs.OVERVIEW, headline)
         self.assertNotIn('×', headline)
         self.assertIn('Terminal-Bench', headline)

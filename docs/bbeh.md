@@ -37,9 +37,9 @@ py -3.12 -B -X utf8 -m tools.local_report --fetch-and-replay
 При наличии локальной копии укажите каталог с `bbeh.json` и `bbeh-evaluate.py.txt` вместо скачивания.
 
 ~~~powershell
-py -3.12 -B -X utf8 -m tools.local_report --replay ..ivet-datapublic-sources
+py -3.12 -B -X utf8 -m tools.local_report --replay ../rivet-data/public-sources
 ~~~
 
-Для новой отрисовки используйте `--render --dest ..ivet-charts` с [Chrome и Playwright](reproduce.md#проверить-опубликованные-числа). В [метаданных изображения](images/local-source.json) сохранены хеши результатов, исходной разметки со шрифтами и PNG.
+Для новой отрисовки используйте `--render --dest ../rivet-charts` с [Chrome и Playwright](reproduce.md#проверить-опубликованные-числа). В [метаданных изображения](images/local-source.json) сохранены хеши результатов, исходной разметки со шрифтами и PNG.
 
 [Сравнение харнессов](../BENCHMARKS.md) · [Планы испытаний 0.15.0](studies.md) · [Проверки алгоритмов](diagnostics.md)

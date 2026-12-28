@@ -167,8 +167,9 @@ It must handle every example in the request. Return plain Python literal values,
 cases() yields 1-24 NEW small legal argument tuples, e.g. yield ([3, 1], 2) or yield ('aba',).
 Vary one constraint at a time. Exercise ties, overlapping choices and boundary transitions where
 allowed. For inexpensive references, also define valid_case with the same parameters returning
-True only for legal inputs. Rivet can then test up to 96 cases by varying integers, lengths,
-duplicates and order. Omit valid_case if legality is unclear or the reference is costly.
+True only for legal inputs. Check related lengths, dimensions and invariants. Rivet can then
+test up to 96 cases by varying sizes, values, duplicates, order and matrix cells.
+Omit valid_case if legality is unclear or the reference is costly.
 Keep inputs and results small. Do not inspect files, contact the network or install
 anything. If execution is excluded or an independent calculation is impractical, reply SKIP."""
 

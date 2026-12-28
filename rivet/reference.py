@@ -141,13 +141,72 @@ def _edits(value):
                 for x in _edits(value[i]):
                     yield prefix + type(value)([x]) + suffix
 
+def _take(seq, ids):
+    if type(seq) is str:
+        return ''.join(seq[i] for i in ids)
+    return type(seq)(_copy.deepcopy(seq[i]) for i in ids)
+
+def _shapes(args):
+    # Equal lengths suggest a relationship. Only the supplied domain validator
+    # decides whether the counts, parallel sequences and rows really belong together.
+    sizes = {}
+    for i, seq in enumerate(args):
+        if type(seq) not in (str, list, tuple) or not 1 <= len(seq) <= 16:
+            continue
+        sizes.setdefault(len(seq), []).append((i, False))
+        if (type(seq) is not str and type(seq[0]) in (str, list, tuple) and 1 <= len(seq[0]) <= 16
+                and all(type(row) is type(seq[0]) and len(row) == len(seq[0]) for row in seq)):
+            sizes.setdefault(len(seq[0]), []).append((i, True))
+    for n, axes in sizes.items():
+        counts = [i for i, x in enumerate(args) if type(x) is int and x == n]
+        if not counts and len(axes) == 1 and not axes[0][1]:
+            continue
+        indices = tuple(range(n))
+        groups = [axes] + ([[axis] for axis in axes] if len(axes) > 1 else [])
+        updates = [counts] + ([[i] for i in counts] if len(counts) > 1 else [])
+        for ids in dict.fromkeys(((0,), (n-1,), indices[1:], indices + (n-1,), (), indices[::-1], indices[:-1])):
+            if ids == indices:
+                continue
+            for group in groups:
+                new = list(args)
+                for i, columns in group:
+                    seq = new[i]
+                    new[i] = type(seq)(_take(row, ids) for row in seq) if columns else _take(seq, ids)
+                if counts and len(ids) != n:
+                    for changed in updates:
+                        sized = new.copy()
+                        for i in changed:
+                            sized[i] = len(ids)
+                        yield tuple(sized)
+                yield tuple(new)
+
+def _cells(seq):
+    if type(seq) not in (list, tuple) or not 1 <= len(seq) <= 16:
+        return
+    # Visit both ends before spending the budget on interior cells.
+    cells = []
+    for i in dict.fromkeys([0, len(seq)-1, *range(len(seq))]):
+        row = seq[i]
+        if type(row) in (list, tuple) and 1 <= len(row) <= 16:
+            for j in dict.fromkeys([0, len(row)-1, *range(len(row))]):
+                if type(row[j]) is int and abs(row[j]) <= 10 ** 9:
+                    cells.append((i, j))
+    for values in zip(*(_edits(seq[i][j]) for i, j in cells), strict=True):
+        for (i, j), item in zip(cells, values, strict=True):
+            row = seq[i]
+            edited = row[:j] + type(row)([item]) + row[j+1:]
+            yield seq[:i] + type(seq)([edited]) + seq[i+1:]
+
+def _single(args, i, edits):
+    for item in edits:
+        yield args[:i] + (item,) + args[i+1:]
+
 def _neighbors(args):
-    # Rotate among parameters so one list cannot monopolize the search.
-    generators = [_edits(a) for a in args]
+    # Rotate among parameters and dimensions so one list cannot monopolize the search.
+    generators = [_single(args, i, change(a)) for change in (_edits, _cells) for i, a in enumerate(args)]
+    generators.append(_shapes(args))
     for edits in _it.zip_longest(*generators, fillvalue=_missing):
-        for i, item in enumerate(edits):
-            if item is not _missing:
-                yield args[:i] + (item,) + args[i+1:]
+        yield from (item for item in edits if item is not _missing)
 
 def _legal(valid, args, kwargs):
     try:

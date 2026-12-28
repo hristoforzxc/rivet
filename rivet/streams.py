@@ -88,8 +88,54 @@ def _lines(text):
     return [s.rstrip() for s in text.splitlines()]
 
 
-def _alternatives(data):
-    """Suggest only small, numeric edits. The independent checker decides legality."""
+def _resized(data):
+    """Propose numeric inputs that preserve a leading count or matrix dimensions."""
+    rows = [line.split() for line in data.splitlines()]
+    if (not 1 <= len(rows) <= 34 or any(not 1 <= len(row) <= 33 for row in rows)
+            or any(not re.fullmatch(r'-?[0-9]{1,9}', word) for row in rows for word in row)):
+        return
+    # Also consider a single test case following a line with the test count.
+    for offset in ([1, 0] if len(rows) >= 2 and rows[0] == ['1'] else [0]):
+        head, *body = rows[offset:]
+        n = int(head[0])
+        if not 1 <= n <= 32:
+            continue
+
+        def encoded(lines):
+            return ''.join(' '.join(row) + '\n' for row in rows[:offset] + lines)
+
+        def sizes(items):
+            yield items[:1]
+            yield items + items[-1:]
+            yield items[1:]
+            yield items[-1:]
+            yield items[:-1]
+
+        if not body and len(head) == n + 1:
+            for values in sizes(head[1:]):
+                yield encoded([[str(len(values)), *values]])
+            continue
+        if not body or len(head) > 3:
+            continue
+        # Counts can refer to rows, columns, or a pair of rectangular dimensions.
+        counted_rows = len(body) == n
+        width = len(body[0])
+        rectangular = all(len(row) == width for row in body)
+        columns = []
+        if rectangular and counted_rows and len(head) >= 2 and int(head[1]) == width:
+            columns.append(1)
+        if rectangular and width == n:
+            columns.append(0)
+        for lines, indices in zip(sizes(body), sizes(list(range(width))), strict=True):
+            if counted_rows:
+                yield encoded([[str(len(lines)), *head[1:]], *lines])
+            for col in columns:
+                updated = head.copy()
+                updated[col] = str(len(indices))
+                yield encoded([updated] + [[row[i] for i in indices] for row in body])
+
+
+def _numeric_edits(data):
     lines = data.split('\n')
     for i in reversed(range(len(lines))):
         tokens = lines[i].split()
@@ -107,6 +153,12 @@ def _alternatives(data):
             value = int(token)
             for replacement in (0, 1, -1, value - 1, value + 1, -value):
                 yield changed(tokens[:j] + [str(replacement)] + tokens[j+1:])
+
+
+def _alternatives(data):
+    """Mix structural and scalar proposals. The independent checker decides legality."""
+    for variants in zip_longest(_resized(data), _numeric_edits(data)):
+        yield from (v for v in variants if v is not None)
 
 
 def _proposals(seeds, known):

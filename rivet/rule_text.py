@@ -6,6 +6,7 @@ import re
 
 from .calculation import Calculation, checkpoint
 from .conversion import unit_scale
+from .quantities import category
 from .rulebook import Fact, Rule, resolve
 
 
@@ -90,7 +91,7 @@ def _sentence(text, names, default=None):
 
 # Different surface forms map to the same two strings: antecedent(s), conclusion.
 _IMPLICATIONS = tuple(map(re.compile, (
-    r'if (.+?),? then (.+)',
+    r'if (.+?),? then(?:, (?:inevitably|necessarily|therefore),)? (.+)',
     r'from observing that (.+?), one can conclude (?:the following: |that )(.+)',
     r'there exists an? (?:animal|person|object) which (.+?)\? then,? (.+)',
     r'if you are positive that (?:you saw )?(.+?), you can be certain that (.+)',
@@ -102,7 +103,7 @@ _VARIABLE = re.compile(r'^(?:an? (?:animal|person|object)|one (?:animal|person|o
                        r'one of the (?:animals|people|objects)|something|someone|anyone) ')
 _ANY = re.compile(r'^(?:at least one (?:animal|person|object)|there is evidence that one '
                   r'(?:animal|person|object), no matter which one,) ')
-_AND = re.compile(r' (?:and(?: also(?: at the same time)?)?|but) (?:it |2\) |secondly )?')
+_AND = re.compile(r' (?:and(?: also(?: at the same time)?| additionally)?|but) (?:it |2\) |secondly )?')
 
 
 def _parts(line):
@@ -115,7 +116,7 @@ def _parts(line):
             raise ValueError('Ambiguous pronoun')
         return 'the ' + match[2] + ' ' + match[3], match[1]
     if match := re.fullmatch(r'for the (.+?), if (?:the belief is that |you have two pieces of evidence 1\) )'
-                             r'(.+?), then you can add (.+) to your conclusions', line):
+                             r'(.+?), then you can add (?:that )?(.+) to your conclusions', line):
         return match[2], match[3].strip('"')
     if match := re.fullmatch(r'in order to conclude that (.+?), two pieces of evidence are required: firstly (.+)', line):
         return match[2], match[1]
@@ -222,11 +223,25 @@ def _only(facts, who, pattern):
     return hits[0] if len(hits) == 1 else None
 
 
-def _months(raw):
-    if raw and (match := re.fullmatch(r'(\w+)( and a half)? (year|month)s?', raw)):
+def _age(raw):
+    """Keep elapsed days and calendar months on separate axes."""
+    if raw and (match := re.fullmatch(r'(\w+)( and a half)? (year|month|week|day)s?', raw)):
         value = _number(match[1])
         if value is not None:
-            return (value + (0.5 if match[2] else 0)) * (12 if match[3] == 'year' else 1)
+            n = value + (0.5 if match[2] else 0)
+            if match[3] in ('year', 'month'):
+                return 'month', n * (12 if match[3] == 'year' else 1)
+            return 'day', n * (7 if match[3] == 'week' else 1)
+    return None
+
+
+def _compare_age(actual, target, relation):
+    if actual[0] == target[0]:
+        return actual[1] > target[1] if relation == 'more' else actual[1] < target[1]
+    days, months = (actual[1], target[1]) if actual[0] == 'day' else (target[1], actual[1])
+    if days < 28 * months or days > 31 * months:
+        older = (days > 31 * months) == (actual[0] == 'day')
+        return older == (relation == 'more')
     return None
 
 
@@ -363,16 +378,16 @@ def _compare_bounds(bounds, who, predicate):
 
 
 def _comparison(facts, item, bounds):
-    """Evaluate only explicit measurements. Leave world knowledge and fuzzy dates to the model."""
+    """Evaluate comparisons without rounding uncertain dates to a fixed month length."""
     who, predicate = item.subject, item.predicate
     if (decision := _compare_bounds(bounds, who, predicate)) is not None:
         return decision
     if m := re.fullmatch(r'be (more|less) than (.+) old', predicate):
         ages = [_only(facts, who, pattern) for pattern in (r'be (.+) old', r'was born (.+) ago')]
-        ages = {_months(age) for age in ages if age}
-        target = _months(m[2])
+        ages = {_age(age) for age in ages if age}
+        target = _age(m[2])
         if target is not None and len(ages) == 1 and None not in ages:
-            return ages.pop() > target if m[1] == 'more' else ages.pop() < target
+            return _compare_age(ages.pop(), target, m[1])
     side = r'\d{1,6}(?:\.\d{1,6})?'
     if m := re.fullmatch(rf'have a (\w+) that fits in a ({side}(?: x {side}){{1,2}}) inches box', predicate):
         return _fits(facts, who, m[1], m[2])
@@ -400,6 +415,51 @@ def _comparison(facts, item, bounds):
     return None
 
 
+_OCCUPATIONS = {
+    'education': ('teacher', 'schoolteacher', 'teaching assistant', 'teacher assistant', 'math teacher',
+                  'elementary school teacher', 'high school teacher', 'school principal', 'university professor'),
+    'agriculture': ('farmer', 'farm worker', 'agricultural worker', 'dairy farmer', 'agronomist'),
+    'healthcare': ('doctor', 'physician', 'surgeon', 'nurse', 'pediatrician', 'dentist', 'physiotherapist'),
+    'computer science and engineering': ('software engineer', 'software developer', 'programmer',
+                                         'computer engineer', 'computer scientist', 'web developer'),
+}
+_SECTOR = {name: sector for sector, names in _OCCUPATIONS.items() for name in names}
+_GREENS = {'arugula', 'chard', 'kale', 'spinach', 'lettuce', 'romaine lettuce', 'watercress', 'bok choy',
+           'swiss chard', 'collard greens', 'mustard greens', 'baby spinach'}
+_GROUPS = {'musical instruments': 'a musical instrument', 'fruits': 'a fruit', 'cars': 'a car',
+           'animals/insects': 'an animal', 'mobiles': 'a phone'}
+
+
+def _generalize(predicate):
+    """One-way implications from positive assertions, never their converses."""
+    if role := re.fullmatch(r'be an? ([a-z ]{2,48})', predicate):
+        if field := _SECTOR.get(role[1]):
+            yield 'work in ' + field
+    elif item := re.fullmatch(r'have (?:an?|some) ([a-z -]{2,48})', predicate):
+        noun = item[1]
+        if noun in _GREENS:
+            yield 'have a leafy green vegetable'
+        # A bare noun is sufficient here. A modifier can change the meaning
+        # entirely (a picture of a violin, a toy piano, a stuffed animal).
+        if ' ' not in noun and noun not in {'date', 'seal', 'organ', 'keyboard', 'horn', 'mouse', 'bat'}:
+            if kind := category(noun):
+                yield 'have ' + _GROUPS[kind]
+    elif action := re.fullmatch(r'assassinated (the [a-z -]{1,48})', predicate):
+        yield 'killed ' + action[1]
+    elif re.fullmatch(r'reduced (?:his|her|their) work hours recently', predicate):
+        yield 'work fewer hours than before'
+
+
+def _general_facts(facts, rules, question):
+    wanted = {premise.predicate for rule in rules for premise in rule.requires} | {question.predicate}
+    extra = set()
+    for fact in facts:
+        checkpoint()
+        if fact.positive:
+            extra.update(Fact(fact.subject, implied) for implied in _generalize(fact.predicate) if implied in wanted)
+    return extra
+
+
 def _missing_quantity(facts, heads, item):
     """Absence blocks a proof of either sign. Never infer a zero count from silence."""
     if result := _measure(item.predicate):
@@ -407,6 +467,8 @@ def _missing_quantity(facts, heads, item):
             return False
         noun = result[0][1]
     elif m := re.fullmatch(r'have a (\w+) that fits in a [\d. x]+ inches box', item.predicate):
+        noun = m[1]
+    elif m := re.fullmatch(r'have a (\w+) (?:whose color .+|with a primary color)', item.predicate):
         noun = m[1]
     else:
         return False
@@ -419,6 +481,7 @@ def _missing_quantity(facts, heads, item):
 def _leaves(facts, rules, question, *, require_support=False):
     """Separate measurements and unresolved contextual premises from ordinary play actions."""
     external = {}
+    facts.update(_general_facts(facts, rules, question))
     bounds = _observations(facts)
     heads = {c.conclusion.predicate for c in rules}
     measurements = set()

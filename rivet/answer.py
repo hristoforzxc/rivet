@@ -230,15 +230,16 @@ def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False
             skill = 'calculate'
         elif local and automatic and skill in (None, 'constrained-writing', 'recall'):
             skill = 'trace-state'
-    if local_first and (direct := calculation.direct_result(task, rules, local)):
+    candidate = calculation.prediction(local) if local_first else None
+    if candidate and (direct := calculation.direct_result(task, rules, candidate)):
         if cancel is not None and cancel.is_set():
             raise Failure('cancelled', 'cancelled')
         if deadline <= monotonic():
             raise Failure('timeout', 'deadline')
-        emit({'kind': 'local_answer', 'method': local.method})
+        emit({'kind': 'local_answer', 'method': candidate.method})
         return dict(answer=direct, skill=skill, model=None, format_warnings=[],
                     usage=dict(calls=0, input_tokens=0, output_tokens=0, computations=0, local_checks=1),
-                    calculation=dict(method=local.method, facts=local.facts))
+                    calculation=dict(method=candidate.method, facts=candidate.facts))
     # A local answer needs neither the project editor nor its response parser.
     from .agent import _response_items, _refused
 

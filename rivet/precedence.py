@@ -39,6 +39,17 @@ class Order:
                 unresolved.append((a,b))
         return None, unresolved
 
+    def independent_chains(self):
+        """A grammar of separate sequences must order every pair within each component."""
+        neighbours = {x: {x, *later} for x, later in self.later.items()}
+        for x, later in self.later.items():
+            for y in later:
+                neighbours[y].add(x)
+        if any(len(group) < 2 or any(neighbours[x] != group for x in group) for group in neighbours.values()):
+            return ()
+        return tuple(sorted({tuple(sorted(group, key=lambda x: -len(self.later[x])))
+                             for group in neighbours.values()}))
+
     def extensions(self, *, elements=(), require=()):
         """Count consistent total orders, optionally imposing another subsequence.
 
@@ -127,6 +138,25 @@ def _phrase(text):
     return tuple(_CATEGORY[word] for word in words[:-n])
 
 
+def _induction(text, evidence, categories, yes, counts):
+    """Compare a minimal grammar with a mixture over complete orders for an inductive task.
+
+    Selecting one answer under the two models is a prediction, not a proof that
+    other completions are impossible. The strict calculator never returns it.
+    """
+    if (not yes or not categories <= evidence.later.keys() or len(evidence.independent_chains()) < 2
+            or 2 * counts[tuple(yes)] <= counts.total()):
+        return None
+    if not re.search(r'\b(?:variant of (?:the )?\w+|infer (?:the )?(?:grammar|adjective order)|'
+                     r'learn (?:the )?(?:grammar|order)|invented language)\b', text, re.I):
+        return None
+    if (not re.search(r'\b(?:select|choose|identify|mark) all\b', text, re.I)
+            or re.search(r'\b(?:could|might|possibly|possible|can|any|some|assume|prove|must follow|'
+                         r'guaranteed|always|necessarily|total order|fixed order|single order)\b', text, re.I)):
+        return None
+    return ''.join(yes)
+
+
 def adjectives(text):
     if 'adjective order' not in text or 'correct adjective order:' not in text:
         return None
@@ -178,11 +208,15 @@ def adjectives(text):
             facts['supported_concatenation'] = ''.join(yes)
             facts['scope'] = 'only choices guaranteed by the examples, other choices remain possible'
         if uncertain and value is None and (counts := evidence.answer_counts(orders)):
-            # A uniform weighting is an assumption, never a proof. Include the
-            # counts without turning a likely completion into a local answer.
             if len(counts) <= 12:
                 facts['total_orders_by_answer_set'] = {
                     ''.join(labels) or fallback or '(empty)': counts[labels] for labels in sorted(counts)}
                 facts['interpretation'] = ('Each compatible total order counted once. Prefer entailed choices '
                                            'when asked what follows. A possible order alone is not proof.')
+                directions = text.partition('correct adjective order:')[0] + '\n' + re.sub(
+                    r'(?m)^\([A-Z]\) .+$', '', query)
+                if predicted := _induction(directions, evidence, categories, yes, counts):
+                    facts['inductive_prediction'] = predicted
+                    facts['assumption'] = ('Separate adjective sequences have no supported cross-order. '
+                                           'The same selection is a majority under uniform full orders.')
     return Calculation('inferred adjective category precedence', facts, value)

@@ -57,6 +57,14 @@ _EXPLANATION = re.compile(r'\b(?:explain|explanation|justify|rationale|show (?:y
                           r'xml|latex|in words|объясн\w*|поясн\w*|обосну\w*|пошагов\w*|словами)\b', re.I)
 
 
+def prediction(item):
+    """Separate an inductive answer for local-first routing from a strict computation."""
+    if item and item.value is None and item.method == 'inferred adjective category precedence':
+        if result := item.facts.get('inductive_prediction'):
+            return Calculation('adjective grammar induction', item.facts, result)
+    return item
+
+
 def direct_result(task, request, item):
     """Accept only a complete computation that also satisfies the short-answer contract."""
     from . import constraints

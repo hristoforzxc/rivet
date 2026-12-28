@@ -218,12 +218,14 @@ def drawing(text):
         legend[key] = name
     if not legend:
         return None
-    choices = {}
+    choices, fallback = {}, None
     for label, body in re.findall(r'(?m)^\(([A-Z])\) (.+)$', tail):
-        if label in choices:
+        if label in choices or label == fallback:
             return None
         if body.strip() == 'none of the above':
-            choices[label] = set()
+            if fallback is not None:
+                return None
+            fallback = label
             continue
         keys = re.split(r', (?:and )?| and ', body.strip().removeprefix('only '))
         if len(keys) != len(set(keys)) or not set(keys) <= legend.keys():
@@ -236,12 +238,28 @@ def drawing(text):
         matches = ['(' + label + ')' for label, keys in choices.items() if keys == found]
         return counts, sorted(found, key=int), matches
 
-    counts, labels, matches = resolve(False)
-    facts = {'counts': counts, 'matched_labels': labels, 'junctions': 'endpoints and crossings'}
+    separate_only = re.search(r'\b(?:join only (?:at )?(?:shared )?endpoints|ignore (?:line )?crossings)\b', text, re.I)
+    join_all = re.search(r'\b(?:treat|count) (?:all )?(?:line )?crossings as (?:junctions|vertices)\b', text, re.I)
+    if ((separate_only and join_all) or
+            re.search(r"\b(?:never|not|don't|cannot|may|might|could) (?:join|treat|count|ignore)\b", text, re.I)):
+        return None
+    counts, labels, matches = resolve(bool(separate_only))
+    facts = {'counts': counts, 'matched_labels': labels,
+             'junctions': 'shared endpoints only' if separate_only else 'endpoints and crossings'}
     # In wire diagrams and layered artwork a line crossing need not be a join. If
     # the face interpretation has no matching option, report this ambiguity.
-    if not matches and choices:
+    if not matches and choices and not (separate_only or join_all):
         _, separate, alternatives = resolve(True)
         if labels != separate:
             facts['joining_only_shared_endpoints'] = {'matched_labels': separate, 'options': alternatives}
+            # In a closed choice list without a catch-all, the options can
+            # disambiguate two conventions, but cannot prove which one was meant.
+            if (not fallback and len(alternatives) == 1 and
+                    not re.search(r'\b(?:junctions?|crossings?|intersections?|endpoints?|vertices)\b', text, re.I)):
+                facts.update(inductive_prediction=alternatives[0],
+                             assumption='One listed option is correct. Only joining shared endpoints matches a choice.')
+        if fallback and not alternatives:
+            matches = ['(' + fallback + ')']
+    elif not matches and choices and fallback:
+        matches = ['(' + fallback + ')']
     return Calculation('undivided closed SVG polygons', facts, matches[0] if len(matches) == 1 else None)

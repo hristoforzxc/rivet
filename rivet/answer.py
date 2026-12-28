@@ -230,8 +230,8 @@ def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False
             skill = 'calculate'
         elif local and automatic and skill in (None, 'constrained-writing', 'recall'):
             skill = 'trace-state'
-    candidate = calculation.prediction(local) if local_first else None
-    if candidate and (direct := calculation.direct_result(task, rules, candidate)):
+    if local_first and local and (direct := calculation.direct_result(task, rules, local)):
+        candidate = calculation.prediction(local)
         if cancel is not None and cancel.is_set():
             raise Failure('cancelled', 'cancelled')
         if deadline <= monotonic():

@@ -3,7 +3,7 @@
 from random import Random
 from unittest import TestCase
 
-from rivet import answer, calculation
+from rivet import answer, calculation, constraints
 from rivet.precedence import Order
 from tools.reasoning_route import Disconnected, NeedsModel
 
@@ -35,6 +35,7 @@ class GrammarInduction(TestCase):
             text = grammar(rows, choices)
             strict = calculation.for_prompt(text)
             self.assertIsNone(strict.value)
+            self.assertEqual(calculation.direct_result(text, constraints.directives(text), strict), labels)
             self.assertEqual(strict.facts['compatible_total_orders'], 20)
             self.assertEqual(strict.facts['total_orders_by_answer_set'][labels], 19)
             result = answer.answer(text, local_first=True, client=Disconnected())
@@ -53,5 +54,7 @@ class GrammarInduction(TestCase):
                          grammar(pairs, options, 'Assume a total order. Choose all with correct adjective order.'),
                          grammar(pairs, options).replace('an invented language', 'the set below'),
                          grammar(pairs, options) + ' Explain your reasoning.']:
+            self.assertIsNone(calculation.direct_result(question, constraints.directives(question),
+                                                        calculation.for_prompt(question)))
             with self.subTest(question=question), self.assertRaises(NeedsModel):
                 answer.answer(question, local_first=True, client=Disconnected())

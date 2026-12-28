@@ -4,7 +4,8 @@ from collections import deque
 from random import Random
 from unittest import TestCase
 
-from rivet import calculation, tables
+from rivet import calculation, constraints, tables
+from tools.reasoning_route import NeedsModel, route
 
 
 class MatrixRepair(TestCase):
@@ -63,3 +64,29 @@ class RingWalk(TestCase):
         self.assertIsNone(calculation.inspect(line.replace('Initially', 'The ring changes after each step. Initially')
                                               + self.suffix))
         self.assertIsNone(calculation.inspect(line.replace('by 6', 'by 5') + '. What will you find?').value)
+
+
+class CrossingConventions(TestCase):
+    query = ('SVG path element: M 0 0 L 3 0 L 3 3 L 0 3 Z M -1 1 L 4 1 . Select the shapes:\n'
+             '1. square\n2. rectangle that is not a square\n3. right triangle\n(A) only 1\n(B) only 3')
+
+    def test_choice_helps_predict_but_does_not_prove_a_convention(self):
+        q = self.query + '\nGive only the final answer.'
+        item = calculation.for_prompt(q)
+        self.assertIsNone(item.value)
+        self.assertIn('assumption', item.facts)
+        self.assertEqual(route(q), '(A)')
+        self.assertEqual(calculation.direct_result(q, constraints.directives(q), item), route(q))
+        for extra in ['(C) none of the above', '(C) only 1', 'Consider intersections carefully.',
+                      'Do not ignore crossings.', 'Ignore crossings. Count crossings as vertices.',
+                      'Explain your choice.']:
+            with self.subTest(extra=extra), self.assertRaises(NeedsModel):
+                route(self.query + '\n' + extra + '\nGive only the final answer.')
+
+    def test_explicit_junction_instructions_and_exhausted_choices(self):
+        q = self.query + '\n(C) none of the above'
+        for instruction, expected in [('Join only at shared endpoints.', '(A)'),
+                                      ('Count all crossings as vertices.', '(C)')]:
+            self.assertEqual(calculation.inspect(q + '\n' + instruction).value, expected)
+        self.assertEqual(calculation.inspect(q.replace('only 1', '1 and 3')).value, '(C)')
+        self.assertIsNone(calculation.inspect(q + '\n(D) none of the above'))

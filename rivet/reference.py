@@ -10,7 +10,7 @@ import tempfile
 from time import monotonic
 import warnings
 
-from . import evidence
+from . import evidence, scaling
 from .workspace import Workspace
 
 
@@ -93,7 +93,7 @@ def predict(subject, code, timeout):
 
 
 def _run(subject, preamble, capacity, timeout):
-    source = preamble + f'_max_expanded = {capacity}\n' + _RUNNER
+    source = preamble + f'_max_expanded = {capacity}\n_periods = {scaling.PERIODS!r}\n' + _RUNNER
     with tempfile.TemporaryDirectory(prefix='rivet-reference-') as tmp:
         response = Workspace(Path(tmp)).check(source, timeout=timeout, verify=True)
     if not response['ok']:
@@ -201,10 +201,23 @@ def _single(args, i, edits):
     for item in edits:
         yield args[:i] + (item,) + args[i+1:]
 
+def _strings(args):
+    slots = [i for i, x in enumerate(args) if type(x) is str and 1 <= len(x) <= 16]
+    if len(slots) != 2:
+        return
+    i, j = slots
+    letters = tuple(dict.fromkeys(args[i] + args[j]))
+    for a, b in _periods:
+        if len(letters) == 1 and '1' in a + b:
+            continue
+        row = list(args)
+        row[i], row[j] = (''.join(letters[int(k)] for k in pattern) for pattern in (a, b))
+        yield tuple(row)
+
 def _neighbors(args):
     # Rotate among parameters and dimensions so one list cannot monopolize the search.
     generators = [_single(args, i, change(a)) for change in (_edits, _cells) for i, a in enumerate(args)]
-    generators.append(_shapes(args))
+    generators.extend((_shapes(args), _strings(args)))
     for edits in _it.zip_longest(*generators, fillvalue=_missing):
         yield from (item for item in edits if item is not _missing)
 

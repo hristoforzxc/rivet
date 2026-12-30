@@ -6,6 +6,13 @@ import re
 from . import evidence
 
 
+# Abstract symbols, instantiated only with the reviewer's own input alphabet.
+# A validator still decides whether an instantiation belongs to the domain.
+_PAIRS = (('000000', '000'), ('0101010', '010'), ('000000', '001'),
+          ('000001', '001'), ('0101001', '0101'), ('0101', '0101'))
+PERIODS = tuple(dict.fromkeys(order for pair in _PAIRS for order in (pair, pair[::-1])))
+
+
 # A large bound is only a reason to ask about scale. It might bound a value
 # instead of a length, and loops can terminate early or be amortized.
 _BOUND = re.compile(
@@ -85,7 +92,26 @@ def _short_slice(lo, hi):
     return False
 
 
-def _repeated(node):
+def _overlap_cursor(node):
+    """Recognize a search position updated from the preceding hit, not just any start offset."""
+    if isinstance(node, ast.Assign) and len(node.targets) == 1:
+        target = node.targets[0]
+    elif isinstance(node, (ast.NamedExpr, ast.AnnAssign)):
+        target = node.target
+    else:
+        return None
+    call = node.value
+    if not (isinstance(target, ast.Name) and isinstance(call, ast.Call) and len(call.args) == 2
+            and isinstance(call.func, ast.Attribute) and call.func.attr in ('find', 'index')
+            and isinstance(call.args[0], ast.Name)):
+        return None
+    start = call.args[1]
+    if (isinstance(start, ast.BinOp) and isinstance(start.op, ast.Add) and _constant(start.right, 1)
+            and isinstance(start.left, ast.Name) and start.left.id == target.id):
+        return call
+
+
+def _repeated(node, *, advances_one=False):
     if isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Load) and isinstance(node.slice, ast.Slice):
         lo, hi = node.slice.lower, node.slice.upper
         if not _short_slice(lo, hi):
@@ -100,6 +126,10 @@ def _repeated(node):
         return None
     fn, args = node.func, node.args
     if isinstance(fn, ast.Attribute):
+        if advances_one:
+            return ('If legal, search a run of 2m identical symbols for m copies. Advancing by one gives '
+                    'm+1 overlapping matches spanning m(m+1) symbols with repeats. Can a prefix table '
+                    'or another single pass avoid rescanning the pattern?')
         if fn.attr in ('count', 'index', 'rindex') and len(args) == 1 and isinstance(fn.value, (ast.Name, ast.Attribute)):
             return 'Can each count or index lookup scan the whole sequence? Consider indexing values once.'
         if (fn.attr in ('find', 'index', 'rfind', 'rindex') and len(args) >= 2
@@ -124,13 +154,16 @@ def questions(source):
     except (ValueError, SyntaxError, RecursionError, OverflowError):
         return []
     seen = set()
+    cursors = set()
     hints = []
     pending = [(root, False)]
     for _ in range(20_000):
         if not pending or len(hints) == 3:
             break
         node, loop = pending.pop()
-        question = _STORAGE if _table(node) else _repeated(node) if loop else None
+        if loop and (cursor := _overlap_cursor(node)):
+            cursors.add(cursor)
+        question = _STORAGE if _table(node) else _repeated(node, advances_one=node in cursors) if loop else None
         if question and question not in seen:
             hints.append(dict(line=node.lineno, question=question))
             seen.add(question)

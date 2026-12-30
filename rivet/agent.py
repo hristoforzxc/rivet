@@ -168,7 +168,7 @@ cases() yields 1-24 NEW small legal argument tuples, e.g. yield ([3, 1], 2) or y
 Vary one constraint at a time. Exercise ties, overlapping choices and boundary transitions where
 allowed. For inexpensive references, also define valid_case with the same parameters returning
 True only for legal inputs. Check related lengths, dimensions and invariants. Rivet can then
-test up to 96 cases by varying sizes, values, duplicates, order and matrix cells.
+test up to 96 cases by varying sizes, values, duplicates, overlapping substrings, order and matrix cells.
 Omit valid_case if legality is unclear or the reference is costly.
 Keep inputs and results small. Do not inspect files, contact the network or install
 anything. If execution is excluded or an independent calculation is impractical, reply SKIP."""
@@ -189,10 +189,10 @@ likely optimized solution, such as enumerating every legal choice. Check all exa
 If exhaustive search is too costly for a large sample, start code with '# max_input_tokens: K'
 where K is an integer bound on whitespace-separated fields. At least two public samples and
 all new inputs must fit. Supply a few NEW stdin strings in inputs, including a boundary and a case
-where plausible algorithms disagree. Include any required sizes or case counts. For numeric
-input, optionally define valid_input(data) returning True only for a complete legal input,
+where plausible algorithms disagree. Include any required sizes or case counts. For numeric or
+string input, optionally define valid_input(data) returning True only for a complete legal input,
 including counts, distinctness and ranges. Rivet can fill unused slots by varying values,
-dimensions and edge lists. For graphs check vertex numbering and all structural restrictions.
+dimensions, periodic strings and edge lists. For graphs check vertex numbering and all structural restrictions.
 Omit the validator if unsure about the constraints. Do not guess
 expected answers, inspect files, read stdin, print, use the network or install packages. If an
 independent calculation is impractical or execution is excluded, reply SKIP."""

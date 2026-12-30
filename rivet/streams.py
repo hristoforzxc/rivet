@@ -8,7 +8,7 @@ import re
 import tempfile
 from time import monotonic
 
-from . import evidence
+from . import evidence, scaling
 from .workspace import Workspace
 
 
@@ -223,9 +223,33 @@ def _edge_lists(data):
         yield encode(n, [])
 
 
+def _strings(data):
+    """Try a pair of words, optionally preceded by their lengths and a single-case count."""
+    rows = data.splitlines()
+    if not 1 <= len(rows) <= 4:
+        return
+    single = len(rows[-1].split()) == 2
+    words = rows[-1].split() if single else [x.strip() for x in rows[-2:]]
+    if len(words) != 2 or not all(1 <= len(x) <= 32 and x.isalpha() for x in words):
+        return
+    head = rows[:-1 if single else -2]
+    count = bool(head and head[0].split() == ['1'])
+    if count:
+        head = head[1:]
+    if head and (len(head) != 1 or head[0].split() != [str(len(word)) for word in words]):
+        return
+    letters = tuple(dict.fromkeys(''.join(words)))
+    for a, b in scaling.PERIODS:
+        if len(letters) == 1 and '1' in a + b:
+            continue
+        left, right = (''.join(letters[int(k)] for k in pattern) for pattern in (a, b))
+        prefix = ('1\n' if count else '') + (f'{len(left)} {len(right)}\n' if head else '')
+        yield prefix + left + (' ' if single else '\n') + right + '\n'
+
+
 def _alternatives(data):
     """Mix structural and scalar proposals. The independent checker decides legality."""
-    for variants in zip_longest(_resized(data), _edge_lists(data), _numeric_edits(data)):
+    for variants in zip_longest(_strings(data), _resized(data), _edge_lists(data), _numeric_edits(data)):
         yield from (v for v in variants if v is not None)
 
 

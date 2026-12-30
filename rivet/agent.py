@@ -13,7 +13,7 @@ from threading import Event
 from time import monotonic
 from typing import Callable
 
-from . import evidence, grids, record_linkage, reference, rewrite_task, scaling, streams, table_preview
+from . import deliverables, evidence, grids, record_linkage, reference, rewrite_task, scaling, streams, table_preview
 from .history import ReadIndex, compact_diff
 from .provider import MODEL, OUTPUT_TOKENS, Client, Failure
 from .workspace import EditMismatch, Workspace
@@ -330,11 +330,11 @@ def _output_mentions(lines):
                 yield line, match
 
 
-def _outputs(workspace, task):
+def _output_descriptions(workspace, task):
     task = evidence.request_text(task)
     if re.search(r"\b(?:(?:do not|don't|never) (?:write|edit|save|create|generate|export|produce)|"
                  r"не (?:пиши|создавай|записывай|сохраняй|генерируй|выгружай)(?:те)?|dry[ -]run|read[ -]only)\b", task, re.I):
-        return ()
+        return {}
     # Only a direct mapping accompanied by a relative-path instruction permits
     # translating a virtual root. Never pass absolute names to the workspace.
     lines = list(_output_lines(task))
@@ -347,11 +347,17 @@ def _outputs(workspace, task):
             if root and path.startswith(root):
                 path = path[len(root):]
             if len(path) <= 240 and not path.startswith('/') and workspace.can_create(path):
-                paths.setdefault(normcase(path), path)
-                if len(paths) == 4:
-                    return tuple(paths.values())
+                key = normcase(path)
+                if key in paths:
+                    paths[key][1].add(line[match.end():].strip())
+                elif len(paths) < 4:
+                    paths[key] = path, {line[match.end():].strip()}
             match = _MORE_OUTPUTS.match(line, match.end())
-    return tuple(paths.values())
+    return {path: next(iter(tails)) if len(tails) == 1 else '' for path, tails in paths.values()}
+
+
+def _outputs(workspace, task):
+    return tuple(_output_descriptions(workspace, task))
 
 
 def _strict_constant(value):
@@ -1866,6 +1872,8 @@ class _Run:
     alternating_play: bool = False
     independent: dict = field(default_factory=dict)
     data_paths: tuple[str, ...] = ()
+    shapes: dict[str, deliverables.Shape] = field(default_factory=dict)
+    output_issues: list[str] = field(default_factory=list)
     grid: grids.Problem | None = None
     rewrite: rewrite_task.Proposal | None = None
     linkage: record_linkage.Proposal | None = None
@@ -2013,8 +2021,8 @@ class _Run:
     @property
     def verification(self):
         self._refresh_grid_fit()
-        if (self.example_mismatch or self.contract_issue or self.failed_outputs or self.suite_failed or self.edit_error
-                or self.revision in self.failures.values()):
+        if (self.example_mismatch or self.contract_issue or self.output_issues or self.failed_outputs
+                or self.suite_failed or self.edit_error or self.revision in self.failures.values()):
             return 'failed'
         fit = self.grid and self.grid.fit
         if fit and fit['exact'] < fit['total']:
@@ -2157,6 +2165,10 @@ class _Run:
             parts.append('The requested module is unchanged and its public examples have not run. '
                          'If a dependency implements the fix, include a direct import of the requested '
                          'module in a focused check. Do not edit an unrelated file to claim success.')
+        if self.output_issues:
+            parts.append('Saved output does not match the request: ' + _json(self.output_issues) +
+                         '. Inspect the saved files and fix the calculation or format. An unrelated check cannot '
+                         'establish completeness. If still unresolved, explain the mismatch.')
         if self.failed_outputs:
             parts.append('These generation attempts failed: ' + _json(sorted(self.failed_outputs)) +
                          '. Regenerate or repair those outputs, or state the remaining failure.')
@@ -3037,6 +3049,10 @@ class _Run:
                 result = self._dispatch(name, args, lookup)
             except (ValueError, OSError, RecursionError) as exc:
                 result = _error(exc)
+            if self.shapes and name in ('edit', 'generate', 'generate_all'):
+                self.output_issues = deliverables.issues(self.workspace, self.shapes)
+                if self.output_issues:
+                    result.update(ok=False, output_issues=self.output_issues)
             if "error" in result:
                 self.event("error", "Не удалось выполнить операцию")
                 if name in ('edit', 'generate', 'generate_all') and not retained:
@@ -3076,9 +3092,12 @@ def solve(workspace, task: str, *, client=None, execute=False, suite=False, expe
     run = _Run(workspace, execute, emit, cancel, monotonic() + seconds, bulk=bool(_BULK_SCOPE.search(task)))
     run.remaining()
     if execute:
-        run.data_paths = _outputs(workspace, task)
+        descriptions = _output_descriptions(workspace, task)
+        run.data_paths = tuple(descriptions)
         if run.data_paths:
             run.grid = grids.detect(workspace, task, run.data_paths)
+            if not run.grid:
+                run.shapes = {p: rule for p, tail in descriptions.items() if (rule := deliverables.parse(p, tail))}
             if run.grid and run.remaining() > 2:
                 run.event('grid_search', 'Сопоставляю правила преобразования с заданными примерами')
                 run.grid.propose(min(1200, int(100 * run.remaining())))
@@ -3283,6 +3302,8 @@ def solve(workspace, task: str, *, client=None, execute=False, suite=False, expe
                 run.event('probe_skipped', 'Независимый пример не запускался')
             continue
         if not calls:
+            if run.shapes:
+                run.output_issues = deliverables.issues(workspace, run.shapes)
             patch_issue = run.patch_issue(starting_draft, None if requested else declaration)
             # Reserve a repair and a final answer inside the original budget.
             if (limit - number >= 2 and run.remaining() > 15 and not _refused(response)
@@ -3298,7 +3319,8 @@ def solve(workspace, task: str, *, client=None, execute=False, suite=False, expe
                 # them once without the reviewer's previous conclusion or old tool rounds.
                 regression = run.review_started and bool(run.current_regressions) and not run.edit_error
                 reconcile = (run.conflicting_checks and run.review_started) or regression
-                if (missing or run.suite_failed or run.contract_issue or run.failed_outputs or run.example_mismatch or
+                if (missing or run.suite_failed or run.contract_issue or run.output_issues
+                        or run.failed_outputs or run.example_mismatch or
                         (execute and (run.revision or run.edit_error and run.passing) and run.verification != 'passed'
                          and (not run.conflicting_checks or reconcile))):
                     recoveries.append((run.revision, run.repair_evidence()))
@@ -3349,6 +3371,8 @@ def solve(workspace, task: str, *, client=None, execute=False, suite=False, expe
                                                    rules=len(fit.rules))
             if run.failed_outputs:
                 result['failed_outputs'] = sorted(run.failed_outputs)
+            if run.output_issues:
+                result['output_issues'] = run.output_issues
             if run.passing or run.failures:
                 result['checks'] = run.check_summary()
             if suite:

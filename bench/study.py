@@ -32,7 +32,7 @@ _CALLS, _SECONDS, _SCORE_SECONDS = 10, 240, 10
 _SCORE_HASH_SEED = 42
 _MAX_FAILURES = 3
 _SOURCES = ('rivet/__init__.py', 'rivet/provider.py', 'rivet/agent.py', 'rivet/workspace.py', 'rivet/preview.py',
-            'rivet/drafts.py', 'rivet/table_preview.py', 'rivet/record_linkage.py',
+            'rivet/drafts.py', 'rivet/deliverables.py', 'rivet/table_preview.py', 'rivet/record_linkage.py',
             'rivet/history.py', 'rivet/reference.py', 'rivet/scaling.py', 'rivet/constraints.py', 'rivet/recall.py',
             'rivet/rewrites.py', 'rivet/rewrite_task.py', 'rivet/answer_groups.py',
             'rivet/evidence.py', 'rivet/streams.py', 'rivet/grids.py', 'rivet/grid_search.py', 'rivet/grid_rules.py',

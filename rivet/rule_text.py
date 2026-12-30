@@ -493,7 +493,7 @@ def _support_pattern(predicate):
     elif m := re.fullmatch(r'purchased (?:an?|the|some) (?:[\w-]+ ){0,6}([\w-]+)', predicate):
         return re.compile(r'\b(?:bought|purchased|paid for|ordered|spent|acquired|bidding|bid for)\b.*\b'
                           + re.escape(m[1]) + r's?\b')
-    elif m := re.fullmatch(r'have a (\w+) (?:that fits in a [\d. x]+ inches box|whose color .+|with a primary color)',
+    elif m := re.fullmatch(r'have an? (\w+) (?:that fits in a [\d. x]+ inches box|whose colou?r .+|with a primary colou?r)',
                            predicate):
         noun = m[1]
     else:
@@ -548,9 +548,14 @@ def _leaves(facts, rules, question, *, require_support=False):
     facts.update(_general_facts(facts, rules, question))
     bounds = _observations(facts)
     conclusions = {c.conclusion for c in rules}
-    heads = {c.predicate for c in conclusions}
+    heads = {(c.subject, c.predicate) for c in conclusions}
     measurements = set()
-    direct = _compare_bounds(bounds, question.subject, question.predicate)
+    # Directly comparable attributes are single valued. Do not generalize
+    # failed existential tests (one oversized item does not rule out another).
+    if _INITIALS.fullmatch(question.predicate) or _WEALTH.fullmatch(question.predicate):
+        direct = _comparison(facts, question, bounds)
+    else:
+        direct = _compare_bounds(bounds, question.subject, question.predicate)
     if direct is not None:
         measurements.add(Fact(question.subject, question.predicate, direct))
     names = {x.subject for x in facts}
@@ -558,7 +563,7 @@ def _leaves(facts, rules, question, *, require_support=False):
     for c in rules:
         for item in c.requires:
             checkpoint()
-            if (item in facts or item.opposite() in facts or item.predicate in heads
+            if (item in facts or item.opposite() in facts
                     or item.predicate.split()[0] not in {'be', 'have', 'work', 'own', 'took', 'created',
                                                        'purchased', 'killed', 'weigh', 'last', 'measure'}):
                 continue
@@ -576,6 +581,10 @@ def _leaves(facts, rules, question, *, require_support=False):
                 continue
             result = _comparison(facts, item, bounds)
             if result is None:
+                # A rule for this owner can supply the premise. A rule about a
+                # different owner cannot erase a missing or measured premise.
+                if (item.subject, item.predicate) in heads or ('*', item.predicate) in heads:
+                    continue
                 if not require_support or not _missing_support(facts, conclusions, item):
                     external.setdefault(item, []).append(c.number)
             elif result == item.positive:

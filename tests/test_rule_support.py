@@ -13,6 +13,24 @@ def infer(start, premise, *, only=False):
 
 
 class Support(TestCase):
+    def test_a_similar_conclusion_does_not_mask_independent_evidence(self):
+        for owner in ('Kim', 'Mira'):
+            other = f'If Mira sings, then {owner} has at least three books'
+            body = prompt('Kim has five books. Mira draws',
+                          [other, 'If Kim has at least three books, then Dana plays'], 'Dana play')
+            self.assertEqual(calculation.inspect(body).value, 'proved')
+        body = prompt('Kim has five books. Mira draws',
+                      ['If Mira sings, then Mira has three books',
+                       'If Kim owns a house, then Kim has a garden',
+                       'If Mira has a garden, then Dana plays'], 'Dana play')
+        self.assertIsNone(calculation.inspect(body).value)
+
+    def test_named_comparisons_are_valid_queries_with_or_without_a_rule(self):
+        for name, result in [('Amy', 'proved'), ('May', 'disproved')]:
+            state = 'The bear is named Asa. The otter is named ' + name
+            test = "the otter have a name whose first letter is the same as the first letter of the bear's name"
+            self.assertEqual(calculation.inspect(prompt(state, ['If Kim plays, then Kim sings'], test)).value, result)
+
     def test_positive_observations_generalize_in_one_direction(self):
         for specific, general in [('is a teacher', 'works in education'), ('is a surgeon', 'works in healthcare'),
                                   ('has some spinach', 'has a leafy green vegetable'),

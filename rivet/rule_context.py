@@ -14,7 +14,8 @@ _CARRIERS = frozenset(('bag', 'basket', 'backpack', 'rucksack', 'tote', 'tote ba
                        'shopping basket', 'grocery bag', 'satchel', 'suitcase', 'knapsack'))
 _SMALL = frozenset('fruits fruit books book pencils pencil pens pen notebooks notebook vegetables vegetable'.split())
 _DRINKS = frozenset(('tea', 'coffee', 'milk', 'lemonade', 'juice', 'apple juice', 'orange juice',
-                     'soda', 'water', 'drinking water', 'mineral water', 'hot chocolate', 'smoothie'))
+                     'soda', 'water', 'drinking water', 'mineral water', 'hot chocolate', 'smoothie',
+                     'cappuccino', 'latte', 'espresso', 'iced tea', 'iced coffee', 'milkshake'))
 _NETWORK = re.compile(r'(?:a device|something) to (?:connect to|access|browse) the internet')
 _USAGES = (
     (_NETWORK, ('smartphone', 'tablet computer', 'laptop', 'laptop computer', 'notebook computer')),
@@ -29,6 +30,7 @@ _USAGES = (
     (r'something to (?:tell|check) the time', ('clock', 'watch', 'wristwatch', 'alarm clock')),
     (r'(?:a device|something) to take (?:pictures|photos|photographs)', ('camera', 'digital camera')),
     (r'something to drink', _DRINKS),
+    (r'(?:something|a place) to sit(?: on)?', ('chair', 'armchair', 'couch', 'sofa', 'stool', 'bench')),
 )
 _USE = [(re.compile(pattern), frozenset(words)) for pattern, words in _USAGES]
 _ITEM = re.compile(r'have (?:an? |some )?([a-z -]{2,48})')
@@ -40,7 +42,9 @@ _RETURN = re.compile(r'\b(?:it|them|another|replacements?|spares?|again|return(?
 _PAY = re.compile(r'(?:got|have) a (well-paid|high-paying|low-paying) job')
 _JOB_INFO = re.compile(r'\b(?:jobs?|pa(?:y|id)|wages?|salary|employment|fired|quit|resigned|income|earns?|earned|'
                        r'commission|laid off|unemployed|contract|raises?|pension|retired|position)\b')
-_PRIMARY = re.compile(r'have a ([a-z]{2,24}) with a primary colou?r')
+_PRIMARY = re.compile(r'have an? ([a-z]{2,24}) with a primary colou?r')
+_SPECTRUM = re.compile(r'have an? ([a-z]{2,24}) whose colou?r is one of the rainbow colou?rs')
+_RAINBOW = frozenset('red orange yellow green blue indigo violet'.split())
 _MODEL = re.compile(r'\b(?:rgb|ryb|cmyk?|additive|subtractive|print(?:er|ing)?|light|pigments?|paints?|'
                     r'primaries|colou?r (?:theory|wheel|system|model|space))\b')
 
@@ -81,6 +85,24 @@ def _single(observations, changes, subject):
     relevant = [f for f in observations if subject.search(f.predicate)]
     if len(relevant) == 1 and relevant[0].positive:
         return relevant[0].predicate
+
+
+def _color(observations, changes, noun, *, primary):
+    # Display and concealment affect visibility, not the color of the object.
+    # Admit only a possessive with an optional, unambiguous recipient.
+    visibility = re.compile(r'(?:display|show|hide) (?:his|her|their|its) ' + noun +
+                            r's?(?: (?:from|to) (?:the )?[a-z-]+)?')
+    possible = [x for x in changes if not visibility.fullmatch(x.predicate)]
+    seen = _single(observations, possible, re.compile(r'\b' + noun + r's?\b'))
+    if not seen or not (m := re.fullmatch(r'have an? ' + noun + r' that is ([a-z]+) in colou?r', seen)):
+        return None
+    # Only the intersection of the conventional RGB and RYB readings.
+    if primary:
+        if m[1] in ('red', 'blue', 'white', 'black'):
+            return m[1] in ('red', 'blue'), 'one described item, ordinary RGB or RYB primary colors'
+    elif m[1] in _RAINBOW or m[1] in ('black', 'white'):
+        return m[1] in _RAINBOW, 'one described item, conventional seven rainbow colors'
+    return None
     return None
 
 
@@ -100,19 +122,17 @@ def _reading(observations, changes, item, text):
         seen = _single(observations, changes, re.compile(r'\b' + lost[2].removesuffix('s') + r'(?:es|s)?\b'))
         if seen == 'lost ' + lost[1]:
             return False, 'loss of a personal item still holds, with no recovery or replacement'
+        if seen == 'be holding ' + lost[1]:
+            return True, 'holding a personal item indicates current possession'
         return None
     if item.positive and target in ('have a high salary', 'have a low salary'):
         seen = _single(observations, changes, _JOB_INFO)
         if seen and (pay := _PAY.fullmatch(seen)) and (pay[1] == 'low-paying') == ('low' in target):
             return True, 'the job is current and pay describes the regular salary'
         return None
-    if item.positive and (color := _PRIMARY.fullmatch(target)) and not _MODEL.search(text):
-        noun = color[1]
-        seen = _single(observations, changes, re.compile(r'\b' + noun + r's?\b'))
-        if seen and (m := re.fullmatch(r'have a ' + noun + r' that is (red|blue|white|black) in colou?r', seen)):
-            # Only the intersection of the conventional RGB and RYB readings.
-            # The color of one item cannot prove the absence of other items.
-            return m[1] in ('red', 'blue'), 'one described item, ordinary RGB or RYB primary colors'
+    # The color of one item cannot prove the absence of other items.
+    if item.positive and (color := _PRIMARY.fullmatch(target) or _SPECTRUM.fullmatch(target)) and not _MODEL.search(text):
+        return _color(observations, changes, color[1], primary=color.re is _PRIMARY)
         return None
     return _capable(observations, changes, target)
 

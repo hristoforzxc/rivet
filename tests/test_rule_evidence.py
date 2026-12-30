@@ -12,6 +12,46 @@ def inspect(state, predicate, *, extra=(), suffix=''):
 
 
 class ContextualEvidence(TestCase):
+    def test_color_is_not_changed_by_viewing_or_concealing_it(self):
+        state = 'Jules has a kite that is blue in color'
+        goal = 'has a kite with a primary color'
+        for action in ('display their kites', 'hide their kites from Kim', 'show their kite to Lee'):
+            item = inspect(state, goal, extra=['If someone runs, then they ' + action])
+            self.assertIsNone(item.value)
+            self.assertEqual(calculation.prediction(item).value, 'proved', action)
+        for action in ('paint their kite', 'hide their kite after painting the kite', 'discard their kites',
+                       'sell their kite to Lee', 'show their kite to Lee and then lose their kite'):
+            item = inspect(state, goal, extra=['If someone runs, then they ' + action])
+            self.assertFalse(item and calculation.prediction(item).value, action)
+
+    def test_spectrum_reading_stays_conditional(self):
+        goal = 'has an envelope whose colour is one of the rainbow colours'
+        for color, verdict in [('yellow', 'proved'), ('violet', 'proved'), ('orange', 'proved'),
+                               ('black', 'unknown'), ('white', 'unknown'), ('auburn', None)]:
+            state = f'Jules has an envelope that is {color} in colour'
+            item = inspect(state, goal)
+            self.assertIsNone(item.value)
+            self.assertEqual(calculation.prediction(item).value, verdict, color)
+            for extra in (' Use only the stated facts.', ' We use a custom color wheel.'):
+                self.assertIsNone(calculation.prediction(inspect(state, goal, suffix=extra)).value)
+        self.assertIsNone(calculation.prediction(inspect('Jules has an envelope that is red in colour',
+                                                        'does not have an envelope whose colour is one of the '
+                                                        'rainbow colours')).value)
+
+    def test_holding_is_evidence_of_present_possession_only(self):
+        for noun in ('keys', 'wallet', 'passport'):
+            state = 'Jules is holding their ' + noun
+            for phrase, expected in [('has their ', 'proved'), ('does not have their ', 'unknown')]:
+                proof = inspect(state, phrase + noun)
+                self.assertIsNone(proof.value)
+                self.assertEqual(calculation.prediction(proof).value, expected)
+            for change in ('Jules lost their ', 'Jules left their ', 'Jules sold their '):
+                task = inspect(state + '. ' + change + noun, 'has their ' + noun)
+                self.assertIsNone(calculation.prediction(task).value)
+        for state in ('Jules was holding their keys', 'Jules holds a photograph of their keys',
+                      'Jules is holding his keys', 'Jules is holding their keys for someone'):
+            self.assertIsNone(calculation.prediction(inspect(state, 'has their keys')).value)
+
     def test_no_occupation_proof_from_hours_or_an_unrelated_title(self):
         for observed in ('Jules reduced his work hours recently', 'Jules is a farmer',
                          'Jules is a nurse. Jules teaches art', 'Jules has a new schedule'):

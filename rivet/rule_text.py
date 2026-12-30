@@ -514,6 +514,18 @@ def _missing_support(facts, conclusions, item):
     def relevant(predicate):
         if not mention.search(predicate):
             return False
+        if item.predicate.startswith('work in '):
+            # A known occupational title supports its own field. In a proof
+            # requiring evidence it supplies no premise of either sign about
+            # another field. Unknown titles may still need interpretation.
+            target = item.predicate[8:]
+            role = re.fullmatch(r'be an? ([a-z ]{2,48})', predicate)
+            if role and role[1] in _SECTOR:
+                return _SECTOR[role[1]] == target or target not in _OCCUPATIONS
+            if predicate.startswith('work in ') and predicate[8:] in _OCCUPATIONS:
+                return predicate[8:] == target or target not in _OCCUPATIONS
+            if re.fullmatch(r'work (?:fewer|more|less) hours than before', predicate):
+                return False
         if item.predicate.startswith('own '):
             # A tally of friends or cash is not evidence of other property.
             if re.fullmatch(r'have \w+ (?:friends?|dollars?|euros?|pounds?)', predicate):

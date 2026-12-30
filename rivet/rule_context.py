@@ -15,9 +15,9 @@ _CARRIERS = frozenset(('bag', 'basket', 'backpack', 'rucksack', 'tote', 'tote ba
 _SMALL = frozenset('fruits fruit books book pencils pencil pens pen notebooks notebook vegetables vegetable'.split())
 _DRINKS = frozenset(('tea', 'coffee', 'milk', 'lemonade', 'juice', 'apple juice', 'orange juice',
                      'soda', 'water', 'drinking water', 'mineral water', 'hot chocolate', 'smoothie'))
+_NETWORK = re.compile(r'(?:a device|something) to (?:connect to|access|browse) the internet')
 _USAGES = (
-    (r'(?:a device|something) to (?:connect to|access|browse) the internet',
-     ('smartphone', 'tablet computer', 'laptop', 'laptop computer', 'notebook computer')),
+    (_NETWORK, ('smartphone', 'tablet computer', 'laptop', 'laptop computer', 'notebook computer')),
     (r'(?:a tool|an instrument|something) to write(?: with)?',
      ('pencil', 'pen', 'crayon', 'fountain pen', 'ballpoint pen', 'marker', 'felt-tip pen')),
     (r'(?:a tool|something) to cut paper(?: with)?', ('pair of scissors', 'paper cutter', 'scissors')),
@@ -32,6 +32,17 @@ _USAGES = (
 )
 _USE = [(re.compile(pattern), frozenset(words)) for pattern, words in _USAGES]
 _ITEM = re.compile(r'have (?:an? |some )?([a-z -]{2,48})')
+_PHONES = frozenset(('mobile phone', 'cell phone', 'cellphone'))
+_NETWORK_INFO = re.compile(r'\b(?:phones?|cellphones?|networks?|data|internet|offline|service|access|wi-?fi|signal|'
+                           r'disabled|broken|disconnected|obsolete|damaged)\b')
+_LOST = re.compile(r'have ((?:his|her|their) (keys?|wallet|purse|watch|passport|phone|backpack|glasses|ticket))')
+_RETURN = re.compile(r'\b(?:it|them|another|replacements?|spares?|again|return(?:ed)?|recover(?:ed)?|found|retrieve[sd]?)\b')
+_PAY = re.compile(r'(?:got|have) a (well-paid|high-paying|low-paying) job')
+_JOB_INFO = re.compile(r'\b(?:jobs?|pa(?:y|id)|wages?|salary|employment|fired|quit|resigned|income|earns?|earned|'
+                       r'commission|laid off|unemployed|contract|raises?|pension|retired|position)\b')
+_PRIMARY = re.compile(r'have a ([a-z]{2,24}) with a primary colou?r')
+_MODEL = re.compile(r'\b(?:rgb|ryb|cmyk?|additive|subtractive|print(?:er|ing)?|light|pigments?|paints?|'
+                    r'primaries|colou?r (?:theory|wheel|system|model|space))\b')
 
 
 def _tools(purpose):
@@ -46,8 +57,15 @@ def _tools(purpose):
 def _capable(observations, changes, target):
     if not target.startswith('have ') or not (tools := _tools(target[5:])):
         return None
+    network = _NETWORK.fullmatch(target[5:])
     for fact in observations:
-        if fact.positive and (item := _ITEM.fullmatch(fact.predicate)) and item[1] in tools:
+        if not fact.positive or not (item := _ITEM.fullmatch(fact.predicate)):
+            continue
+        if network and any(_NETWORK_INFO.search(x.predicate) for x in (*observations, *changes) if x != fact):
+            continue
+        if network and item[1] in _PHONES:
+            return True, 'a current internet-capable mobile phone with network access'
+        if item[1] in tools:
             # Reject modifications, loss and conflicting details rather than
             # attempting to recover the temporal order of several observations.
             noun = item[1].split()[-1]
@@ -56,7 +74,18 @@ def _capable(observations, changes, target):
     return None
 
 
-def _reading(observations, changes, target):
+def _single(observations, changes, subject):
+    """Use one unqualified observation. A second mention can change its interpretation."""
+    if any(subject.search(f.predicate) for f in changes):
+        return None
+    relevant = [f for f in observations if subject.search(f.predicate)]
+    if len(relevant) == 1 and relevant[0].positive:
+        return relevant[0].predicate
+    return None
+
+
+def _reading(observations, changes, item, text):
+    target = item.predicate
     if target.startswith('be currently in '):
         related = [f for f in observations if f.predicate.startswith('be currently in ')]
         if (not any(f.predicate.startswith('be currently in ') for f in changes)
@@ -64,6 +93,26 @@ def _reading(observations, changes, target):
             value = places.location([f.predicate for f in related], target)
             if value is not None:
                 return value, places.SOURCE
+        return None
+    if lost := _LOST.fullmatch(target):
+        if any(_RETURN.search(f.predicate) for f in (*observations, *changes)):
+            return None
+        seen = _single(observations, changes, re.compile(r'\b' + lost[2].removesuffix('s') + r'(?:es|s)?\b'))
+        if seen == 'lost ' + lost[1]:
+            return False, 'loss of a personal item still holds, with no recovery or replacement'
+        return None
+    if item.positive and target in ('have a high salary', 'have a low salary'):
+        seen = _single(observations, changes, _JOB_INFO)
+        if seen and (pay := _PAY.fullmatch(seen)) and (pay[1] == 'low-paying') == ('low' in target):
+            return True, 'the job is current and pay describes the regular salary'
+        return None
+    if item.positive and (color := _PRIMARY.fullmatch(target)) and not _MODEL.search(text):
+        noun = color[1]
+        seen = _single(observations, changes, re.compile(r'\b' + noun + r's?\b'))
+        if seen and (m := re.fullmatch(r'have a ' + noun + r' that is (red|blue|white|black) in colou?r', seen)):
+            # Only the intersection of the conventional RGB and RYB readings.
+            # The color of one item cannot prove the absence of other items.
+            return m[1] in ('red', 'blue'), 'one described item, ordinary RGB or RYB primary colors'
         return None
     return _capable(observations, changes, target)
 
@@ -84,7 +133,7 @@ def prediction(tree, source, text):
         if item not in determined:
             observed = [f for f in facts if f.subject == item.subject]
             changes = [r.conclusion for r in rules if r.conclusion.subject in ('*', item.subject)]
-            determined[item] = _reading(observed, changes, item.predicate)
+            determined[item] = _reading(observed, changes, item, text)
         if determined[item] is not None:
             value, assumption = determined[item]
             assumptions.add(assumption)

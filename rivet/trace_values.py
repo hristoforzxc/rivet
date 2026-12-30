@@ -95,7 +95,9 @@ class Limits:
             require(obj.bit_length() <= MAX_BITS)
             size += obj.bit_length() // 32
         elif kind is float:
-            require(math.isfinite(obj))
+            # Shortest-path and minimization algorithms often initialize
+            # entries to infinity. Only finite numbers can leave as literals.
+            require(not math.isnan(obj))
         elif kind in (str, bytes):
             require(len(obj) <= MAX_TEXT)
             size += len(obj)
@@ -168,6 +170,8 @@ def printable(obj, *, final=False):
                 printable(obj[part], final=final)
     else:
         require(kind in SCALARS)
+        if final and kind is float:
+            require(math.isfinite(obj))
 
 
 def display(obj):

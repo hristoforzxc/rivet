@@ -9,6 +9,7 @@ from __future__ import annotations
 import ast
 from collections import ChainMap, deque
 from hashlib import sha256
+from itertools import islice
 import re
 from time import monotonic
 
@@ -248,7 +249,13 @@ class Trace(Calls):
                     require(isinstance(target, ast.Subscript))
                     obj, index = self.container(target.value, env), self.index(target.slice, env)
                     require(type(obj) in (list, deque, *MAPPINGS))
-                value = self.value(obj[index])
+                try:
+                    value = obj[index]
+                except KeyError as exc:
+                    if obj is env:
+                        raise
+                    raise DataKeyError from exc
+                self.value(value)
                 other = self.expr(node.value, env)
                 if type(value) in (list, deque) and isinstance(node.op, ast.Add):
                     method(self, value, 'extend', [other], {})
@@ -343,7 +350,11 @@ class Trace(Calls):
         elif isinstance(node, ast.Subscript):
             obj = self.expr(node.value, env)
             require(type(obj) in (*MAPPINGS, deque, list))
-            del obj[self.index(node.slice, env)]
+            index = self.index(node.slice, env)
+            try:
+                del obj[index]
+            except KeyError as exc:
+                raise DataKeyError from exc
         elif isinstance(node, (ast.List, ast.Tuple)):
             for child in node.elts:
                 self.delete(child, env)
@@ -365,13 +376,20 @@ class Trace(Calls):
         elif isinstance(node, (ast.List, ast.Tuple)):
             parts = node.elts
             stars = [i for i, child in enumerate(parts) if isinstance(child, ast.Starred)]
-            values = self.collect(value)
             if stars:
-                require(len(stars) == 1 and len(values) + 1 >= len(parts))
+                require(len(stars) == 1)
+                values = self.collect(value)
+                if len(values) + 1 < len(parts):
+                    raise ValueError('Not enough values to unpack')
                 i = stars[0]
                 stop = i + 1 + len(values) - len(parts)
                 values[i:stop] = [values[i:stop]]
-            require(len(values) == len(parts))
+            else:
+                # Fixed arity consumes exactly one surplus item on failure.
+                # A handler can continue reading from the same iterator.
+                values = self.value(list(islice(self.iterate(value), len(parts) + 1)))
+                if len(values) != len(parts):
+                    raise ValueError('Wrong number of values to unpack')
             for child, v in zip(parts, values):
                 self.assign(child.value if isinstance(child, ast.Starred) else child, v, env)
         else:

@@ -38,7 +38,7 @@ _MATH = frozenset(('acos acosh asin asinh atan atan2 atanh ceil comb copysign co
                    'isqrt lcm ldexp lgamma log log10 log1p log2 modf perm pow prod radians remainder sin sinh '
                    'sqrt tan tanh trunc').split())
 _CONSTANTS = {
-    'math': {k: getattr(math, k) for k in ('pi', 'tau', 'e')},
+    'math': {k: getattr(math, k) for k in ('pi', 'tau', 'e', 'inf')},
     'string': {k: getattr(string, k) for k in ('ascii_letters', 'ascii_lowercase', 'ascii_uppercase', 'digits',
                                                'hexdigits', 'octdigits', 'punctuation', 'whitespace', 'printable')},
 }

@@ -62,6 +62,7 @@ _PREDICTIONS = {
     'undivided closed SVG polygons': 'SVG junction inference',
     'numeral patterns': 'mixed radix spelling induction',
     'inflection hypotheses': 'inflection by analogy',
+    'compositional translation hypotheses': 'translation by composition',
     'reduce Boolean expressions': 'conditional Boolean evaluation',
     'conditional rule inference': 'contextual rule inference',
 }

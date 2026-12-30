@@ -479,6 +479,10 @@ def translate(text):
     if data is None:
         return None
     examples, query = data
+    if len(examples) >= 5:
+        from . import phrase_maps
+        if phrase_maps.single_request(text, queries[0]) and (prediction := phrase_maps.infer(examples, query)):
+            return Calculation('compositional translation hypotheses', prediction)
     options, anchors = [], []
     for source, dest in permutations((0, 1)):
         oriented = [(r[source], r[dest]) for r in examples]

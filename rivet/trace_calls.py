@@ -53,6 +53,7 @@ _LIBRARY = {
     '__future__': {'annotations'},
     'collections': _COLLECTIONS,
     'math': _MATH,
+    're': {'compile', 'escape', 'search', 'match', 'fullmatch', 'findall', 'split', 'sub', 'subn'},
     'operator': {*_OPERATORS, 'itemgetter'},
     'statistics': {'mean', 'fmean', 'median', 'median_low', 'median_high', 'mode', 'multimode'},
     'functools': {'reduce', 'cache', 'lru_cache'},
@@ -71,6 +72,12 @@ def module(name):
 
 def attribute(obj, name):
     if type(obj) is Symbol:
+        if obj.group == 'pattern':
+            require(name in _LIBRARY['re'] - {'compile', 'escape'})
+            return Symbol('pattern_method', name, obj.target)
+        if obj.group == 'match':
+            require(name in ('group', 'groups', 'start', 'end', 'span'))
+            return Symbol('capture', name, obj.target)
         if obj.group == 'module':
             if obj.name == 'collections':
                 return _COLLECTION_TYPES[name]
@@ -156,6 +163,9 @@ class Calls(Limits):
             return self.collection(fn.name, args, kw)
         if fn.group == 'math':
             return math_call(self, fn.name, args, kw)
+        if fn.group in ('re', 'pattern_method', 'capture'):
+            from . import trace_patterns
+            return trace_patterns.apply(self, fn, args, kw)
         if fn.group == 'statistics':
             import statistics
             require(len(args) == 1 and not kw and fn.name in _LIBRARY['statistics'])

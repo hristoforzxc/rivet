@@ -420,6 +420,9 @@ class Trace(Calls):
             return attribute(self.expr(node.value, env), node.attr)
         if isinstance(node, ast.Subscript):
             obj, index = self.container(node.value, env), self.index(node.slice, env)
+            if type(obj) is Symbol and obj.group == 'match':
+                from .trace_patterns import capture
+                return capture('group', obj.target, [index], {})
             try:
                 result = obj[index]
                 if type(obj) in MAPPINGS and type(obj) is not dict:

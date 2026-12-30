@@ -168,8 +168,9 @@ def _trials(plan, slots, rows):
         else:
             require(type(row['timeout']) is bool and type(row['final']) is bool, 'Invalid completion flags')
         if status == 'score':
-            offline = (plan.get('kind') == 'rivet-five-client-routing' and slot.get('allow_offline') is True
-                       and suite == 'bbeh' and row['usage']['calls'] == 0)
+            offline = ((plan.get('kind'), suite) in {('rivet-five-client-routing', 'bbeh'),
+                                                     ('rivet-five-client-grid', 'logic')}
+                       and slot.get('allow_offline') is True and row['usage']['calls'] == 0)
             require(row['usage']['completed'] > 0 or offline, 'Unobserved submission')
             if budget['mode'] != 'project':
                 require(row['final'] and not row['timeout'] and row['seconds'] <= budget['seconds'] and

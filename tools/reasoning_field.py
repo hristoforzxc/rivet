@@ -92,7 +92,12 @@ def read_public(path):
 
 
 def summary(ledger):
-    matched = ledger.matched('bbeh')
+    return compare_clients(ledger, 'bbeh')
+
+
+def compare_clients(ledger, suite):
+    """Use the same paired denominators and four Holm comparisons in both five-client trials."""
+    matched = ledger.matched(suite)
     size = len(matched)
     full = ledger.status['complete']
     products, scores = {}, {}

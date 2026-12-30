@@ -28,6 +28,10 @@ def manifest(root=ROOT):
     sources = panel_plan.sources(root)
     scripts = set((root / 'tools').glob('reasoning_*.py'))
     scripts.update((root / 'tools').glob('transfer_*.py'))
+    if (root / 'tools/logic_split.py').is_file():
+        scripts.update(root / 'tools' / name for name in ('logic_split.py', 'logic_trial.py', 'logic_field.py',
+                                                          'local_trial.py'))
+        scripts.add(root / 'benchmarks/016/logic-split.json')
     if (root / 'tools/transfer_split.py').exists():
         scripts.update((root / 'benchmarks/013/plan.json', root / 'benchmarks/015/transfer-split.json'))
     if (root / 'tools/reasoning_field_split.py').exists():

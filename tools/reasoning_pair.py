@@ -71,7 +71,7 @@ def freeze(root, data):
     return freeze_study(root, data, Inventory, validate_plan)
 
 
-def freeze_study(root, data, inventory, validate, *, identity=None):
+def freeze_study(root, data, inventory, validate, *, identity=None, lock=None):
     require(not root.resolve().is_relative_to(evaluation.ROOT), 'Use a private directory outside the checkout')
     inv = inventory(data)
     plan = study._seal(dict(**inv.protocol(), created=panel_plan.now(), clients=(identity or clients)()))
@@ -83,13 +83,16 @@ def freeze_study(root, data, inventory, validate, *, identity=None):
         dst = root / 'frozen' / path
         dst.parent.mkdir(exist_ok=True, parents=True)
         shutil.copyfile(evaluation.ROOT / path, dst)
-    metadata = root / 'frozen/benchmarks/015'
+    frozen = root / 'frozen'
+    metadata = frozen / 'benchmarks/015'
     metadata.mkdir(exist_ok=True, parents=True)
-    shutil.copyfile(LOCK, metadata / 'engine.json')
+    target = frozen / lock.relative_to(evaluation.ROOT) if lock else metadata / 'engine.json'
+    target.parent.mkdir(exist_ok=True, parents=True)
+    shutil.copyfile(lock or LOCK, target)
     shutil.copyfile(SPLIT, metadata / 'reasoning-split.json')
     require(evaluation._sha(metadata / 'reasoning-split.json') == evaluation.LOCKED_SPLIT,
             'The split changed while freezing the study')
-    evaluation.check_lock(root / 'frozen/benchmarks/015/engine.json', root / 'frozen')
+    evaluation.check_lock(target, frozen)
     study._write(root / 'plan.json', plan)
     return panel.checkpoint(Journal(root, plan, inv))
 
@@ -98,11 +101,12 @@ def load(root, data, *, live=False):
     return load_study(root, data, Inventory, validate_plan, live=live)
 
 
-def load_study(root, data, inventory, validate, *, live, identity=None):
+def load_study(root, data, inventory, validate, *, live, identity=None, lock=None):
     plan = study._read(root / 'plan.json')
     inv = inventory(data)
     validate(plan)
-    require(inv.engine == evaluation.check_lock(root / 'frozen/benchmarks/015/engine.json', root / 'frozen'),
+    location = lock.relative_to(evaluation.ROOT) if lock else Path('benchmarks/015/engine.json')
+    require(inv.engine == evaluation.check_lock(root / 'frozen' / location, root / 'frozen'),
             'Engine differs from immutable copy')
     require(evaluation._sha(root / 'frozen/benchmarks/015/reasoning-split.json') == evaluation.LOCKED_SPLIT,
             'Frozen split changed')

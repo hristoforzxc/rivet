@@ -25,6 +25,14 @@ _ACTION_ORDER = re.compile(
     r'|\b(?:выполнять|применять) (?:эти |следующие )?(?:операции|действия|шаги) в любом порядке\b', re.I)
 _MAX_CASES = 8
 _MAX_BLOCK = 4096
+_WITNESS = re.compile(
+    r'\b(?:any (?:valid |correct |possible )?(?:answer|solution|output) (?:is|will be) (?:accepted|valid|allowed)|'
+    r"(?<!not )(?<!n't )(?<!never )(?:print|output|return|provide) any (?:one |valid |possible |correct ){0,3}"
+    r'(?:pair|sequence|permutation|choice|set|answer|solution|output|such [a-z]+|of them|one)|'
+    r'(?<!не )(?:выведите|верните|напечатайте) (?:любой (?:допустимый |правильный )?ответ|'
+    r'любую (?:подходящую |допустимую )?(?:пару|последовательность)|любое из них))\b', re.I)
+_SPECIAL = re.compile(r'\b(?:interactive|(?:absolute|relative) (?:or relative )?error|'
+                      r'интерактивн\w*|погрешност\w*)\b', re.I)
 
 
 def _block(lines, pos):
@@ -56,11 +64,23 @@ def _label(line):
 
 
 def collect(task, path):
+    return _samples(task, path, nonunique=False)
+
+
+def witnesses(task, path):
+    """Examples usable to check a relation, never an exact-output contract."""
+    return _samples(task, path, nonunique=True)
+
+
+def _samples(task, path, *, nonunique):
     task = evidence.request_text(task)
     if (not path or not path.endswith('.py') or evidence.probe_excluded(task) or len(task) > 65_536
             or not re.search(r'\b(?:stdin|standard input|стандартн\w* ввод\w*)\b', task[:2048], re.I)
             or not re.search(r'\b(?:stdout|standard output|стандартн\w* вывод\w*)\b', task[:2048], re.I)
-            or _AMBIGUOUS.search(_ACTION_ORDER.sub('', task))):
+            or _SPECIAL.search(task)):
+        return None
+    scope = ' '.join(_ACTION_ORDER.sub('', task).split())
+    if bool(_WITNESS.search(scope)) != nonunique or (not nonunique and _AMBIGUOUS.search(scope)):
         return None
     lines = task.splitlines()
     pairs = {}
@@ -80,6 +100,8 @@ def collect(task, path):
             continue
         if pairs.setdefault(data, expected) != expected:
             pairs[data] = None
+    if nonunique and (any(b is None for b in pairs.values()) or len(pairs) > _MAX_CASES):
+        return None
     cases = tuple((a + '\n', b) for a, b in pairs.items() if b is not None)[:_MAX_CASES]
     return Samples(path, cases) if cases else None
 
@@ -386,3 +408,115 @@ with tempfile.TemporaryFile() as _input:
         if _exit.code not in (None, 0):
             raise
 '''
+
+
+_RELATION = '''
+import json as _json
+_seen = []
+for _data, _value in _queries:
+    _result = accepts(_data, _value)
+    if type(_result) is not bool:
+        raise ValueError('Expected a boolean')
+    _seen.append(_result)
+for (_data, _value), _result in reversed(list(zip(_queries, _seen))):
+    if accepts(_data, _value) is not _result:
+        raise ValueError('Inconsistent output validator')
+print(_json.dumps(_seen))
+'''
+
+
+def _evaluate(code, controls, observed, timeout):
+    """Keep all project files out of the checker. Revalidate controls on each replay."""
+    queries = [(data, text) for data, text, _ in controls] + observed
+    if timeout <= 0:
+        raise ValueError('No time left to evaluate outputs')
+    with tempfile.TemporaryDirectory(prefix='rivet-relation-') as tmp:
+        source = code + '\n\n_queries = ' + repr(queries) + '\n' + _RELATION
+        report = Workspace(Path(tmp)).check(source, timeout=timeout, verify=True)
+    if not report['ok']:
+        raise ValueError('Output validator did not finish consistently. Treat as inconclusive.')
+    try:
+        results = json.loads(report['output'])
+    except (TypeError, ValueError, RecursionError):
+        raise ValueError('The validator must return booleans without printing') from None
+    if (not isinstance(results, list) or len(results) != len(queries)
+            or any(type(value) is not bool for value in results)
+            or any(results[i] != expected for i, (_, _, expected) in enumerate(controls))):
+        raise ValueError('Output validator disagrees with a positive or negative control. Discard it.')
+    return results[len(controls):]
+
+
+def validate_witnesses(samples, code, cases, timeout):
+    """Calibrate an independent admissibility predicate before launching any draft."""
+    if (not isinstance(code, str) or not code.strip() or len(code) > 6000
+            or not isinstance(cases, list) or not 1 <= len(cases) <= 4):
+        raise ValueError('Supply a short accepts function and 1-4 new cases')
+    valid = list(samples.cases)
+    known = {s.rstrip('\n') for s, _ in valid}
+    controls = []
+    for case in cases:
+        if (not isinstance(case, dict) or set(case) != {'stdin', 'valid', 'invalid'}
+                or not all(isinstance(s, str) and s.strip() and len(s) <= 512 and '\0' not in s
+                           for s in case.values())):
+            raise ValueError('Expected three nonempty short strings in each case')
+        data, yes, no = (case[k].replace('\r\n', '\n').rstrip('\n') for k in ('stdin', 'valid', 'invalid'))
+        if data in known or _lines(yes) == _lines(no):
+            raise ValueError('Use distinct new inputs with different valid and invalid outputs')
+        known.add(data)
+        valid.append((data + '\n', yes))
+        controls.append((data + '\n', no, False))
+    for data, answer in valid:
+        controls.extend([(data, answer, True), (data, '', False), (data, answer + ' 0', False)])
+    _evaluate(code, controls, [], timeout)
+    return Witnesses(samples.path, tuple(s for s, _ in valid), len(samples.cases), code, tuple(controls))
+
+
+@dataclass(frozen=True)
+class Witnesses:
+    path: str
+    inputs: tuple[str, ...]
+    public: int
+    code: str
+    controls: tuple
+
+    def run(self, workspace, timeout, *, versions=None, remaining=None):
+        end = monotonic() + timeout
+        def budget():
+            left = end - monotonic()
+            return min(left, remaining()) if remaining else left
+
+        report = dict(total=len(self.inputs), public=self.public, advisory=True,
+                      source='independent output validator', passed=0, mismatches=[])
+        observed, status = [], []
+        snapshot = None
+        try:
+            for data in self.inputs:
+                # Reuse the normal stdin adapter. Neither side receives the other's source.
+                if budget() < .2:
+                    raise ValueError('Deadline')
+                active = {}
+                script = f'_path, _data = {self.path!r}, {data.encode()!r}\n' + _RUN
+                row = workspace.check(script, timeout=budget(), verify=True,
+                                      expected_versions=snapshot, versions=active)
+                if snapshot is not None and active != snapshot:
+                    raise ValueError('Changed revision')
+                snapshot = active
+                actual = row['output'].rstrip('\n')
+                if row['ok'] and len(actual) > _MAX_BLOCK:
+                    raise ValueError('Large output')
+                observed.append((data, actual if row['ok'] else ''))
+                status.append(row['ok'])
+            flags = _evaluate(self.code, self.controls, observed, budget())
+            if not workspace.matches_snapshot(snapshot, remaining) or budget() <= 0:
+                raise ValueError('Stale or late output')
+        except (OSError, ValueError):
+            return dict(report, error='Could not complete the output check on one project revision')
+        for ok, accepted, (data, value) in zip(status, flags, observed, strict=True):
+            if ok and accepted:
+                report['passed'] += 1
+            elif len(report['mismatches']) < 3:
+                report['mismatches'].append(dict(stdin=data[:180], actual=value[:160],
+                                                 reason='rejected output' if ok else 'execution failed'))
+        if versions is not None:
+            versions.update(snapshot or {})
+        return report

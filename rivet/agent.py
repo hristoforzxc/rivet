@@ -173,6 +173,15 @@ Omit valid_case if legality is unclear or the reference is costly.
 Keep inputs and results small. Do not inspect files, contact the network or install
 anything. If execution is excluded or an independent calculation is impractical, reply SKIP."""
 
+_WITNESS_PROBE = """Several outputs can be valid for one input. Use examples once to check the relation.
+Write accepts(data: str, output: str) -> bool in Python from the request alone. Check the full
+format, constraints, objective and allowed alternatives. Accept every valid public example,
+reject blank output and trailing extra fields. Return False on malformed output. Supply 1-4
+new small legal stdin strings, each with one valid answer and a plausible invalid answer of
+similar shape. Do not print, inspect files, install packages or use the network. Reply SKIP
+if checking admissibility is impractical, outputs have variable arity with optional extras,
+or execution is excluded."""
+
 _STDIO_PROBE = """From the original request alone, test the console program on small legal inputs.
 Use the examples tool once. Supply Python defining reference(data: str) -> str. It receives one
 complete stdin string and returns exact stdout as a string. Use a different approach from the
@@ -1865,7 +1874,8 @@ class _Run:
     public_examples: dict = field(default_factory=dict)
     implicit_examples: bool = False
     subject: evidence.Examples | None = None
-    predictions: evidence.Examples | streams.Samples | None = None
+    predictions: evidence.Examples | streams.Samples | streams.Witnesses | None = None
+    witness_samples: streams.Samples | None = None
     compare_script: bool = False
     compare_function: bool = False
     check_scale: bool = False
@@ -2217,6 +2227,10 @@ class _Run:
                 parts.append('The small reference matched the public examples. Check that a disputed input is '
                              'legal and its expected result follows from the task before editing. Agreement '
                              'on small inputs says nothing about worst-case running time.')
+            elif isinstance(self.predictions, streams.Witnesses):
+                parts.append('Multiple outputs may be valid. The independent validator accepted the supplied '
+                             'examples and rejected negative controls. It is advisory. Check disputed answers '
+                             'against the original conditions, including optimality, before editing.')
             elif isinstance(self.predictions, streams.Samples):
                 parts.append('The reference agreed with the checked public samples but can still be wrong. For a '
                              'disagreement, check the validity of the new stdin and calculate the answer '
@@ -2385,9 +2399,10 @@ class _Run:
         # A long implementation of one declared function still benefits from an advisory
         # prediction. A guessed check would become a persistent verification requirement.
         declared_target = can_probe and self.subject and self.subject.path == changes[0]['path']
-        self.compare_script = bool(can_probe and isinstance(self.examples, streams.Samples)
-                                   and len(changes) == 1 and self.examples.path == changes[0]['path']
-                                   and len(changes[0]['after']) >= 320 and self.public_examples)
+        self.compare_script = bool(can_probe and len(changes) == 1 and (
+            (self.witness_samples and self.witness_samples.path == changes[0]['path']) or
+            (isinstance(self.examples, streams.Samples) and self.examples.path == changes[0]['path']
+             and len(changes[0]['after']) >= 320 and self.public_examples)))
         if (not self.compare_script and self.execute and len(changes) == 1
                 and (len(changes[0]['diff']) < _REVIEW_CHARS or declared_target)):
             declared, functions = _public_api(changes[0])
@@ -2531,7 +2546,7 @@ class _Run:
 
     def focused_review(self, turns):
         """Only replace the independent caller's entire round, never an ongoing repair."""
-        if (not (self.compare_function or self.compare_script) or not self.predictions
+        if (not (self.compare_function or self.compare_script) or not self.predictions or not self.examples
                 or self.independent.get('skipped_controls')
                 or self.suite is not None or self.data_paths or self.compacted or self.recovery
                 or not self.passing or self.verification != 'passed' or self.suggestion
@@ -2716,7 +2731,10 @@ class _Run:
     def _predict_examples(self):
         self.event('independent_examples', 'Сравниваю фактический результат с независимым прогнозом')
         versions = {}
-        if isinstance(self.predictions, streams.Samples):
+        if isinstance(self.predictions, streams.Witnesses):
+            report = self.predictions.run(self.workspace, min(7.0, self.remaining()), versions=versions,
+                                          remaining=self.remaining)
+        elif isinstance(self.predictions, streams.Samples):
             report = self.predictions.run(self.workspace, min(5.0, self.remaining()), versions=versions)
             report.update(advisory=True, source='reference checked on public samples')
             if self.predictions.skipped_controls:
@@ -2966,6 +2984,11 @@ class _Run:
             self.predictions = reference.predict(self.subject, args['code'], min(3., self.remaining()))
             return {'ok': True, **self._predict_examples()}
         if name == 'examples' and self.execute and self.compare_script:
+            if self.witness_samples:
+                _fields(args, ('code', 'cases'))
+                self.predictions = streams.validate_witnesses(self.witness_samples, args['code'], args['cases'],
+                                                               min(3., self.remaining()))
+                return {'ok': True, **self._predict_examples()}
             _fields(args, ('code', 'inputs'))
             self.predictions = streams.predict(self.examples, args['code'], args['inputs'], min(3., self.remaining()))
             return {'ok': True, **self._predict_examples()}
@@ -3168,7 +3191,10 @@ def solve(workspace, task: str, *, client=None, execute=False, suite=False, expe
         run.examples = evidence.collect(task, declaration)
         run.subject = run.examples or evidence.target(task, requested)
         if not declaration:
-            run.examples = streams.collect(task, _missing_file(workspace, task))
+            script = _missing_file(workspace, task)
+            run.examples = streams.collect(task, script)
+            if script and not run.examples:
+                run.witness_samples = streams.witnesses(task, script)
     tools = _tools(execute, run.data_paths, run.grid)
     turns = []
     challenge = None
@@ -3186,6 +3212,9 @@ def solve(workspace, task: str, *, client=None, execute=False, suite=False, expe
             if run.compare_function:
                 run.event('challenge', 'Проверяю функцию на малых входах с независимым расчётом')
                 action, instructions = 'examples', _FUNCTION_PROBE
+            elif run.compare_script and run.witness_samples:
+                run.event('challenge', 'Проверяю допустимость разных вариантов вывода')
+                action, instructions = 'examples', _WITNESS_PROBE
             elif run.compare_script:
                 run.event('challenge', 'Сверяю решение с независимым расчётом на небольших входах')
                 action, instructions = 'examples', _STDIO_PROBE
@@ -3209,6 +3238,11 @@ def solve(workspace, task: str, *, client=None, execute=False, suite=False, expe
             if run.compare_function:
                 body['tools'] = [_tool('examples', 'Compare with a short reference function and cases() '
                                        'generator after validating all public examples.', code={'type': 'string'})]
+            elif run.compare_script and run.witness_samples:
+                string = {'type': 'string'}
+                cases = {'type': 'array', 'items': _object(stdin=string, valid=string, invalid=string)}
+                body['tools'] = [_tool('examples', 'Calibrate accepts(data, output) on public and new positive '
+                                       'and negative controls before checking saved outputs.', code=string, cases=cases)]
             elif run.compare_script:
                 string = {'type': 'string'}
                 body['tools'] = [_tool('examples', 'Check reference(data) against public examples before comparing '

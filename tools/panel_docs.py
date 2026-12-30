@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .panel_chart import check_figures
 from .panel_data import BINARY, CLIENTS, DATA, SUITES, read_panel
-from .panel_stats import report
+from .panel_stats import closed_with_gaps, report
 from .scorecard import require
 
 
@@ -41,6 +41,8 @@ def _scope(panel):
     done = panel.status['matched_tasks']
     n = len(panel.plan['questions'])
     title = 'Замер завершён' if panel.status['complete'] else 'Промежуточный замер'
+    if closed_with_gaps(panel.status):
+        title = 'Сбор завершён с пропусками'
     return f'**{title}** · {_end(panel)} · Общих задач — **{done} из {n}**.'
 
 
@@ -58,9 +60,9 @@ def headline(panel, stats):
     else:
         parts.append(PREVIEW if n else MATRIX)
         missing = ', '.join(SUITES[s] for s in BINARY if not stats['matched'][s])
-        parts.append(f'Для среднего по семи наборам пока не хватает общих оценок по {missing}.')
+        parts.append(f'Среднее по семи наборам не рассчитано. Нет общих оценок по {missing}.')
     if n:
-        parts.append(f"В локальном сравнении без AA Rivet {version} решил **{r['binary_passed']} из {n}**, "
+        parts.append(f"На общих задачах без AA Rivet {version} решил **{r['binary_passed']} из {n}**, "
                      f"FreeHand — **{f['binary_passed']} из {n}**.")
         parts.append(MATRIX)
     return '\n\n'.join(parts)
@@ -116,6 +118,32 @@ def _coverage(panel, stats):
                num(r['attempted']['measured_usd'], 4), span(r['bounds']['primary'])]
 
 
+def _terminal(panel):
+    tasks = [q['id'] for q in panel.plan['questions'] if q['suite'] == 'terminal']
+    if not any(f'{t}.{p}' in panel.grades for t in tasks for p in CLIENTS):
+        return []
+    lines = ['', '## Terminal-Bench 4.1 по отдельным заданиям', '',
+             'В ячейке указано число пройденных проверок из общего числа. Пропущенные проверки указаны отдельно. '
+             'Знак ✓ означает, что исходный оценщик дал награду 1. Частичное прохождение баллов не даёт. '
+             'Прочерк означает отсутствие оценки, «0 без тестов» — зачётный запуск без проверяемого решения.', '']
+
+    def cell(task, client):
+        item = panel.grades.get(f'{task}.{client}')
+        if item is None:
+            return '—'
+        r = item['result']
+        if 'tests' not in r:
+            return '0 без тестов'
+        skips = f" (пропуски — {r['tests_skipped']})" if r['tests_skipped'] else ''
+        return f"{r['tests_passed']}/{r['tests']}" + skips + (' ✓' if r['passed'] else '')
+
+    lines.extend(_grid(['Задание', *CLIENTS.values()],
+                       ([f'`{t}`', *(cell(t, p) for p in CLIENTS)] for t in tasks)))
+    if not panel.matched('terminal'):
+        lines += ['', 'Ни у одного задания нет оценок всех пяти участников. Эти проверки не входят в общий зачёт.']
+    return lines
+
+
 def _with_api(stats):
     data = stats['api_sensitivity']
     if not data['omitted']:
@@ -144,7 +172,7 @@ def full_report(panel, stats):
     s = panel.status
     lines = [_scope(panel), '', MATRIX, '', '## Сопоставимые результаты', '',
              'В скобках указано число общих задач и размер выборки. В ячейках — число решений из числа общих задач. '
-             'Прочерк означает, что данных для расчёта пока нет.', '']
+             'Прочерк означает, что данных для расчёта нет.', '']
     lines.extend(_grid(['Набор', *CLIENTS.values()], _results(panel, stats)))
     lines += ['', '## Сравнение с Rivet по одним и тем же задачам', '',
               'Победа означает, что задачу решил только Rivet из рассматриваемой пары. Ничья включает и два неудачных '
@@ -155,7 +183,14 @@ def full_report(panel, stats):
     if f['quality_ratio'] is not None:
         lines += ['', 'Отношение средних Rivet и FreeHand на этой выборке — '
                   f"**{num(f['quality_ratio'], 3)}×**. Обе доли рассчитаны на одних и тех же задачах."]
-    if not s['complete']:
+    if closed_with_gaps(s):
+        lines += ['', '**Сбор окончен.** У части запусков исчерпаны повторы. '
+                  'Пропуски могли повлиять на состав общей выборки.']
+        if f['delta_points'] is None:
+            lines += ['', 'Без общих оценок во всех семи наборах нельзя определить разницу средних, '
+                      'интервалы и значения p для основной метрики. Победы, ничьи и поражения относятся '
+                      'только к общим задачам с бинарной оценкой.']
+    elif not s['complete']:
         lines += ['', '**Промежуточные оценки.** По мере поступления ответов меняется состав задач. '
                   'Значения p при многократном просмотре данных не подтверждают итоговое превосходство.']
     elif f.get('holm_p', 1) >= .05:
@@ -165,6 +200,7 @@ def full_report(panel, stats):
               'Индекс равен `100 × (верные − неверные) / все вопросы`. Частичные ответы и пропуски '
               'остаются в знаменателе. Шкала идёт от −100 до +100.', '']
     lines.extend(_grid(['Участник', 'Верные', 'Неверные', 'Частичные', 'Пропуски', 'Индекс'], _aa(stats)))
+    lines.extend(_terminal(panel))
     lines.extend(_with_api(stats))
     lines += ['', '## Все попытки и расходы', '',
               f"Из **{s['attempts']}** попыток в зачёт вошло **{s['accepted']}**. "

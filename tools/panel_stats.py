@@ -17,6 +17,13 @@ from .scorecard import holm, require
 RESAMPLES = 10000
 
 
+def closed_with_gaps(status):
+    """Every slot is scored or out of retries. No grades are still pending."""
+    return (not status['complete'] and status['exhausted'] > 0 and
+            status['accepted'] + status['exhausted'] == status['planned'] and
+            status['scored'] == status['accepted'] and status['remaining_grader_requests'] == 0)
+
+
 def _average(values):
     return math.fsum(values) / len(values) if values else None
 
@@ -185,6 +192,8 @@ def _fmt(value, digits=1):
 def table(panel, stats):
     info = panel.status
     stage = 'Complete' if info['complete'] else 'Incomplete'
+    if closed_with_gaps(info):
+        stage += ' (closed, retries exhausted)'
     lines = [f"{stage} · {info['matched_tasks']}/{len(panel.plan['questions'])} tasks scored for all five clients",
              '', '| Metric | ' + ' | '.join(CLIENTS.values()) + ' |', '|---|' + '---:|' * len(CLIENTS)]
     clients = stats['products']

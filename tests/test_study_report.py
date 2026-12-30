@@ -47,6 +47,29 @@ def ledger(name, *, partial=False, empty=False):
 
 
 class StudyReports(TestCase):
+    def test_leave_one_category_out_uses_only_matched_pairs(self):
+        sample = ledger('paired')
+        for i, q in enumerate(sample.plan['questions']):
+            q['stratum'] = 'spatial' if i < 2 else 'time'
+        view = report.analyze('paired', sample)
+        # The two groups have score differences of (+1, 0) and (+1, -1).
+        self.assertEqual(view['drop_category'], {'groups': 2, 'min': 0.0, 'max': 50.0})
+        self.assertIn('0,0 … +50,0', report.markdown(view))
+        self.assertAlmostEqual(view['metrics']['rivet']['mean_seconds'], 10)
+        self.assertIsNone(report.analyze('paired', ledger('paired', partial=True))['drop_category'])
+        self.assertIsNone(report.analyze('paired', ledger('paired'))['drop_category'])
+        self.assertIsNone(report.analyze('transfer', ledger('transfer'))['drop_category'])
+
+    def test_plot_reports_cost_per_success_not_per_call(self):
+        view = report.analyze('field', ledger('field'))
+        html = chart.document(view).split('</style>')[-1]
+        self.assertIn('Цена решения', html)
+        self.assertIn('>0,67</strong>', html)  # Two cents over three successes.
+        self.assertIn('>4,00</strong>', html)
+        self.assertIn('Вызовы', html)
+        self.assertIn('5,10', html)
+        self.assertIn('5,10', report.markdown(view))
+
     def test_disjoint_quality_cost_and_latency_ratios(self):
         data = ledger('field')
         view = report.analyze('field', data)
@@ -127,6 +150,8 @@ class StudyReports(TestCase):
         self.assertIn('нет данных о токенах', report.markdown(view))
         self.assertNotIn('Infinity', chart.document(view))
         self.assertNotIn('nan', chart.document(view))
+        self.assertNotIn('Цена решения', chart.document(view))
+        self.assertIn('Цена задачи', chart.document(view))
 
     def test_wrong_trial_or_protocol_is_not_a_public_result(self):
         panel = ledger('paired')

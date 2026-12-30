@@ -41,23 +41,27 @@ def _reasoning(view):
     labels = ''.join('<span>' + data.CLIENTS[key].replace(' Harness', '<br>Harness') + '</span>' for key in metrics)
     title = 'Можно ответить без модели' if field else 'Вызов модели обязателен'
     header = f'<div class="line"><h1>{title}</h1><p>До 5 вызовов и 180 секунд на задачу</p></div>'
+    # A client with zero successes has no measurable cost per solution.
+    # In that case switch the entire axis to a shared denominator.
+    per_success = all(r['cost_per_correct'] is not None for r in metrics.values())
+    prices = [100 * (r['cost_per_correct'] if per_success else r['usd'] / n) for r in metrics.values()]
     charts = [plots._plot('Решено', 'Доля верных ответов, %',
                           [100 * r['correct'] / n for r in metrics.values()], labels, cap=100),
-              plots._plot('Вызовы модели', 'Сумма на общих задачах',
-                          [r['calls'] for r in metrics.values()], labels, digits=0),
+              plots._plot('Цена решения' if per_success else 'Цена задачи', 'Оценка в центах США',
+                          prices, labels, digits=2),
               plots._plot('Время', 'Медиана на задачу, секунды',
                           [r['median_seconds'] for r in metrics.values()], labels, digits=2)]
     layout = 'plots' if field else 'plots two'
-    headings = ['Харнесс', 'Верно', 'Без модели' if field else 'Тайм-ауты', 'Всего, USD', 'USD за решение', 'Всего сбоев']
+    headings = ['Харнесс', 'Верно', 'Без модели' if field else 'Тайм-ауты', 'Вызовы модели', 'Всего, USD', 'Сбои']
     rows = ['<div class="by-client head">' + ''.join(f'<div>{text}</div>' for text in headings) + '</div>']
     for key, r in metrics.items():
         attr = 'by-client first' if key == 'rivet' else 'by-client'
         extra = r['offline'] if field else r['timeouts']
         infra = view['stats']['products'][key]['infrastructure']
-        cells = [data.CLIENTS[key], f"{r['correct']} / {n}", extra, num(r['usd'], 4), num(r['cost_per_correct'], 4), infra]
+        cells = [data.CLIENTS[key], f"{r['correct']} / {n}", extra, r['calls'], num(r['usd'], 4), infra]
         rows.append(f'<div class="{attr}">' + ''.join(f'<div>{escape(str(x))}</div>' for x in cells) + '</div>')
     missing = sum(r['missing'] for r in metrics.values())
-    note = 'Стоимость оценена по токенам зачётных попыток.'
+    note = 'Учтены токены всех зачётных попыток, включая ошибочные ответы.'
     if missing:
         note += f' Вызовов без данных о токенах — {missing}.'
     if field:
@@ -67,7 +71,7 @@ def _reasoning(view):
         c = view['contrasts'][0]
         detail = f"В паре с FreeHand у Rivet побед — {c['wins']}, ничьих — {c['ties']}, поражений — {c['losses']}."
     body = header + f'<div class="{layout}">{"".join(charts)}</div><section>{"".join(rows)}</section>'
-    return body + f'<p class="quiet">{detail} В последней колонке учтены все сбои инфраструктуры.</p>', note
+    return body + f'<p class="quiet">{detail} Сбои включают все попытки.</p>', note
 
 
 def _transfer(view):

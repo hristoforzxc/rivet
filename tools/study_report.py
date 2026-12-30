@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-from statistics import median
+from statistics import fmean, median
 
 from . import panel_data as data, reasoning_field, reasoning_pair, transfer_pair
 from .panel_docs import _end, _grid, num
@@ -53,7 +53,8 @@ def _metrics(panel, tasks, client):
     usd = sum(panel.accepted[k]['usage']['quarter_micro_usd'] for k in binary) / 4e6
     return dict(binary=len(binary), correct=correct, offline=len(local),
                 local_correct=sum(panel.grades[k]['result']['passed'] for k in local),
-                median_seconds=median(r['seconds'] for r in rows), calls=usage['calls'],
+                median_seconds=median(r['seconds'] for r in rows), mean_seconds=fmean(r['seconds'] for r in rows),
+                calls=usage['calls'],
                 usd=usage['quarter_micro_usd']/4e6, cost_per_correct=_divide(usd, correct),
                 missing=usage['missing_usage'], timeouts=sum(r['timeout'] for r in rows),
                 no_call_failures=sum(not r['usage']['calls'] and r['status'] != 'score' for r in rows))
@@ -72,6 +73,23 @@ def _contrasts(name, stats):
                    p=r.get('exact_p', r.get('exact_two_sided_p')), holm=r.get('holm_p'))
 
 
+def _drop_category(panel, tasks):
+    """Rivet minus FreeHand after omitting each complete BBEH stratum in turn."""
+    if not panel.status['complete'] or set(tasks.values()) != {'bbeh'}:
+        return None
+    groups = {}
+    for q in panel.plan['questions']:
+        task = q['id']
+        require(task in tasks, 'Incomplete stratum')
+        a, b = (panel.grades[task + '.' + name]['result']['points'] for name in ('rivet', 'freehand'))
+        groups.setdefault(q['stratum'], []).append(a - b)
+    if len(groups) < 2:
+        return None
+    total = sum(map(sum, groups.values()))
+    gaps = [100 * (total - sum(group)) / (len(tasks) - len(group)) for group in groups.values()]
+    return dict(groups=len(groups), min=min(gaps), max=max(gaps))
+
+
 def analyze(name, panel):
     module = STUDIES[name]
     stats = module.summary(panel)
@@ -88,6 +106,7 @@ def analyze(name, panel):
                   calls=_divide(fh['calls'], rv['calls']),
                   cost_per_correct=_divide(fh['cost_per_correct'], rv['cost_per_correct']))
     return dict(name=name, stats=stats, metrics=metrics, ratios=ratios, contrasts=list(_contrasts(name, stats)),
+                drop_category=_drop_category(panel, tasks),
                 versions={k: panel.plan['clients'][k]['version'] for k in metrics}, model=panel.plan['model'],
                 status=panel.status, end=_end(panel))
 
@@ -99,7 +118,7 @@ def _table(view):
         row = [data.CLIENTS[name], view['versions'][name], fraction]
         if view['name'] == 'field':
             row.append(f"{r['local_correct']}/{r['offline']}" if r['offline'] else '—')
-        yield [*row, r['calls'], num(r['median_seconds'], 2), num(r['usd'], 4), num(r['cost_per_correct'], 5),
+        yield [*row, r['calls'], num(r['median_seconds'], 2), num(r['mean_seconds'], 2), num(r['usd'], 4), num(r['cost_per_correct'], 5),
                r['timeouts'], r['missing']]
 
 
@@ -138,7 +157,7 @@ def markdown(view):
     if name == 'transfer':
         lines += list(_six(view))
         lines += ['В таблице ниже число решений и цена решения относятся к пяти наборам без AA. '
-                  'Число вызовов, общая стоимость и медиана времени включают AA.', '']
+                  'Число вызовов, общая стоимость и оба показателя времени включают AA.', '']
     else:
         lines += [f"Rivet решил **{rivet['correct']} из {n}** ({num(100*rivet['accuracy'])}%), "
                   f"FreeHand — **{freehand['correct']} из {n}** ({num(100*freehand['accuracy'])}%).", '']
@@ -147,7 +166,7 @@ def markdown(view):
         header.append('Локально, верно / ответов')
         lines += ['Любой участник мог ответить локально. В эту колонку попали только своевременные ответы без '
                   'вызова модели. Сбой до первого запроса остаётся неудачей.', '']
-    lines.extend(_grid([*header, 'Вызовы', 'Медиана, с', 'USD', 'USD за решение', 'Тайм-ауты', 'Без учёта токенов'],
+    lines.extend(_grid([*header, 'Вызовы', 'Медиана, с', 'Среднее, с', 'USD', 'USD за решение', 'Тайм-ауты', 'Нет данных о токенах'],
                        _table(view)))
     lines += ['', 'Расходы оценены по токенам всех зачётных попыток на общих задачах, включая неудачные. '
               'Цена решения равна этим расходам на задачах с бинарной оценкой, делённым на число решений. '
@@ -170,6 +189,12 @@ def markdown(view):
     lines.extend(_grid(header, ([r['label'], r['wins'], r['ties'], r['losses'], num(r['delta'], delta=True),
                                  num(r['p'], 5), *([num(r['holm'], 5)] if name != 'paired' else [])]
                                 for r in view['contrasts'])))
+    if sensitivity := view['drop_category']:
+        lines += ['', f"По очереди исключали каждую из {sensitivity['groups']} категорий BBEH. "
+                  f"Разница в доле решений Rivet и FreeHand на оставшихся задачах составила "
+                  f"**{num(sensitivity['min'], delta=True)} … {num(sensitivity['max'], delta=True)} п. п.** "
+                  'Так можно проверить, насколько итог зависит от одной категории. '
+                  'Границы показывают разброс этих пересчётов.']
     if not stats['complete']:
         lines += ['', 'Выборка неполная. Итоговую проверку статистической значимости не проводим.']
     lines += ['', '## Проверка', '',

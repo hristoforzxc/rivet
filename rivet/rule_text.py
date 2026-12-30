@@ -39,6 +39,10 @@ _SINGULAR = {'has': 'have', 'is': 'be', 'does': 'do', 'goes': 'go', 'was': 'was'
 
 def _action(phrase):
     phrase = _MODIFIER.sub('', _PARTICLE.sub('', phrase))
+    if sale := re.fullmatch(r'(?:(did not) (?:buy|purchase)|(?:bought|purchased)) (.+)', phrase):
+        if re.fullmatch(r'(?:an?|the|some) [\w -]{1,60}', sale[2]) and not re.search(
+                r'\b(?:unless|either|except|perhaps|maybe|or|nor|never|not|whenever|then|if|and)\b', sale[2]):
+            return 'purchased ' + sale[2], not sale[1]
     negative = re.match(r'(?:not |never |is not going to )', phrase)
     if negative:
         phrase = phrase[negative.end():]
@@ -379,6 +383,10 @@ def _compare_bounds(bounds, who, predicate):
     return None
 
 
+_INITIALS = re.compile(r"have a name whose first letter is the same as the first letter of the ([\w -]+)'s name")
+_WEALTH = re.compile(r'have more money than the ([\w-]+(?: [\w-]+)?)(?: and the ([\w-]+(?: [\w-]+)?) combined)?')
+
+
 def _comparison(facts, item, bounds):
     """Evaluate comparisons without rounding uncertain dates to a fixed month length."""
     who, predicate = item.subject, item.predicate
@@ -393,7 +401,7 @@ def _comparison(facts, item, bounds):
     side = r'\d{1,6}(?:\.\d{1,6})?'
     if m := re.fullmatch(rf'have a (\w+) that fits in a ({side}(?: x {side}){{1,2}}) inches box', predicate):
         return _fits(facts, who, m[1], m[2])
-    if m := re.fullmatch(r"have a name whose first letter is the same as the first letter of the ([\w -]+)'s name", predicate):
+    if m := _INITIALS.fullmatch(predicate):
         names = [_only(facts, x, r'be named (\w+)') for x in (who, m[1])]
         if all(names):
             return names[0][0] == names[1][0]
@@ -401,7 +409,7 @@ def _comparison(facts, item, bounds):
         color = _only(facts, who, rf'have a {m[1]} that is (\w+) in color')
         if color:
             return color.startswith(m[2])
-    if m := re.fullmatch(r'have more money than the ([\w-]+(?: [\w-]+)?)(?: and the ([\w-]+(?: [\w-]+)?) combined)?', predicate):
+    if m := _WEALTH.fullmatch(predicate):
         owners = [who] + [value for value in m.groups() if value]
         amounts = [_only(facts, name, r'have (\d{1,10}) dollars?') for name in owners]
         if all(amounts) and len(set(owners)) == len(owners):
@@ -463,7 +471,10 @@ def _general_facts(facts, rules, question):
 
 
 _TOPICS = (
-    (r'be currently in .+', r'\b(?:in|at|near|from|live|stay|visit|travel|located|abroad|reside)\b'),
+    (r'be currently in .+', r'^(?:(?:be|was|remain|work|study|walk|stand|sit|run|sleep) '
+                           r'(?:(?:currently|now|still|already|physically|temporarily|presently|located) )*'
+                           r'(?:in|at|near|from|inside|outside|abroad)|have been|live|stay|visit|travel|reside|'
+                           r'arrive|move|fly|drive|return|go|leave|land|depart)\b'),
     (r'work in .+', r'^(?:be an? |work |teach\b)|\b(?:job|employed|occupation|career|profession)\b'),
     (r'work (?:more|fewer|less) hours .+', r'\b(?:work|hours?|shift|overtime|schedule|part-time|full-time)\b'),
     (r'own .+', r'\b(?:own|have|possess|bought|purchased|received|inherited|acquired|property|belongs?)\b'),
@@ -479,6 +490,9 @@ def _support_pattern(predicate):
         if result[0][0] != 'count':
             return None
         noun = result[0][1]
+    elif m := re.fullmatch(r'purchased (?:an?|the|some) (?:[\w-]+ ){0,6}([\w-]+)', predicate):
+        return re.compile(r'\b(?:bought|purchased|paid for|ordered|spent|acquired|bidding|bid for)\b.*\b'
+                          + re.escape(m[1]) + r's?\b')
     elif m := re.fullmatch(r'have a (\w+) (?:that fits in a [\d. x]+ inches box|whose color .+|with a primary color)',
                            predicate):
         noun = m[1]
@@ -496,8 +510,24 @@ def _missing_support(facts, conclusions, item):
     mention = _support_pattern(item.predicate)
     if mention is None:
         return False
-    return not (any(f.subject == item.subject and mention.search(f.predicate) for f in facts)
-                or any(f.subject in (item.subject, '*') and mention.search(f.predicate) for f in conclusions))
+
+    def relevant(predicate):
+        if not mention.search(predicate):
+            return False
+        if item.predicate.startswith('own '):
+            # A tally of friends or cash is not evidence of other property.
+            if re.fullmatch(r'have \w+ (?:friends?|dollars?|euros?|pounds?)', predicate):
+                return bool(re.search(r'\b(?:cash|money|friends?|dollars?|euros?|pounds?|currency)\b', item.predicate))
+            if obj := re.fullmatch(r'have an? (\w+) that is \w+ in colou?r', predicate):
+                return bool(set(item.predicate.split()) & {obj[1], 'something', 'property', 'item', 'object'})
+        return True
+
+    owners = {item.subject}
+    if match := _INITIALS.fullmatch(item.predicate) or _WEALTH.fullmatch(item.predicate):
+        owners.update(who for who in match.groups() if who)
+    return any(not (any(f.subject == who and relevant(f.predicate) for f in facts)
+                    or any(f.subject in (who, '*') and relevant(f.predicate) for f in conclusions))
+               for who in owners)
 
 
 def _leaves(facts, rules, question, *, require_support=False):
@@ -562,39 +592,6 @@ def _render(tree, external, rules, positions):
     return branch
 
 
-def _geographic_prediction(tree, source, text):
-    """Check all surviving branches against the same set of current observations."""
-    from . import places
-    if ('currently in ' not in text and 'at the moment' not in text) or not places.permitted(text):
-        return None
-    facts, rules = source[:2]
-    determined = {}
-
-    def evaluate(node):
-        checkpoint()
-        if isinstance(node, str):
-            return node
-        item, yes, no = node
-        if item not in determined:
-            state = None
-            if item.predicate.startswith('be currently in '):
-                related = [f for f in facts if f.subject == item.subject and f.predicate.startswith('be currently in ')]
-                changing = any(r.conclusion.subject in ('*', item.subject)
-                               and r.conclusion.predicate.startswith('be currently in ') for r in rules)
-                if not changing and all(f.positive for f in related):
-                    state = places.location([f.predicate for f in related], item.predicate)
-            determined[item] = state
-        if determined[item] is not None:
-            return evaluate(yes if determined[item] == item.positive else no)
-        first = evaluate(yes)
-        return first if first is not None and first == evaluate(no) else None
-
-    verdict = evaluate(tree)
-    if verdict and any(v is not None for v in determined.values()):
-        return dict(assumption=places.SOURCE, inductive_prediction=verdict)
-    return None
-
-
 def _proof(text, used=None):
     text = ' '.join(text.casefold().split())
     if not all(re.search(rf'\b{word}\b', text) for word in ('proved', 'disproved', 'unknown')):
@@ -614,7 +611,8 @@ def _proof(text, used=None):
                                   'from 1 after the facts heading. Verify both the subject and the predicate. '
                                   'Follow if_provable only with support. Missing evidence does not prove a negative.')
         details['cases'] = _render(decision, external, {r.number: r for r in rules}, positions)
-        if hint := _geographic_prediction(decision, source, text):
+        from . import rule_context
+        if hint := rule_context.prediction(decision, source, text):
             details.update(hint)
         return source, decision, Calculation('conditional rule inference', details)
     return source, decision, Calculation('prioritized rule inference', details, decision)

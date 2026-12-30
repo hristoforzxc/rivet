@@ -69,6 +69,23 @@ class Limits:
         self._weight(obj, set(), MAX_WEIGHT)
         return obj
 
+    def inspect(self, obj):
+        """Check existing storage without billing its entire size as newly allocated.
+
+        Scan the actual contents each time, so no alias or callback can leave
+        stale size metadata. Only a flat collection of small integers qualifies.
+        Its worst expanded weight is 1 + 2 * MAX_ITEMS, including dictionary keys.
+        """
+        kind = type(obj)
+        if kind in (list, dict) and len(obj) >= 16:
+            require(len(obj) <= MAX_ITEMS)
+            groups = (obj, obj.values()) if kind is dict else (obj,)
+            if all(all(map(int.__instancecheck__, group)) and
+                   max(group).bit_length() <= 31 and min(group).bit_length() <= 31 for group in groups):
+                self.consume(1 + len(groups) * ((len(obj) + 7) // 8))
+                return obj
+        return self.value(obj)
+
     def _weight(self, obj, seen, remaining):
         kind = type(obj)
         require(remaining > 0)
@@ -356,5 +373,5 @@ def method(budget, obj, name, args, kw):
             raise DataKeyError from exc
         raise
     if kind in (*MAPPINGS, set, list, deque):
-        budget.value(obj)
+        budget.inspect(obj)
     return result

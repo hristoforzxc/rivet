@@ -246,7 +246,7 @@ class Trace(Calls):
                     obj, index = env, target.id
                 else:
                     require(isinstance(target, ast.Subscript))
-                    obj, index = self.expr(target.value, env), self.index(target.slice, env)
+                    obj, index = self.container(target.value, env), self.index(target.slice, env)
                     require(type(obj) in (list, deque, *MAPPINGS))
                 value = self.value(obj[index])
                 other = self.expr(node.value, env)
@@ -258,7 +258,7 @@ class Trace(Calls):
                         require(type(other) in MAPPINGS)
                     obj[index] = self.value(binary(type(node.op), self.value(value), other, inplace=True))
                 if obj is not env:
-                    self.value(obj)
+                    self.inspect(obj)
             elif isinstance(node, ast.Delete):
                 for target in node.targets:
                     self.delete(target, env)
@@ -327,6 +327,15 @@ class Trace(Calls):
             return slice(*(self.expr(x, env) if x else None for x in (node.lower, node.upper, node.step)))
         return self.expr(node, env)
 
+    def container(self, node, env):
+        # Reading a single slot does not copy the base. Validate the result
+        # in expr(), and check the whole receiver after a write.
+        if isinstance(node, ast.Name):
+            obj = env[node.id]
+            if type(obj) in (list, tuple, *MAPPINGS, deque, str, bytes, range):
+                return obj
+        return self.expr(node, env)
+
     def delete(self, node, env):
         if isinstance(node, ast.Name):
             require(node.id in env.maps[0] and env[node.id] is not _UNBOUND)
@@ -346,13 +355,13 @@ class Trace(Calls):
         if isinstance(node, ast.Name):
             env[node.id] = value
         elif isinstance(node, ast.Subscript):
-            obj = self.expr(node.value, env)
+            obj = self.container(node.value, env)
             require(type(obj) in (*MAPPINGS, deque, list))
             index = self.index(node.slice, env)
             if type(index) is slice:
                 value = self.collect(value)
             obj[index] = value
-            self.value(obj)
+            self.inspect(obj)
         elif isinstance(node, (ast.List, ast.Tuple)):
             parts = node.elts
             stars = [i for i, child in enumerate(parts) if isinstance(child, ast.Starred)]
@@ -400,7 +409,7 @@ class Trace(Calls):
                     not (obj.group == 'module' and obj.name == 'typing'))
         if type(obj) is Symbol or (type(obj) is tuple and all(type(x) is Symbol for x in obj)):
             return obj
-        return self.value(obj)
+        return self.inspect(obj) if isinstance(node, ast.Name) else self.value(obj)
 
     def _expr(self, node, env):
         if isinstance(node, ast.Name):
@@ -410,9 +419,12 @@ class Trace(Calls):
         if isinstance(node, ast.Attribute):
             return attribute(self.expr(node.value, env), node.attr)
         if isinstance(node, ast.Subscript):
-            obj, index = self.expr(node.value, env), self.index(node.slice, env)
+            obj, index = self.container(node.value, env), self.index(node.slice, env)
             try:
-                return obj[index]
+                result = obj[index]
+                if type(obj) in MAPPINGS and type(obj) is not dict:
+                    self.value(obj)
+                return result
             except KeyError as exc:
                 raise DataKeyError from exc
         if isinstance(node, (ast.List, ast.Tuple, ast.Set)):

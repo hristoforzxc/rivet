@@ -182,7 +182,7 @@ class Calls(Limits):
         else:
             require(fn.group == 'bound')
             obj = fn.target
-        self.value(obj)
+        self.inspect(obj)
         if type(obj) is list and fn.name == 'sort' and 'key' in kw:
             require(not args and set(kw) <= {'key', 'reverse'})
             obj.sort(**self._key(kw))

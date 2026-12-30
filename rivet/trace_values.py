@@ -7,6 +7,7 @@ modules, code objects or host callables are values in this language.
 from __future__ import annotations
 
 import ast
+from collections import Counter, defaultdict, deque
 import math
 import operator
 import re
@@ -21,7 +22,8 @@ MAX_BITS = 2048
 MAX_WEIGHT = 32768
 SCALARS = (bool, int, float, str, bytes, type(None))
 SEQUENCES = (str, bytes, list, tuple)
-CONTAINERS = (list, tuple, dict, set)
+MAPPINGS = (dict, Counter, defaultdict)
+CONTAINERS = (list, tuple, *MAPPINGS, set, deque)
 VIEWS = (type({}.keys()), type({}.items()), type({}.values()))
 
 
@@ -78,11 +80,11 @@ class Limits:
         elif kind in CONTAINERS or kind in VIEWS:
             require(len(obj) <= MAX_ITEMS and len(seen) < 20 and id(obj) not in seen)
             seen.add(id(obj))
-            entries = obj.items() if kind is dict else obj
+            entries = obj.items() if kind in MAPPINGS else obj
             for entry in entries:
-                key = entry[0] if kind is dict else entry
+                key = entry[0] if kind in MAPPINGS else entry
                 size += self._weight(key, seen, remaining - size)
-                if kind is dict:
+                if kind in MAPPINGS:
                     size += self._weight(entry[1], seen, remaining - size)
             seen.remove(id(obj))
         elif kind is range:
@@ -96,7 +98,7 @@ class Limits:
 
     def iterate(self, obj, *, unordered=False):
         kind = type(obj)
-        require(kind in (*SEQUENCES, *VIEWS, dict, range, Stream) or unordered and kind is set)
+        require(kind in (*SEQUENCES, *VIEWS, *MAPPINGS, deque, range, Stream) or unordered and kind is set)
         return self._iterate(obj.items if kind is Stream else iter(obj))
 
     def _iterate(self, source):
@@ -189,8 +191,8 @@ def _percent(pattern, values):
 
 def binary(op, left, right, *, inplace=False):
     """Avoid constructing a large result before checking it."""
-    if op is ast.Mult and (type(left) in SEQUENCES or type(right) in SEQUENCES):
-        value, count = (left, right) if type(left) in SEQUENCES else (right, left)
+    if op is ast.Mult and (type(left) in (*SEQUENCES, deque) or type(right) in (*SEQUENCES, deque)):
+        value, count = (left, right) if type(left) in (*SEQUENCES, deque) else (right, left)
         require(type(count) in (int, bool) and len(value) * max(count, 0) <=
                 (MAX_TEXT if type(value) in (str, bytes) else MAX_ITEMS))
     elif op is ast.Mod:
@@ -203,7 +205,7 @@ def binary(op, left, right, *, inplace=False):
             require((left.bit_length() - 1) * right <= MAX_BITS)
     elif op in (ast.LShift, ast.RShift):
         require(type(right) in (int, bool) and 0 <= right <= MAX_BITS)
-    fn = _INPLACE.get(op) if inplace and type(left) in (list, set, dict) else None
+    fn = _INPLACE.get(op) if inplace and type(left) in (list, set, *MAPPINGS, deque) else None
     return (fn or _BINARY[op])(left, right)
 
 
@@ -255,6 +257,10 @@ METHODS = {
           'issubset issuperset remove symmetric_difference symmetric_difference_update union update'),
 }
 METHODS = {k: frozenset(v.split()) for k, v in METHODS.items()}
+METHODS[defaultdict] = METHODS[dict] - {'fromkeys'}
+METHODS[Counter] = METHODS[defaultdict] | {'most_common', 'total', 'elements', 'subtract'}
+METHODS[deque] = frozenset(('append appendleft clear copy count extend extendleft index insert pop popleft '
+                           'remove reverse rotate').split())
 
 
 def method(budget, obj, name, args, kw):
@@ -292,22 +298,35 @@ def method(budget, obj, name, args, kw):
         require(len(obj) * max(1, largest) <= MAX_TEXT)
     elif name == 'maketrans':
         return str.maketrans(*args, **kw)
-    elif name == 'extend':
+    elif name in ('extend', 'extendleft'):
         require(len(args) == 1 and not kw)
         if type(args[0]) is Stream:
             for item in budget.iterate(args[0]):
-                require(len(obj) < MAX_ITEMS)
-                obj.append(item)
+                require(len(obj) < MAX_ITEMS or kind is deque and obj.maxlen is not None)
+                if name == 'extendleft':
+                    obj.appendleft(item)
+                else:
+                    obj.append(item)
                 budget.value(obj)
             return None
         args = [budget.collect(args[0])]
     elif name == 'fromkeys':
         require(1 <= len(args) <= 2 and not kw)
         return dict.fromkeys(budget.collect(args[0]), *args[1:])
-    elif name == 'update' and kind is dict:
+    elif name == 'elements' and kind is Counter:
+        require(not args and not kw and all(type(n) is int and n <= MAX_ITEMS for n in obj.values()))
+        return Stream(obj.elements())
+    elif name in ('update', 'subtract') and kind in MAPPINGS:
         require(len(args) <= 1)
-        if args and type(args[0]) is not dict:
-            args = [budget.collect(args[0])]
+        if args and type(args[0]) not in MAPPINGS:
+            if type(args[0]) is Stream:
+                # A generator can observe intermediate counts and keys.
+                for item in budget.iterate(args[0]):
+                    getattr(kind, name)(obj, [item])
+                    budget.value(obj)
+                args = []
+            else:
+                args = [budget.collect(args[0])]
     elif name == 'sort':
         require(not args and 'key' not in kw)
     elif kind is set:
@@ -315,6 +334,6 @@ def method(budget, obj, name, args, kw):
             require(not kw and len(args) <= 16)
             args = [budget.collect(x, unordered=True) for x in args]
     result = getattr(kind, name)(obj, *args, **kw)
-    if kind in (dict, set, list):
+    if kind in (*MAPPINGS, set, list, deque):
         budget.value(obj)
     return result

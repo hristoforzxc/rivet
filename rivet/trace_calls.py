@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import bisect
+from collections import Counter, defaultdict, deque
 from dataclasses import dataclass
 import functools
 import heapq
@@ -11,7 +12,7 @@ import itertools
 import math
 import string
 
-from .trace_values import (MAX_BITS, MAX_ITEMS, MAX_TEXT, METHODS, SEQUENCES, VIEWS, Limits, Stream,
+from .trace_values import (MAPPINGS, MAX_BITS, MAX_ITEMS, MAX_TEXT, METHODS, SEQUENCES, VIEWS, Limits, Stream,
                            Unsupported, binary, method, printable, require)
 
 
@@ -30,6 +31,8 @@ _NAMES = ('all any ascii bytes dict enumerate filter format isinstance iter list
           'repr reversed set sorted str sum tuple type zip')
 BUILTINS = {name: Symbol('builtin', name) for name in (*_SCALAR, *_NAMES.split())}
 _BUILTIN_TYPES = {k: BUILTINS.get(k, Symbol('builtin', k)) for k in _TYPES}
+_COLLECTIONS = {cls.__name__: cls for cls in (deque, defaultdict, Counter)}
+_COLLECTION_TYPES = {k: Symbol('collections', k) for k in _COLLECTIONS}
 _MATH = frozenset(('acos acosh asin asinh atan atan2 atanh ceil comb copysign cos cosh degrees dist erf erfc '
                    'exp expm1 fabs factorial floor fmod frexp fsum gamma gcd hypot isclose isfinite isinf isnan '
                    'isqrt lcm ldexp lgamma log log10 log1p log2 modf perm pow prod radians remainder sin sinh '
@@ -44,13 +47,15 @@ _STATIC = {'str': ('maketrans',), 'bytes': ('fromhex',), 'dict': ('fromkeys',), 
 _OPERATORS = dict(add=ast.Add, sub=ast.Sub, mul=ast.Mult, mod=ast.Mod, xor=ast.BitXor,
                   or_=ast.BitOr, and_=ast.BitAnd, floordiv=ast.FloorDiv, truediv=ast.Div, pow=ast.Pow)
 _LIBRARY = {
+    'collections': _COLLECTIONS,
     'math': _MATH,
     'operator': _OPERATORS,
     'functools': {'reduce'},
     'heapq': {'heapify', 'heappush', 'heappop', 'heapreplace', 'heappushpop', 'nlargest', 'nsmallest'},
     'bisect': {'bisect', 'bisect_left', 'bisect_right', 'insort', 'insort_left', 'insort_right'},
     'itertools': {'accumulate', 'chain', 'combinations', 'combinations_with_replacement', 'islice',
-                  'pairwise', 'permutations', 'product', 'repeat', 'zip_longest'},
+                  'pairwise', 'permutations', 'product', 'repeat', 'zip_longest', 'groupby', 'compress',
+                  'dropwhile', 'takewhile', 'starmap'},
 }
 
 
@@ -62,6 +67,8 @@ def module(name):
 def attribute(obj, name):
     if type(obj) is Symbol:
         if obj.group == 'module':
+            if obj.name == 'collections':
+                return _COLLECTION_TYPES[name]
             if name in _LIBRARY.get(obj.name, ()):
                 return Symbol(obj.name, name)
             return _CONSTANTS[obj.name][name]
@@ -72,6 +79,8 @@ def attribute(obj, name):
         return Symbol('unbound', name, obj.name)
     if type(obj) is range and name in ('start', 'step', 'stop'):
         return getattr(obj, name)
+    if type(obj) is deque and name == 'maxlen':
+        return obj.maxlen
     require(name in METHODS.get(type(obj), ()))
     return Symbol('bound', name, obj)
 
@@ -98,7 +107,10 @@ def math_call(budget, name, args, kw):
 def _type_spec(value):
     if type(value) is tuple:
         return tuple(_type_spec(x) for x in value)
-    require(type(value) is Symbol and value.group == 'builtin' and value.name in _TYPES)
+    require(type(value) is Symbol)
+    if value.group == 'collections':
+        return _COLLECTIONS[value.name]
+    require(value.group == 'builtin' and value.name in _TYPES)
     return _TYPES[value.name]
 
 
@@ -114,6 +126,8 @@ class Calls(Limits):
             return self.call_user(fn.target, args, kw)
         if fn.group == 'builtin':
             return self.builtin(fn.name, args, kw)
+        if fn.group == 'collections':
+            return self.collection(fn.name, args, kw)
         if fn.group == 'math':
             return math_call(self, fn.name, args, kw)
         if fn.group == 'operator':
@@ -146,6 +160,24 @@ class Calls(Limits):
             return None
         return method(self, obj, fn.name, args, kw)
 
+    def collection(self, name, args, kw):
+        if name == 'deque':
+            require(len(args) <= 2 and set(kw) <= {'maxlen'} and (len(args) < 2 or not kw))
+            limit = args[1] if len(args) == 2 else kw.get('maxlen')
+            require(limit is None or type(limit) is int and 0 <= limit <= MAX_ITEMS)
+            return deque(self.collect(args[0]) if args else (), maxlen=limit)
+        if name == 'defaultdict':
+            factory, args = (args[0], args[1:]) if args else (None, [])
+            if factory is not None:
+                require(type(factory) is Symbol and factory.group == 'builtin' and
+                        factory.name in ('int', 'bool', 'float', 'list', 'set', 'tuple', 'dict', 'str'))
+                factory = _TYPES[factory.name]
+            return defaultdict(factory, self.builtin('dict', args, kw))
+        require(name == 'Counter' and len(args) <= 1)
+        if args and type(args[0]) not in MAPPINGS:
+            args = [self.collect(args[0])]
+        return Counter(*args, **kw)
+
     def _callback(self, fn):
         require(type(fn) is Symbol)
         def run(*args):
@@ -174,6 +206,21 @@ class Calls(Limits):
         return result
 
     def iterator(self, name, args, kw):
+        if name == 'groupby':
+            require(1 <= len(args) <= 2 and set(kw) <= {'key'} and (len(args) == 1 or not kw))
+            key = args[1] if len(args) == 2 else kw.get('key')
+            source = itertools.groupby(self.iterate(args[0]), self._callback(key) if key is not None else None)
+            # Groups share their parent's iterator, even when stored for later.
+            return ((label, Stream(group)) for label, group in source)
+        if name == 'compress':
+            require(len(args) == 2 and not kw)
+            return itertools.compress(*(self.iterate(x) for x in args))
+        if name in ('dropwhile', 'takewhile', 'starmap'):
+            require(len(args) == 2 and not kw)
+            source = self.iterate(args[1])
+            if name == 'starmap':
+                source = (self.collect(x) for x in source)
+            return getattr(itertools, name)(self._callback(args[0]), source)
         if name == 'from_iterable':
             require(len(args) == 1 and not kw)
             return itertools.chain.from_iterable(self.iterate(x) for x in self.iterate(args[0]))
@@ -213,6 +260,8 @@ class Calls(Limits):
             return _SCALAR[name](*args, **kw)
         if name == 'type':
             require(len(args) == 1 and not kw)
+            if type(args[0]).__name__ in _COLLECTION_TYPES:
+                return _COLLECTION_TYPES[type(args[0]).__name__]
             return _BUILTIN_TYPES[type(args[0]).__name__]
         if name == 'isinstance':
             require(len(args) == 2 and not kw)
@@ -245,7 +294,7 @@ class Calls(Limits):
             return bytes(self.collect(args[0]))
         if name == 'dict':
             require(len(args) <= 1)
-            if args and type(args[0]) is not dict:
+            if args and type(args[0]) not in MAPPINGS:
                 args = [self.collect(args[0])]
             return dict(*args, **kw)
         if name in ('list', 'tuple', 'set'):
@@ -291,7 +340,7 @@ class Calls(Limits):
             require(1 <= len(args) <= 2 and set(kw) <= {'start'})
             return Stream(enumerate(self.iterate(args[0]), *args[1:], **kw))
         if name == 'reversed':
-            require(len(args) == 1 and not kw and type(args[0]) in (*SEQUENCES, *VIEWS, dict, range))
+            require(len(args) == 1 and not kw and type(args[0]) in (*SEQUENCES, *VIEWS, *MAPPINGS, deque, range))
             return Stream(reversed(args[0]))
         if name == 'zip':
             require(set(kw) <= {'strict'})

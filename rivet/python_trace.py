@@ -7,14 +7,14 @@ its own lexical scopes and the operations declared in trace_calls.
 from __future__ import annotations
 
 import ast
-from collections import ChainMap
+from collections import ChainMap, deque
 from hashlib import sha256
 import re
 from time import monotonic
 
 from . import calculation
 from .trace_calls import BUILTINS, Calls, Symbol, attribute, module
-from .trace_values import (COMPARE, MAX_ITEMS, MAX_TEXT, UNARY, Stream, Unsupported, binary, display,
+from .trace_values import (COMPARE, MAPPINGS, MAX_ITEMS, MAX_TEXT, UNARY, Stream, Unsupported, binary, display,
                            field, method, printable, require)
 
 _HEADER = re.compile(r'(?:What (?:value )?does this Python function(?: call)? return|'
@@ -94,8 +94,9 @@ def _signature(node):
 
 def _program(code):
     tree = ast.parse(code)
-    require(len(tree.body) == 2)
-    fn, last = tree.body
+    require(2 <= len(tree.body) <= 10)
+    *imports, fn, last = tree.body
+    require(all(isinstance(node, (ast.ImportFrom, ast.Import)) for node in imports))
     require(isinstance(fn, ast.FunctionDef) and isinstance(last, ast.Expr) and isinstance(last.value, ast.Call)
             and isinstance(last.value.func, ast.Name) and last.value.func.id == fn.name)
     for i, node in enumerate(ast.walk(tree)):
@@ -116,13 +117,14 @@ def _program(code):
                 attribute(module(node.module), ref.name)
         elif isinstance(node, ast.comprehension):
             require(not node.is_async)
-    return fn, last.value
+    return imports, fn, last.value
 
 
 class Trace(Calls):
     def run(self, code):
-        fn, call = _program(code)
+        imports, fn, call = _program(code)
         env = ChainMap({}, BUILTINS)
+        self.block(imports, env)
         env[fn.name] = self.function(fn, env)
         result = self.value(self.expr(call, env))
         printable(result, final=True)
@@ -194,15 +196,15 @@ class Trace(Calls):
                 else:
                     require(isinstance(target, ast.Subscript))
                     obj, index = self.expr(target.value, env), self.index(target.slice, env)
-                    require(type(obj) in (list, dict))
+                    require(type(obj) in (list, deque, *MAPPINGS))
                 value = self.value(obj[index])
                 other = self.expr(node.value, env)
-                if type(value) is list and isinstance(node.op, ast.Add):
+                if type(value) in (list, deque) and isinstance(node.op, ast.Add):
                     method(self, value, 'extend', [other], {})
                     obj[index] = value
                 else:
-                    if type(value) is dict and isinstance(node.op, ast.BitOr):
-                        require(type(other) is dict)
+                    if type(value) in MAPPINGS and isinstance(node.op, ast.BitOr):
+                        require(type(other) in MAPPINGS)
                     obj[index] = self.value(binary(type(node.op), self.value(value), other, inplace=True))
                 if obj is not env:
                     self.value(obj)
@@ -262,7 +264,7 @@ class Trace(Calls):
             env[node.id] = _UNBOUND
         elif isinstance(node, ast.Subscript):
             obj = self.expr(node.value, env)
-            require(type(obj) in (dict, list))
+            require(type(obj) in (*MAPPINGS, deque, list))
             del obj[self.index(node.slice, env)]
         elif isinstance(node, (ast.List, ast.Tuple)):
             for child in node.elts:
@@ -276,7 +278,7 @@ class Trace(Calls):
             env[node.id] = value
         elif isinstance(node, ast.Subscript):
             obj = self.expr(node.value, env)
-            require(type(obj) in (dict, list))
+            require(type(obj) in (*MAPPINGS, deque, list))
             index = self.index(node.slice, env)
             if type(index) is slice:
                 value = self.collect(value)
@@ -344,7 +346,7 @@ class Trace(Calls):
             for key, item in zip(node.keys, node.values):
                 if key is None:
                     mapping = self.expr(item, env)
-                    require(type(mapping) is dict)
+                    require(type(mapping) in MAPPINGS)
                     result.update(mapping)
                 else:
                     pos = self.expr(key, env)
@@ -401,8 +403,8 @@ class Trace(Calls):
 
     def compare(self, op, left, right):
         if op in (ast.Is, ast.IsNot):
-            require(left is None or right is None or type(left) in (bool, list, set, dict, Stream, Symbol)
-                    or type(right) in (bool, list, set, dict, Stream, Symbol))
+            identities = (bool, list, set, *MAPPINGS, deque, Stream, Symbol)
+            require(left is None or right is None or type(left) in identities or type(right) in identities)
             return (left is right) == (op is ast.Is)
         if op in (ast.In, ast.NotIn) and type(right) is Stream:
             right = self.iterate(right)

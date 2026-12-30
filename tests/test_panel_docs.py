@@ -44,7 +44,8 @@ class PublishedReports(unittest.TestCase):
         grades = {key: g for key, g in self.panel.grades.items()
                   if not key.startswith(tuple(t + '.' for t in self.panel.matched('terminal')))}
         n = self.panel.status['matched_tasks'] - len(self.panel.matched('terminal'))
-        panel = replace(self.panel, grades=grades, status=dict(self.panel.status, complete=False, matched_tasks=n))
+        panel = replace(self.panel, grades=grades,
+                        status=dict(self.panel.status, complete=False, matched_tasks=n, exhausted=0))
         r = stats.report(panel)
         headline = docs.headline(panel, r)
         self.assertIn('Промежуточный', headline)
@@ -67,6 +68,31 @@ class PublishedReports(unittest.TestCase):
             chart.overview(replace(panel, status=dict(panel.status, complete=True)), r, counts=True)
         with self.assertRaisesRegex(ValueError, 'Need matched'):
             chart.overview(panel, r)
+
+    def test_closed_incomplete_collection_keeps_missing_primary_and_no_final_p(self):
+        p = self.panel
+        status = dict(p.status, planned=575, accepted=556, scored=556, exhausted=19,
+                      remaining_grader_requests=0, complete=False)
+        closed = replace(p, status=status)
+        self.assertTrue(stats.closed_with_gaps(status))
+        for changes in (dict(exhausted=18), dict(remaining_grader_requests=1), dict(scored=555)):
+            self.assertFalse(stats.closed_with_gaps(status | changes))
+        for doc in [docs.headline(closed, self.stats), docs.full_report(closed, self.stats),
+                    *chart.documents(closed, self.stats).values()]:
+            self.assertIn('Сбор завершён с пропусками', doc)
+            self.assertNotIn('Промежуточн', doc)
+        self.assertIn('исчерпаны повторы', docs.full_report(closed, self.stats))
+
+    def test_terminal_table_distinguishes_missing_rejected_partial_and_full(self):
+        p = self.panel
+        title = next(q['id'] for q in p.plan['questions'] if q['suite'] == 'terminal')
+        grades = {title+'.rivet': dict(result=dict(passed=False, tests=9, tests_passed=7, tests_skipped=0)),
+                  title+'.freehand': dict(result=dict(passed=True, tests=9, tests_passed=8, tests_skipped=1)),
+                  title+'.pi': dict(result=dict(passed=False, points=0))}
+        rows = docs._terminal(replace(p, grades=grades))
+        self.assertIn('7/9 | 8/9 (пропуски — 1) ✓ | — | 0 без тестов | —', '\n'.join(rows))
+        self.assertIn('не входят в общий зачёт', rows[-1])
+        self.assertEqual(docs._terminal(replace(p, grades={})), [])
 
     def test_no_solutions_chart_if_only_aa_has_matched_data(self):
         tasks = self.panel.matched('aa')

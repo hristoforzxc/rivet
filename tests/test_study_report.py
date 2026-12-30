@@ -84,6 +84,17 @@ class StudyReports(TestCase):
                 with self.assertRaisesRegex(ValueError, 'common'):
                     report.analyze(name, ledger(name, empty=True))
 
+    def test_exhausted_missing_attempts_are_distinct_from_an_active_study(self):
+        for name in report.STUDIES:
+            with self.subTest(study=name):
+                panel = ledger(name, partial=True)
+                panel.status['exhausted'] = panel.status['planned'] - panel.status['accepted']
+                view = report.analyze(name, panel)
+                for doc in (report.markdown(view), chart.document(view)):
+                    self.assertIn('Сбор завершён с пропусками', doc)
+                self.assertIn('Выборка неполная', report.markdown(view))
+                self.assertTrue(all(r['p'] is None and r['holm'] is None for r in view['contrasts']))
+
     def test_transfer_signed_index_stays_separate(self):
         panel = ledger('transfer')
         for k, g in panel.grades.items():

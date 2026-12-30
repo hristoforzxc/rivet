@@ -8,6 +8,7 @@ from statistics import median
 
 from . import panel_data as data, reasoning_field, reasoning_pair, transfer_pair
 from .panel_docs import _end, _grid, num
+from .panel_stats import closed_with_gaps
 from .scorecard import require
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -128,6 +129,8 @@ def _six(view):
 def markdown(view):
     name, stats, status = view['name'], view['stats'], view['status']
     label = 'Завершено' if stats['complete'] else 'Промежуточно'
+    if closed_with_gaps(status):
+        label = 'Сбор завершён с пропусками'
     rivet, freehand = (stats['products'][k] for k in ('rivet', 'freehand'))
     n = stats['matched']
     lines = [f'# {TITLES[name]}', '', f"**{label}** · {view['end']} · Общих задач — **{n} из {stats['planned']}**. "

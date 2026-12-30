@@ -9,7 +9,7 @@ import math
 from pathlib import Path
 
 from .panel_data import BINARY, CLIENTS, DATA, SUITES, canonical, read_panel
-from .panel_stats import report
+from .panel_stats import closed_with_gaps, report
 from .render_scorecard import ASSETS, STATIC, embedded, typefaces
 from .scorecard import require
 
@@ -91,12 +91,19 @@ def _page(panel, body, foot, *, matrix=False):
     version = escape(panel.plan['clients']['rivet']['version'])
     model = escape(panel.plan['model'])
     matched, total = panel.status['matched_tasks'], len(panel.plan['questions'])
-    sample = f'Выборка · {_count(total)}' if panel.status['complete'] else f'Промежуточно · {matched} из {total} задач'
+    sample = sample_label(panel.status, matched, total)
     return f'''<!doctype html><html lang="ru"><meta charset="utf-8"><style>{typefaces()}{STYLE}</style>
     <main class="{'matrix' if matrix else 'overview'}"><header>
     <div class="brand"><img src="{icon}" alt="">Rivet <small>v{version}</small></div>
     <div class="lead"><b>{sample}</b><span>5 харнессов</span><div class="stamp">{model}</div></div></header>
     {body}<footer><span>{foot}</span><code>Снимок {panel.manifest[:12]}</code></footer></main></html>'''
+
+
+def sample_label(status, matched, total):
+    if status['complete']:
+        return f'Выборка · {_count(total)}'
+    phase = 'Сбор завершён с пропусками' if closed_with_gaps(status) else 'Промежуточно'
+    return f'{phase} · {matched} из {total} задач'
 
 
 def _plot(title, caption, values, labels, *, cap=None, digits=1):

@@ -97,7 +97,7 @@ def document(view):
     body, note = _transfer(view) if transfer else _reasoning(view)
     matched, total = stats['matched'], stats['planned']
     tag = 'Шесть наборов' if transfer else 'BBEH'
-    scope = plots._count(total) if stats['complete'] else f'Промежуточно · {matched} из {total} задач'
+    scope = plots._count(total) if stats['complete'] else plots.sample_label(view['status'], matched, total)
     brand = embedded(STATIC / 'rivet.svg', 'image/svg+xml')
     cls = 'experiment twins' if transfer else 'experiment'
     version, model = escape(view['versions']['rivet']), escape(view['model'])

@@ -143,7 +143,8 @@ class FunctionReference(unittest.TestCase):
         expanded = reference.predict(self.subject, base + guard, 3)
         trial = expanded.run(self.ws, 4)
         self.assertGreater(trial['total'], trial['passed'])
-        self.assertIn('[2, 2, 5]', trial['mismatches'][0]['call'])
+        self.assertEqual(trial['mismatches'][0], dict(call='Tally().total([2, 2], 1)', expected='5', actual='3'))
+        self.assertIn((([2, 2, 5], 1), {}, 10), expanded.cases)
         self.assertEqual(expanded.cases, reference.predict(self.subject, base + guard, 3).cases)
         for (nums, start), kwargs, expected in expanded.cases:
             self.assertFalse(kwargs)
@@ -170,6 +171,38 @@ class FunctionReference(unittest.TestCase):
         self.assertEqual(len(counted['observations']), 3)
         self.assertTrue(all('inputs_after_call' in note and 'same_value_other_type_or_order' in note
                             for note in counted['observations']))
+
+    def test_report_prefers_short_inputs_and_keeps_different_failure_modes(self):
+        code = ("def reference(nums, start=0): return sum(nums, start)\n"
+                "def cases(): return [([5]*n,) for n in (12, 10, 8, 6, 3, 2, 1)] + [([4]*5,), ([0],)]")
+        trial = reference.predict(self.subject, code, 4)
+        self.ws.write('counter.py', GOOD.replace('return sum(nums, start)',
+                      'if len(nums) == 5: raise ArithmeticError("detail")\n'
+                      '        if len(nums) == 6: raise IndexError\n'
+                      '        return 0'))
+        result = trial.run(self.ws, 4, observe=True)
+        self.assertEqual((result['passed'], result['total']), (1, 9))
+        self.assertEqual([m['actual'] for m in result['mismatches']], ['0', 'ArithmeticError', 'IndexError'])
+        self.assertEqual(result['mismatches'][0], dict(call='Tally().total([5])', expected='5', actual='0'))
+        self.assertNotIn('detail', repr(result))
+        self.assertEqual(result, trial.run(self.ws, 4, observe=True))
+
+    def test_compact_report_never_changes_the_order_of_execution_or_public_diagnostics(self):
+        code = ("def reference(nums, start=0): return sum(nums, start)\n"
+                "def cases(): return [([7]*n,) for n in range(7, 0, -1)]")
+        trial = reference.predict(self.subject, code, 4)
+        self.ws.write('counter.py', GOOD.replace('return sum(nums, start)',
+                      'from pathlib import Path\n'
+                      '        with Path("calls").open("a+") as log:\n'
+                      '            log.write(str(len(nums)))\n'
+                      '            log.seek(0)\n'
+                      '            return log.read()'))
+        result = trial.run(self.ws, 4)
+        self.assertEqual([m['actual'] for m in result['mismatches']], ["'7654321'", "'765432'", "'76543'"])
+        public = replace(self.subject, cases=trial.cases, continuations=(), roundings=())
+        result = public.run(self.ws, 4)
+        self.assertEqual([m['actual'] for m in result['mismatches']], ["'7'", "'76'", "'765'"])
+        self.assertFalse((self.home / 'calls').exists())
 
     def test_fault_in_optional_case_does_not_erase_original_probes(self):
         original = ('def reference(nums, start=0):\n'

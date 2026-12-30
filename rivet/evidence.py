@@ -531,15 +531,22 @@ class Examples:
     continuations: tuple = ()
     roundings: tuple = ()  # None = direct result, () = round(x), (n,) = round(x, n)
     owner: str | None = None
+    compact_failures: bool = False
 
     def run(self, workspace, timeout, *, observe=False, versions=None):
         n = len(self.cases)
         reuse = self.continuations or (self.session,) * n
         roundings = self.roundings or (None,) * n
+        # Rank the original inputs before the draft can mutate them. Stateful
+        # contracts and user-written examples always report in the given order.
+        priority = ()
+        if self.compact_failures and not self.session and not any(reuse):
+            priority = tuple(sorted(range(n), key=lambda i: len(repr(self.cases[i][:2]))))
         code = (f'_module, _function = {self.module!r}, {self.function!r}\n'
                 f'_owner = {self.owner!r}\n'
                 f'_preserve, _reuse = {self.preserve_inputs!r}, {reuse!r}\n'
                 f'_observe = {observe!r}\n'
+                f'_priority = {priority!r}\n'
                 f'_roundings = {roundings!r}\n'
                 f'_cases = {self.cases!r}\n' + _RUNNER)
         try:
@@ -564,9 +571,11 @@ class Examples:
                 if (type(summary) is list and len(summary) == n and all(
                         s is None or (type(s) is str and len(s) <= 160) for s in summary)):
                     failed = []
-                    for i, ((args, kwargs, expected), actual, rounding) in enumerate(zip(self.cases, summary, roundings)):
+                    for i in priority or range(n):
+                        args, kwargs, expected = self.cases[i]
+                        actual, rounding = summary[i], roundings[i]
                         note = notes[i] if observe else None
-                        if note or (actual is not None and len(failed) < 3):
+                        if note or (actual and len(failed) < 3):
                             values = [repr(v) for v in args] + [k+'='+repr(v) for k,v in kwargs.items()]
                             call = self.function+'('+', '.join(values)+')'
                             if self.owner:
@@ -576,8 +585,10 @@ class Examples:
                             case = dict(call=call[:185], expected=repr(expected)[:160])
                             if note:
                                 observations.append(dict(case=i+1, **case, **note))
-                            if actual is not None and len(failed) < 3:
+                            if actual and len(failed) < 3:
                                 failed.append(dict(**case, actual=actual))
+                    if len(failed) != min(3, n - summary.count(None)):
+                        raise ValueError('Incomplete failure report')
                     result = dict(passed=summary.count(None), total=n, mismatches=failed)
                     if observations:
                         result['observations'] = observations
@@ -802,8 +813,9 @@ def _difference(x, y, path=''):
 _candidate = None
 _results = []
 _notes, _observed = [], []
-_failures = 0
+_symptoms = []
 for _continue, (_args, _kwargs, _expected), _rounding in zip(_reuse, _cases, _roundings, strict=True):
+    _symptom = 'value'
     if _observe:
         _note = {}
         _notes.append(_note)
@@ -822,6 +834,7 @@ for _continue, (_args, _kwargs, _expected), _rounding in zip(_reuse, _cases, _ro
                 _observed.append((_actual, _value, _note))
         if _preserve and _before != _snapshot((_args, _kwargs), strict=True):
             _result = 'mutated input'
+            _symptom = 'mutation'
         else:
             if _rounding is not None:
                 if type(_actual) is not float and type(_actual) is not int:
@@ -837,6 +850,7 @@ for _continue, (_args, _kwargs, _expected), _rounding in zip(_reuse, _cases, _ro
                     _result = _short
     except Exception as _exc:
         _result = type(_exc).__name__
+        _symptom = 'raised ' + _result
     if _observe:
         _after = _view(_inputs)
         if _original is not None and _after is not None and _after != _original:
@@ -848,10 +862,19 @@ for _continue, (_args, _kwargs, _expected), _rounding in zip(_reuse, _cases, _ro
             _after = _view(_saved)
             if _after is not None and _initial != _after:
                 _prior['result_after_calls'] = ascii(_saved)[:96]
-    if _result is not None:
-        _failures += 1
-        _result = _result[:160] if _failures <= 3 else ''
-    _results.append(_result)
+    _symptoms.append(_symptom)
+    _results.append(None if _result is None else _result[:160] or '<empty result>')
+# Preserve all grades. Spend the three diagnostic slots on short witnesses
+# for different symptoms first, after the last call has finished.
+_failed = [i for i in _priority or range(len(_results)) if _results[i] is not None]
+_examples = {}
+if _priority:
+    for _i in _failed:
+        _examples.setdefault(_symptoms[_i], _i)
+_visible = set(list(dict.fromkeys([*_examples.values(), *_failed]))[:3])
+for _i in _failed:
+    if _i not in _visible:
+        _results[_i] = ''
 if _observe:
     # Large differential batches can repeat an observation on every row. Keep
     # all outcomes and up to three examples of each kind within the output cap.

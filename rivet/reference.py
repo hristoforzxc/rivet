@@ -65,7 +65,7 @@ def _decode(subject, output, *, maximum=_MAX_EXPANDED):
             known.add(key)
     if not rows:
         raise ValueError('No new cases')
-    return replace(subject, cases=tuple(rows), continuations=(), roundings=())
+    return replace(subject, cases=tuple(rows), continuations=(), roundings=(), compact_failures=True)
 
 
 def predict(subject, code, timeout):

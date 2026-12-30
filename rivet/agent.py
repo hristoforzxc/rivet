@@ -1874,6 +1874,8 @@ class _Run:
     data_paths: tuple[str, ...] = ()
     shapes: dict[str, deliverables.Shape] = field(default_factory=dict)
     output_issues: list[str] = field(default_factory=list)
+    name_order: deliverables.NameOrder | None = None
+    saved_rewrite: dict | None = None
     grid: grids.Problem | None = None
     rewrite: rewrite_task.Proposal | None = None
     linkage: record_linkage.Proposal | None = None
@@ -1919,6 +1921,30 @@ class _Run:
 
     def missing_file(self, task):
         return _missing_file(self.workspace, task) or next(iter(self.missing_outputs()), None)
+
+    def inspect_outputs(self):
+        self.output_issues = deliverables.issues(self.workspace, self.shapes)
+        self.saved_rewrite = None
+        if not self.name_order:
+            return
+        records, issue = self.name_order.resolve(self.workspace)
+        if issue:
+            self.output_issues.append(issue)
+        proposal = self.rewrite
+        if records is None or not proposal or self.name_order.entity not in ('rule', 'replacement', 'substitution'):
+            return
+        try:
+            current = self.workspace.matches_version(proposal.path, proposal.sha256)
+        except (ValueError, OSError):
+            current = False
+        if not current:
+            return
+        report = rewrite_task.replay(proposal.pairs, records, proposal.groups, self.remaining)
+        if report:
+            self.saved_rewrite = report
+            if not report['changed_pairs_matched']:
+                self.output_issues.append('The saved rules explain none of the observed changes. '
+                                          'Check the declared order and test the saved program on the original pairs.')
 
     def patch_issue(self, starting, repair):
         """An unrelated edit and an import alone do not implement a declared Python API."""
@@ -2169,6 +2195,10 @@ class _Run:
             parts.append('Saved output does not match the request: ' + _json(self.output_issues) +
                          '. Inspect the saved files and fix the calculation or format. An unrelated check cannot '
                          'establish completeness. If still unresolved, explain the mismatch.')
+        if self.saved_rewrite and self.rewrite and self.saved_rewrite['exact'] < self.rewrite.fit.exact:
+            parts.append('Replaying the saved literal rules in the saved order matches fewer input pairs than '
+                         'the initial proposal. Compare the order and fields with the supplied engine. '
+                         'Test your actual files and report any residual mismatch.')
         if self.failed_outputs:
             parts.append('These generation attempts failed: ' + _json(sorted(self.failed_outputs)) +
                          '. Regenerate or repair those outputs, or state the remaining failure.')
@@ -3049,10 +3079,12 @@ class _Run:
                 result = self._dispatch(name, args, lookup)
             except (ValueError, OSError, RecursionError) as exc:
                 result = _error(exc)
-            if self.shapes and name in ('edit', 'generate', 'generate_all'):
-                self.output_issues = deliverables.issues(self.workspace, self.shapes)
+            if (self.shapes or self.name_order) and name in ('edit', 'generate', 'generate_all'):
+                self.inspect_outputs()
                 if self.output_issues:
                     result.update(ok=False, output_issues=self.output_issues)
+                if self.saved_rewrite:
+                    result['saved_rewrite'] = self.saved_rewrite
             if "error" in result:
                 self.event("error", "Не удалось выполнить операцию")
                 if name in ('edit', 'generate', 'generate_all') and not retained:
@@ -3098,6 +3130,7 @@ def solve(workspace, task: str, *, client=None, execute=False, suite=False, expe
             run.grid = grids.detect(workspace, task, run.data_paths)
             if not run.grid:
                 run.shapes = {p: rule for p, tail in descriptions.items() if (rule := deliverables.parse(p, tail))}
+                run.name_order = deliverables.link(descriptions)
             if run.grid and run.remaining() > 2:
                 run.event('grid_search', 'Сопоставляю правила преобразования с заданными примерами')
                 run.grid.propose(min(1200, int(100 * run.remaining())))
@@ -3302,8 +3335,8 @@ def solve(workspace, task: str, *, client=None, execute=False, suite=False, expe
                 run.event('probe_skipped', 'Независимый пример не запускался')
             continue
         if not calls:
-            if run.shapes:
-                run.output_issues = deliverables.issues(workspace, run.shapes)
+            if run.shapes or run.name_order:
+                run.inspect_outputs()
             patch_issue = run.patch_issue(starting_draft, None if requested else declaration)
             # Reserve a repair and a final answer inside the original budget.
             if (limit - number >= 2 and run.remaining() > 15 and not _refused(response)
@@ -3373,6 +3406,8 @@ def solve(workspace, task: str, *, client=None, execute=False, suite=False, expe
                 result['failed_outputs'] = sorted(run.failed_outputs)
             if run.output_issues:
                 result['output_issues'] = run.output_issues
+            if run.saved_rewrite:
+                result['saved_rewrite'] = run.saved_rewrite
             if run.passing or run.failures:
                 result['checks'] = run.check_summary()
             if suite:

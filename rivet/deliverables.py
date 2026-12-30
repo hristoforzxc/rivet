@@ -80,3 +80,64 @@ def issues(workspace, shapes):
         if note:
             found.append(f'{path}: {note}')
     return found
+
+
+_RECORDS = re.compile(r'(?:json )?(?:array|list) of ([a-z]{2,24}) objects'
+                      r'(?: \((?:same |see |use )?(?:the )?(?:schema|format)(?: as)?(?: above| below)?\))?', re.I)
+_ORDER = re.compile(r'one ([a-z]{2,24}) (name|id) per line(?:,? (?:in (?:execution|application) order|'
+                    r'(?:giving |in )the order (?:in which [a-z]+ are (?:applied|run|executed)|'
+                    r'they should (?:run|be (?:applied|executed)))))?', re.I)
+
+
+@dataclass(frozen=True)
+class NameOrder:
+    table: str
+    order: str
+    field: str
+    entity: str
+
+    def resolve(self, workspace):
+        """Resolve only declared references. Do not assume the JSON array is already sorted."""
+        if not all(workspace.staged(p) for p in (self.table, self.order)):
+            return None, ''
+        try:
+            rows = json.loads(workspace.read(self.table))
+            lines = workspace.read(self.order).split('\n')
+        except (OSError, ValueError, RecursionError):
+            return None, 'could not read the saved records and order'
+        if not isinstance(rows, list):
+            return None, f'{self.table}: expected an array of objects'
+        by_key = {}
+        for index, row in enumerate(rows, 1):
+            key = row.get(self.field) if isinstance(row, dict) else None
+            valid_key = isinstance(key, str) or self.field == 'id' and type(key) is int
+            if not valid_key or not str(key).strip() or str(key).strip() != str(key) or '\n' in str(key):
+                return None, f'{self.table}: missing or invalid {self.field} at item {index}'
+            if str(key) in by_key:
+                return None, f'{self.table}: duplicate {self.field} at item {index}'
+            by_key[str(key)] = row
+        ordered = []
+        for number, line in enumerate(lines, 1):
+            name = line.strip()
+            if not name or name.startswith('#') and name not in by_key:
+                continue
+            if name not in by_key:
+                return None, f'{self.order}: line {number} does not refer to a {self.field} in {self.table}'
+            ordered.append(by_key[name])
+        if by_key and not ordered:
+            return None, f'{self.order}: no steps for {len(by_key)} saved records'
+        return ordered, ''
+
+
+def link(descriptions):
+    """Bind a pair only when both descriptions specify the same kind of record."""
+    tables, orders = [], []
+    for path, tail in descriptions.items():
+        body = _PREFIX.sub('', tail.strip().rstrip('.')).casefold()
+        if path.lower().endswith('.json') and (m := _RECORDS.fullmatch(body)):
+            tables.append((path, m[1]))
+        if path.lower().endswith('.txt') and (m := _ORDER.fullmatch(body)):
+            orders.append((path, m[1], m[2]))
+    matches = [NameOrder(table, order, field, kind) for table, kind in tables
+               for order, other, field in orders if kind == other]
+    return matches[0] if len(matches) == 1 else None

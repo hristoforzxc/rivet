@@ -96,7 +96,7 @@ return [(k, list(g)) for k, g in pairs]'''
                      'return len(deque(a)*10**12)', 'return list(Counter(x=2**64).elements())',
                      'd = defaultdict(list)\nd[0].append(d)\nreturn 1',
                      'd = deque()\nd.appendleft(d)\nreturn 1', 'return list(deque(set(a)))',
-                     'return list(defaultdict(lambda: 2).values())', 'return list(deque(range(2048))*2)',
+                     'return list(defaultdict(len).values())', 'return list(deque(range(2048))*2)',
                      'd = defaultdict(list)\nreturn d.default_factory', 'return str(Counter(a))'):
             with self.subTest(body=body):
                 self.assertIsNone(trace(body, [1,2], 'from collections import deque, Counter, defaultdict\n'))

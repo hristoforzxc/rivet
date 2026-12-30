@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import bisect
 from collections import Counter, defaultdict, deque
+import copy
 from dataclasses import dataclass
 import functools
 import heapq
@@ -12,7 +13,7 @@ import itertools
 import math
 import string
 
-from .trace_values import (MAPPINGS, MAX_BITS, MAX_ITEMS, MAX_TEXT, METHODS, SEQUENCES, SETS, VIEWS,
+from .trace_values import (CONTAINERS, MAPPINGS, MAX_BITS, MAX_ITEMS, MAX_TEXT, METHODS, SCALARS, SEQUENCES, SETS, VIEWS,
                            DataKeyError, Limits, Stream, Unsupported, binary, method, printable, require)
 
 
@@ -52,6 +53,7 @@ _LIBRARY = {
                          'Set Tuple Union').split()),
     '__future__': {'annotations'},
     'collections': _COLLECTIONS,
+    'copy': {'copy', 'deepcopy'},
     'math': _MATH,
     're': {'compile', 'escape', 'search', 'match', 'fullmatch', 'findall', 'split', 'sub', 'subn'},
     'operator': {*_OPERATORS, 'itemgetter'},
@@ -126,6 +128,18 @@ def _type_spec(value):
     return _TYPES[value.name]
 
 
+def _copyable(value):
+    """Accept only checked data. Even a nested stream may point back into the evaluator."""
+    kind = type(value)
+    if kind in CONTAINERS:
+        for key in value:
+            _copyable(key)
+            if kind in MAPPINGS:
+                _copyable(value[key])
+    else:
+        require(kind in (*SCALARS, range))
+
+
 class Calls(Limits):
     def memoize(self, function, size, typed):
         # Only the internal dispatcher gets a cache. The untrusted syntax tree
@@ -161,6 +175,10 @@ class Calls(Limits):
             return self.builtin(fn.name, args, kw)
         if fn.group == 'collections':
             return self.collection(fn.name, args, kw)
+        if fn.group == 'copy':
+            require(len(args) == 1 and not kw)
+            _copyable(args[0])
+            return (copy.deepcopy if fn.name == 'deepcopy' else copy.copy)(args[0])
         if fn.group == 'math':
             return math_call(self, fn.name, args, kw)
         if fn.group in ('re', 'pattern_method', 'capture'):
@@ -231,9 +249,13 @@ class Calls(Limits):
         if name == 'defaultdict':
             factory, args = (args[0], args[1:]) if args else (None, [])
             if factory is not None:
-                require(type(factory) is Symbol and factory.group == 'builtin' and
-                        factory.name in ('int', 'bool', 'float', 'list', 'set', 'tuple', 'dict', 'str'))
-                factory = _TYPES[factory.name]
+                require(type(factory) is Symbol)
+                if factory.group == 'builtin':
+                    require(factory.name in ('int', 'bool', 'float', 'list', 'set', 'tuple', 'dict', 'str'))
+                    factory = _TYPES[factory.name]
+                else:
+                    require(factory.group in ('user', 'memo', 'collections'))
+                    factory = self._callback(factory)
             return defaultdict(factory, self.builtin('dict', args, kw))
         require(name == 'Counter' and len(args) <= 1)
         if args and type(args[0]) not in MAPPINGS:

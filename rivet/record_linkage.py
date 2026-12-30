@@ -269,6 +269,69 @@ def _transposed(x, y):
     return False
 
 
+def _one_letter(x, y):
+    """One insertion, deletion or substitution in a name of at least five letters."""
+    if len(x) > len(y):
+        x, y = y, x
+    if len(x) < 5 or len(y) - len(x) > 1:
+        return False
+    for i, char in enumerate(x):
+        if char != y[i]:
+            start = i + 1 if len(x) == len(y) else i
+            return x[start:] == y[i+1:]
+    return len(x) < len(y)
+
+
+def _prefix_swap(short, long):
+    """A swap may cross the end of an abbreviated name in the longer source."""
+    n = len(short)
+    return (_transposed(short, long[:n]) or
+            (n < len(long) and short[:-1] == long[:n-1] and short[-1] == long[n]))
+
+
+def _compatible_prefix(short, long):
+    """Can one adjacent swap in each source recover an identical prefix?
+
+    At the first mismatch at least one of the two swaps must start there.
+    Trying those two choices avoids a quadratic scan through spelling variants.
+    """
+    if long.startswith(short) or _prefix_swap(short, long):
+        return True
+    n = len(short)
+    for i, char in enumerate(short):
+        if char == long[i]:
+            continue
+        if i + 1 < n:
+            fixed = short[:i] + short[i:i+2][::-1] + short[i+2:]
+            if _prefix_swap(fixed, long):
+                return True
+        if i + 1 < len(long):
+            fixed = long[:i] + long[i:i+2][::-1] + long[i+2:n]
+            return _transposed(short, fixed[:n])
+        break
+    return False
+
+
+def _given(x, y):
+    if x == y:
+        return 7 if len(x) > 1 else 0
+    if _transposed(x, y):
+        return 6
+    if len(x) > len(y):
+        x, y = y, x
+    if len(x) >= 3:
+        if y.startswith(x):
+            return 3
+        if _compatible_prefix(x, y):
+            return 5 if len(x) == len(y) else 2
+    return 1 if _one_letter(x, y) else -7
+
+
+def _ordinal(candidate):
+    yy, month, day, year = candidate
+    return date(year or 2000 + yy, month, day).toordinal()
+
+
 def _affinity(left, right, strong):
     """An exact institutional key or several independent attributes must agree."""
     score = 0
@@ -277,40 +340,46 @@ def _affinity(left, right, strong):
             if left[k] != right[k]:
                 return -1
             score += 26
+    identified = score > 0
     if 'tax_suffix' in left and 'tax_suffix' in right and not ('taxid' in left and 'taxid' in right):
         if left['tax_suffix'] != right['tax_suffix']:
             return -1
         score += 7
     contact = 'email' in left and left['email'] == right.get('email')
+    private = contact and not ('shared_email' in left or 'shared_email' in right)
     if contact:
-        score += 4 if 'shared_email' in left or 'shared_email' in right else 11
+        score += 11 if private else 4
     elif 'email' in left and 'email' in right:
         score -= 2
-    if 'birth' in left and 'birth' in right:
+    birth = 'birth' in left and 'birth' in right
+    if birth:
         a, b = left['birth'], right['birth']
         if any(x[:3] == y[:3] and (not x[3] or not y[3] or x[3] == y[3]) for x in a for y in b):
             score += 6 if len(a) == len(b) == 1 else 5
-        elif any(x[:2] == y[:2] and abs(x[2]-y[2]) == 1 and x[3] == y[3] for x in a for y in b):
-            score -= 1
-        else:
-            score -= 10
-    if 'last' in left and 'last' in right:
-        x, y = left['last'], right['last']
-        score += 2 if x == y else 1 if _transposed(x, y) else 0
-    if 'first' in left and 'first' in right:
-        x, y = left['first'], right['first']
-        if x == y or _transposed(x, y):
-            score += 5 if x == y else 4
-        elif min(len(x), len(y)) >= 3 and (x.startswith(y) or y.startswith(x)):
+        elif any(abs(_ordinal(x) - _ordinal(y)) == 1 for x in a for y in b):
             score += 1
+        elif identified:
+            score -= 10
         else:
-            score -= 7
+            return -1
+    personal = identified or private or birth or ('tax_suffix' in left and 'tax_suffix' in right)
     if 'phone' in left and 'phone' in right:
         x, y = left['phone'], right['phone']
-        score += 4 if x == y else 2 if _transposed(x, y) else 0
+        score += 4 if x == y else 3 if _transposed(x, y) else 0
     if 'address' in left and left['address'] == right.get('address'):
-        score += 3
-    return score
+        score += 4
+    support = score
+    if 'last' in left and 'last' in right:
+        x, y = left['last'], right['last']
+        score += 2 if x == y else 1 if _transposed(x, y) or _one_letter(x, y) else 0
+    if 'first' in left and 'first' in right:
+        given = _given(left['first'], right['first'])
+        if given < 0 and not identified:
+            return -1
+        score += given
+        personal |= given > 0
+    # A name alone, or a household with no personal evidence, cannot create an edge.
+    return score if support > 0 and personal else min(score, _MIN_SCORE - 1)
 
 
 def _shared_contacts(rows, source, checkpoint):
@@ -333,14 +402,19 @@ def _candidates(rows, source, strong, checkpoint):
     # Index one attribute at a time. A common value cannot generate O(n²) work.
     edges = {}
     ignored = considered = 0
-    for key in (*strong, 'email', 'phone', 'address', 'name', 'birth', 'tax_suffix'):
+    for key in (*strong, 'email', 'phone', 'address', 'name', 'birth', 'tax_suffix', 'phone_digits'):
         index = {}
         for i, row in enumerate(rows):
             if not i % 1024:
                 checkpoint()
-            if key not in row:
+            if key == 'phone_digits':
+                if 'phone' not in row:
+                    continue
+                values = (''.join(sorted(row['phone'])),)
+            elif key not in row:
                 continue
-            values = [x[:3] for x in row[key]] if key == 'birth' else (row[key],)
+            else:
+                values = [x[:3] for x in row[key]] if key == 'birth' else (row[key],)
             for value in values:
                 bucket = index.setdefault(value, [])
                 if len(bucket) <= 12:
@@ -353,6 +427,8 @@ def _candidates(rows, source, strong, checkpoint):
                 continue
             for a, b in combinations(bucket, 2):
                 if source[a] == source[b] or (a, b) in edges:
+                    continue
+                if key == 'phone_digits' and not _transposed(rows[a]['phone'], rows[b]['phone']):
                     continue
                 considered += 1
                 if considered > 2_000_000 or len(edges) >= 400_000:

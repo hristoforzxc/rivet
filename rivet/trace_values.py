@@ -31,6 +31,10 @@ class Unsupported(ValueError):
     """The expression is outside the supported subset or its resource limits."""
 
 
+class DataKeyError(KeyError):
+    """A missing key in the input data, distinct from an unrecognized operation or name."""
+
+
 def require(condition):
     if not condition:
         raise Unsupported
@@ -345,7 +349,12 @@ def method(budget, obj, name, args, kw):
             # Native set operations may stop after a match or mutate the
             # receiver before they request the next value of a generator.
             args = [budget.iterate(x) if type(x) is Stream else x for x in args]
-    result = getattr(kind, name)(obj, *args, **kw)
+    try:
+        result = getattr(kind, name)(obj, *args, **kw)
+    except KeyError as exc:
+        if (kind in MAPPINGS and name in ('pop', 'popitem')) or (kind is set and name == 'remove'):
+            raise DataKeyError from exc
+        raise
     if kind in (*MAPPINGS, set, list, deque):
         budget.value(obj)
     return result

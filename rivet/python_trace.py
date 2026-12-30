@@ -14,7 +14,7 @@ from time import monotonic
 
 from . import calculation
 from .trace_calls import BUILTINS, Calls, Symbol, attribute, module
-from .trace_values import (COMPARE, MAPPINGS, MAX_ITEMS, MAX_TEXT, UNARY, Stream, Unsupported, binary, display,
+from .trace_values import (COMPARE, MAPPINGS, MAX_ITEMS, MAX_TEXT, UNARY, DataKeyError, Stream, Unsupported, binary, display,
                            field, method, printable, require)
 
 _HEADER = re.compile(r'(?:What (?:value )?does this Python function(?: call)? return|'
@@ -55,6 +55,22 @@ class Continue(Exception):
 
 
 _UNBOUND = object()
+
+# A missing local, operator or optional implementation must never select an
+# exception handler in a program. Deliberately exclude unrestricted catches,
+# resource errors, exception objects and finally blocks.
+_HANDLERS = {'KeyError': (DataKeyError,), 'IndexError': (IndexError,),
+             'LookupError': (IndexError, DataKeyError), 'ValueError': (ValueError,),
+             'StopIteration': (StopIteration,), 'ZeroDivisionError': (ZeroDivisionError,),
+             'ArithmeticError': (ZeroDivisionError,)}
+
+
+def _handler_names(handler):
+    spec = handler.type
+    parts = spec.elts if isinstance(spec, ast.Tuple) else (spec,)
+    require(not handler.name and 0 < len(parts) <= 8 and
+            all(isinstance(x, ast.Name) and x.id in _HANDLERS for x in parts))
+    return tuple(x.id for x in parts)
 
 
 class Bindings(ast.NodeVisitor):
@@ -103,9 +119,13 @@ def _program(code):
         require(i < 2200)
         require(not isinstance(node, (ast.ClassDef, ast.AsyncFunctionDef, ast.Global, ast.Nonlocal, ast.With,
                                       ast.AsyncWith, ast.AsyncFor, ast.Await, ast.Yield, ast.YieldFrom,
-                                      ast.NamedExpr, ast.Raise, ast.Try, ast.TryStar, ast.Match)))
+                                      ast.NamedExpr, ast.Raise, ast.TryStar, ast.Match)))
         if isinstance(node, (ast.FunctionDef, ast.Lambda)):
             _signature(node)
+        elif isinstance(node, ast.Try):
+            require(not node.finalbody and 0 < len(node.handlers) <= 8)
+            for handler in node.handlers:
+                _handler_names(handler)
         elif isinstance(node, ast.Attribute):
             require(not node.attr.startswith('_') and isinstance(node.ctx, ast.Load))
         elif isinstance(node, ast.Import):
@@ -217,6 +237,8 @@ class Trace(Calls):
                 raise Returned(self.expr(node.value, env) if node.value else None)
             elif isinstance(node, ast.If):
                 self.block(node.body if self.expr(node.test, env) else node.orelse, env)
+            elif isinstance(node, ast.Try):
+                self.attempt(node, env)
             elif isinstance(node, (ast.For, ast.While)):
                 self.loop(node, env)
             elif isinstance(node, ast.Break):
@@ -233,6 +255,22 @@ class Trace(Calls):
                                                      else attribute(module(node.module), item.name))
             elif not isinstance(node, ast.Pass):
                 raise Unsupported
+
+    def attempt(self, node, env):
+        try:
+            self.block(node.body, env)
+        except Unsupported:
+            raise
+        except (DataKeyError, IndexError, ValueError, StopIteration, ZeroDivisionError) as exc:
+            for handler in node.handlers:
+                names = _handler_names(handler)
+                require(all(name not in env for name in names))
+                if any(isinstance(exc, _HANDLERS[name]) for name in names):
+                    self.block(handler.body, env)
+                    return
+            raise
+        else:
+            self.block(node.orelse, env)
 
     def loop(self, node, env):
         seq = self.iterate(self.expr(node.iter, env)) if isinstance(node, ast.For) else None
@@ -338,7 +376,11 @@ class Trace(Calls):
         if isinstance(node, ast.Attribute):
             return attribute(self.expr(node.value, env), node.attr)
         if isinstance(node, ast.Subscript):
-            return self.expr(node.value, env)[self.index(node.slice, env)]
+            obj, index = self.expr(node.value, env), self.index(node.slice, env)
+            try:
+                return obj[index]
+            except KeyError as exc:
+                raise DataKeyError from exc
         if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
             return {ast.List: list, ast.Tuple: tuple, ast.Set: set}[type(node)](self.arguments(node.elts, env))
         if isinstance(node, ast.Dict):

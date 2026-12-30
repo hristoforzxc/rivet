@@ -61,6 +61,8 @@ _PREDICTIONS = {
     'inferred adjective category precedence': 'adjective grammar induction',
     'undivided closed SVG polygons': 'SVG junction inference',
     'numeral patterns': 'mixed radix spelling induction',
+    'reduce Boolean expressions': 'conditional Boolean evaluation',
+    'conditional rule inference': 'contextual rule inference',
 }
 
 

@@ -562,6 +562,39 @@ def _render(tree, external, rules, positions):
     return branch
 
 
+def _geographic_prediction(tree, source, text):
+    """Check all surviving branches against the same set of current observations."""
+    from . import places
+    if ('currently in ' not in text and 'at the moment' not in text) or not places.permitted(text):
+        return None
+    facts, rules = source[:2]
+    determined = {}
+
+    def evaluate(node):
+        checkpoint()
+        if isinstance(node, str):
+            return node
+        item, yes, no = node
+        if item not in determined:
+            state = None
+            if item.predicate.startswith('be currently in '):
+                related = [f for f in facts if f.subject == item.subject and f.predicate.startswith('be currently in ')]
+                changing = any(r.conclusion.subject in ('*', item.subject)
+                               and r.conclusion.predicate.startswith('be currently in ') for r in rules)
+                if not changing and all(f.positive for f in related):
+                    state = places.location([f.predicate for f in related], item.predicate)
+            determined[item] = state
+        if determined[item] is not None:
+            return evaluate(yes if determined[item] == item.positive else no)
+        first = evaluate(yes)
+        return first if first is not None and first == evaluate(no) else None
+
+    verdict = evaluate(tree)
+    if verdict and any(v is not None for v in determined.values()):
+        return dict(assumption=places.SOURCE, inductive_prediction=verdict)
+    return None
+
+
 def _proof(text, used=None):
     text = ' '.join(text.casefold().split())
     if not all(re.search(rf'\b{word}\b', text) for word in ('proved', 'disproved', 'unknown')):
@@ -581,6 +614,8 @@ def _proof(text, used=None):
                                   'from 1 after the facts heading. Verify both the subject and the predicate. '
                                   'Follow if_provable only with support. Missing evidence does not prove a negative.')
         details['cases'] = _render(decision, external, {r.number: r for r in rules}, positions)
+        if hint := _geographic_prediction(decision, source, text):
+            details.update(hint)
         return source, decision, Calculation('conditional rule inference', details)
     return source, decision, Calculation('prioritized rule inference', details, decision)
 
@@ -638,4 +673,9 @@ def project(text, original):
     replay, decision, reduced = _proof(short)
     if replay != (facts, [r for r in rules if r.number in keep], edges_kept, question) or decision != tree:
         return None
+    # An unused rule can still invalidate a contextual assumption, for instance
+    # by changing a person's location. Projection must preserve that uncertainty.
+    for key in ('assumption', 'inductive_prediction'):
+        if item.facts.get(key) != reduced.facts.get(key):
+            return None
     return short, reduced

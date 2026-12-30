@@ -306,7 +306,7 @@ _COMPARE = {'is less than or equal to': '<=', 'is greater than or equal to': '>=
 _SENTENCE = re.compile(r'\(([A-Z][\w \'’,-]{3,180}\.)\)')
 
 
-def _possibilities(truth, unique):
+def _possibilities(truth, unique, fixed=None):
     """Ask which choices can be the sole true one under a *shared* assignment.
 
     Simplified formulae contain only generated proposition labels and connectives.
@@ -342,6 +342,8 @@ def _possibilities(truth, unique):
         multiple |= mask & seen
         seen |= mask
     valid = seen & ~multiple if unique else full
+    for label, state in (fixed or {}).items():
+        valid &= masks[label] if state else full ^ masks[label]
     return [k for k, mask in by_label.items() if mask & valid]
 
 
@@ -376,4 +378,13 @@ def logic(text):
     value = '(' + possible[0] + ')' if unique and possible and len(possible) == 1 else None
     used = set(re.findall(r'\bP\d+\b', str(truth)))
     facts['unknown'] = {label: phrase for phrase, label in premises.items() if label in used}
+    if value is None and unique and possible and len(possible) > 1 and facts['unknown']:
+        from . import places
+        if places.permitted(text):
+            certain = {k: flag for k, s in facts['unknown'].items() if (flag := places.capital(s)) is not None}
+            # Keep the purely symbolic answer intact. Only the opt-in prediction
+            # path may use this extra assumption about what the statements mean.
+            if certain and len(choices := _possibilities(truth.copy(), unique, certain)) == 1:
+                facts.update(assumption=places.SOURCE, geographic_evidence=certain,
+                             inductive_prediction='(' + choices[0] + ')')
     return Calculation('reduce Boolean expressions', facts, value)

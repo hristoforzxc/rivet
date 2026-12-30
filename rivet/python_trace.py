@@ -15,7 +15,7 @@ import re
 from time import monotonic
 import warnings
 
-from . import calculation
+from . import calculation, trace_match
 from .trace_calls import BUILTINS, Calls, Symbol, attribute, module
 from .trace_values import (COMPARE, MAPPINGS, MAX_ITEMS, MAX_TEXT, UNARY, DataKeyError, Stream, Unsupported, binary, display,
                            field, method, printable, require)
@@ -203,6 +203,10 @@ class Bindings(ast.NodeVisitor):
     def visit_Nonlocal(self, node):
         self.nonlocals.update(node.names)
 
+    def visit_Match(self, node):
+        self.names.update(dict.fromkeys(trace_match.captures(node), _UNBOUND))
+        self.generic_visit(node)
+
     def visit_AnnAssign(self, node):
         if isinstance(node.target, ast.Name):
             self.annotated.add(node.target.id)
@@ -292,8 +296,7 @@ def _program(code):
     for i, node in enumerate(ast.walk(tree)):
         require(i < 2200)
         require(not isinstance(node, (ast.ClassDef, ast.AsyncFunctionDef, ast.Global, ast.With,
-                                      ast.AsyncWith, ast.AsyncFor, ast.Await, ast.Raise, ast.TryStar,
-                                      ast.Match)))
+                                      ast.AsyncWith, ast.AsyncFor, ast.Await, ast.Raise, ast.TryStar)))
         if isinstance(node, ast.Expr) and isinstance(node.value, (ast.Yield, ast.YieldFrom)):
             standalone.add(node.value)
         elif isinstance(node, (ast.Yield, ast.YieldFrom)):
@@ -458,6 +461,18 @@ class Trace(Calls):
                     yield from self.iterate(self.expr(node.value.value, env))
                 elif isinstance(node, ast.If):
                     yield from self.walk(node.body if self.expr(node.test, env) else node.orelse, env)
+                elif isinstance(node, ast.Match):
+                    subject = self.value(self.expr(node.subject, env))
+                    for case in node.cases:
+                        bindings = trace_match.bind(self, case.pattern, subject, env)
+                        if bindings is None:
+                            continue
+                        # A false guard does not undo captures of a successful pattern.
+                        for name, item in bindings.items():
+                            env[name] = item
+                        if case.guard is None or self.expr(case.guard, env):
+                            yield from self.walk(case.body, env)
+                            break
                 elif isinstance(node, ast.Try):
                     yield from self.attempt(node, env)
                 elif isinstance(node, (ast.For, ast.While)):

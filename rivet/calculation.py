@@ -84,6 +84,14 @@ def direct_result(task, request, item):
     rules = constraints.prepare(request)
     request = rules.task
     wording = request
+    if item and item.method == 'unique ordered attribute table':
+        # The table parser consumes the complete question, including its output
+        # contract. Do not relax the JSON/explanation guard on other checks.
+        if (rules.kind == 'json' and item.value and item.facts.get('unique') is True and
+                '\n'.join(line.strip() for line in task.splitlines()) == request and
+                not constraints.diagnostics(rules, item.value)):
+            return item.value
+        return None
     if item and item.method == 'mixed radix spelling induction':
         wording = re.sub(r'(?im)^((?:spell|write)(?: out)?) in words(?=\s*:)', r'\1', request)
     if (not item or not item.value or _EXPLANATION.search(wording)
@@ -149,6 +157,8 @@ def _checks():
                 formulas.arithmetic, formulas.logic)
     from . import deduction, tables
     yield from (deduction.truth, deduction.positions, tables.aggregate)
+    from . import arrangements
+    yield arrangements.arrange
     from . import paths, geometry, schedules
     yield from (paths.walk, paths.ring, paths.relatives, geometry.drawing, schedules.meeting)
     from . import collections_log, quantities, dates

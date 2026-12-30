@@ -142,25 +142,42 @@ class Domains:
                             todo.append(k)
         return True
 
-    def _find(self, masks, changed=None):
+    def _solutions(self, masks, changed=None):
         checkpoint()
         self.remaining -= 1
         if self.remaining < 0 or monotonic() >= self.end:
             raise ValueError('Search incomplete')
         if not self._propagate(masks, changed):
-            return None
+            return
         choice = min(((mask.bit_count(), -len(self.uses[i]), i)
                       for i, mask in enumerate(masks) if mask & (mask-1)), default=None)
         if choice is None:
-            return masks
+            yield masks
+            return
         pos = choice[2]
         for bit in _bits(masks[pos]):
             trial = masks.copy()
             trial[pos] = bit
-            found = self._find(trial, pos)
-            if found is not None:
-                return found
-        return None
+            yield from self._solutions(trial, pos)
+
+    def _find(self, masks, changed=None):
+        return next(self._solutions(masks, changed), None)
+
+    def unique(self):
+        """Return a complete assignment only after ruling out every second solution.
+
+        A time or node limit must propagate even when the first witness was found.
+        Distinct search branches have disjoint values at their first fork.
+        """
+        if not self.variables:
+            raise ValueError('Empty problem')
+        it = self._solutions(self.initial.copy())
+        first = next(it, None)
+        if first is None:
+            raise ValueError('Inconsistent constraints')
+        if next(it, None) is not None:
+            return None
+        return {var: first[i].bit_length() - 1 for var, i in self.variables.items()}
 
     def possibilities(self, queries):
         """Prove all alternatives for each query, without enumerating unrelated solutions."""

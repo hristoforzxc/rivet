@@ -38,6 +38,11 @@ def manifest(root=ROOT):
                         root / 'benchmarks/016/trace-compare.json'))
     if (root / 'tools/transfer_split.py').exists():
         scripts.update((root / 'benchmarks/013/plan.json', root / 'benchmarks/015/transfer-split.json'))
+    if (root / 'tools/plan_trial.py').is_file():
+        scripts.update(root / 'tools' / name for name in ('plan_split.py', 'plan_trial.py', 'plan_grade.py'))
+        scripts.add(root / 'benchmarks/017/planning.json')
+        if (root / 'tools/plan_field.py').is_file():
+            scripts.update((root / 'tools/plan_field.py', root / 'benchmarks/017/planning-compare.json'))
     if (root / 'tools/reasoning_field_split.py').exists():
         scripts.add(root / 'benchmarks/015/routing-split.json')
     scripts.update(root / 'tools' / (name + '.py') for name in ('panel_data', 'panel_export', 'scorecard'))

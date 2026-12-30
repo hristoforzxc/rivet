@@ -31,6 +31,7 @@ JUDGED = ('charxiv', 'aa')
 # Separate protocol. Never add a ninth suite to the archived eight-suite panel.
 LOGIC_LIMITS = ('compute', 5, 180)
 TRACE_LIMITS = ('compute', 5, 180)
+PLAN_LIMITS = ('compute', 5, 180)
 
 
 def task_limits(suite):
@@ -38,6 +39,8 @@ def task_limits(suite):
         return LOGIC_LIMITS
     if suite == 'trace':
         return TRACE_LIMITS
+    if suite == 'plan':
+        return PLAN_LIMITS
     return LIMITS[suite]
 
 

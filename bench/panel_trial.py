@@ -82,7 +82,7 @@ def classify(row):
                 or event['tool_calls'] < 0 or not event['failure'] and not event['completed']):
             raise ValueError('Invalid completion evidence')
     offline = row.get('allow_offline', False)
-    if type(offline) is not bool or offline and row['suite'] not in ('bbeh', 'logic', 'trace'):
+    if type(offline) is not bool or offline and row['suite'] not in ('bbeh', 'logic', 'trace', 'plan'):
         raise ValueError('Unexpected offline policy')
     status, reason = study.classify(row, calls=calls, seconds=seconds, allow_offline=offline)
     if status == 'infra':

@@ -80,7 +80,98 @@ def supports(rows, totals, *, shuffled, limit=18000):
     return None
 
 
-def mixed_radix(rows, totals, *, limit=12000):
+def _positions(rows):
+    """Within a numeral, zero places disappear but the order of visible places survives."""
+    seen = defaultdict(list)
+    for row in rows:
+        for distance, token in enumerate(reversed(row)):
+            seen[token].append(distance)
+    return {token: tuple(sorted(offsets)) for token, offsets in seen.items()}
+
+
+def _shuffled_places(rows, totals, limit):
+    """Infer the weights before pairing rows. Never enumerate the n! row orders.
+
+    Every nonzero digit occupies the position just above its visible lower digits.
+    The multiset of those positions must match one unused word exactly, even while
+    higher digits are unknown. Finally check the entire multiset of ordered rows.
+    """
+    positions = _positions(rows)
+    longest = max(map(len, rows))
+    systems = []
+
+    class Truncated(Exception):
+        pass
+
+    def step():
+        nonlocal limit
+        checkpoint()
+        limit -= 1
+        if limit < 0:
+            raise Truncated
+
+    def align(weights):
+        targets = [_expansion(weights, t) for t in totals]
+        digits = _positions(targets)
+        choices = {s: sorted(d for d in digits if digits[d] == pos) for s, pos in positions.items()}
+        order = sorted(positions, key=lambda s: (len(choices[s]), -len(positions[s]), s))
+        assigned, used = {}, set()
+
+        def visit():
+            if len(assigned) == len(order):
+                if len(systems) >= 32:
+                    raise Truncated
+                systems.append((weights, assigned.copy()))
+                return
+            token = order[len(assigned)]
+            for pair in choices[token]:
+                if pair in used:
+                    continue
+                step()
+                assigned[token] = pair
+                used.add(pair)
+                left = Counter(tuple(assigned.get(s) for s in row) for row in rows)
+                right = Counter(tuple(p if p in used else None for p in row) for row in targets)
+                if left == right:
+                    visit()
+                used.remove(pair)
+                del assigned[token]
+
+        visit()
+
+    def explore(weights, quotients, offsets, remaining):
+        for radix in range(2, min(60, max(quotients)+1) + 1):
+            step()
+            high, lengths, by_digit = [], [], defaultdict(list)
+            for n, k in zip(quotients, offsets, strict=True):
+                q, d = divmod(n, radix)
+                if d:
+                    by_digit[d].append(k)
+                    k += 1
+                if k + bool(q) > longest:
+                    break
+                high.append(q)
+                lengths.append(k)
+            else:
+                if not by_digit:
+                    continue
+                needed = Counter(tuple(sorted(v)) for v in by_digit.values())
+                if not needed <= remaining:
+                    continue
+                if not any(high):
+                    if needed == remaining:
+                        align(weights)
+                elif len(weights) <= longest and needed != remaining:
+                    explore([*weights, weights[-1] * radix], high, lengths, remaining - needed)
+
+    try:
+        explore([1], totals, [0] * len(rows), Counter(positions.values()))
+    except Truncated:
+        return None
+    return systems or None
+
+
+def mixed_radix(rows, totals, *, limit=12000, shuffled=False):
     """Infer place weights without naming a language or assuming decimal notation.
 
     Peel off one low digit in every row at a time. A zero consumes no word.
@@ -89,8 +180,10 @@ def mixed_radix(rows, totals, *, limit=12000):
     """
     if (not 3 <= len(rows) == len(totals) <= 16 or len(set(totals)) != len(totals)
             or any(type(t) is not int or not 1 <= t <= 10000 for t in totals)
-            or any(not 1 <= len(row) <= 6 for row in rows)):
+            or any(not 1 <= len(row) == len(set(row)) <= 6 for row in rows)):
         return None
+    if shuffled:
+        return _shuffled_places(rows, totals, limit)
     places = max(map(len, rows)) + 1
     count = 0
     systems = []
@@ -158,7 +251,7 @@ def compose(systems, number):
     return form
 
 
-def _reconstruct(rows, totals):
+def _reconstruct(rows, totals, *, shuffled=False):
     """Withhold multi-part examples and infer their spelling without the omitted row."""
     count = 0
     for i, row in enumerate(rows):
@@ -167,7 +260,7 @@ def _reconstruct(rows, totals):
         rest = rows[:i] + rows[i+1:]
         if not set(row).issubset(part for r in rest for part in r):
             continue
-        systems = mixed_radix(rest, totals[:i] + totals[i+1:])
+        systems = mixed_radix(rest, totals[:i] + totals[i+1:], shuffled=shuffled)
         result = compose(systems, totals[i])
         if result:
             if result != tuple(row):
@@ -193,8 +286,61 @@ def _spelling(systems, query, instruction, word, high):
     return None
 
 
-def _places(rows, totals, word, query, instruction):
-    if max(map(len, rows)) < 2 or not (systems := mixed_radix(rows, totals)):
+def _digit_forms(mapping):
+    """Report recurring affixes for two or more digits across a pair of places.
+
+    A stem in the multiplier position need not be its independent unit form.
+    These observations are for model review only.
+    """
+    from .analogies import _units
+
+    table = defaultdict(dict)
+    for spelling, (place, digit) in mapping.items():
+        table[place][digit] = _units(spelling)
+    for i, j in combinations(sorted(table), 2):
+        shared = sorted(table[i].keys() & table[j].keys())
+        if len(shared) < 2:
+            continue
+        for side in ('suffix', 'prefix'):
+            evidence = {}
+            for digit in shared:
+                x, y = table[i][digit], table[j][digit]
+                if side == 'suffix':
+                    x, y = x[::-1], y[::-1]
+                size = next((k for k, (a, b) in enumerate(zip(x, y)) if a != b), min(len(x), len(y)))
+                part = ''.join(reversed(x[:size]) if side == 'suffix' else x[:size]).strip(' -')
+                if len(_units(part)) >= 2 and any(c.isalpha() for c in part):
+                    evidence[digit] = part
+            if len(set(evidence.values())) >= 2:
+                yield dict(places=[i, j], edge=side, forms=evidence)
+
+
+def _unknown_totals(systems, parts, high):
+    """Complete a single unknown *digit*. Never reuse an already assigned spelling."""
+    first = systems[0][1]
+    if len(set(parts)) != len(parts) or sum(p not in first for p in parts) != 1:
+        return None
+    totals = set()
+    for weights, mapping in systems:
+        known = sum(mapping[p][0] * mapping[p][1] for p in parts if p in mapping)
+        used = set(mapping.values())
+        for i, weight in enumerate(weights):
+            checkpoint()
+            radix = weights[i+1] // weight if i+1 < len(weights) else 60
+            for digit in range(1, min(radix, (high-known)//weight + 1)):
+                pair = (weight, digit)
+                if pair in used:
+                    continue
+                total = known + weight * digit
+                if _expansion(weights, total) == [mapping.get(p, pair) for p in parts]:
+                    totals.add(total)
+                    if len(totals) > 12:
+                        return None
+    return sorted(totals) or None
+
+
+def _places(rows, totals, word, query, instruction, *, shuffled=False):
+    if max(map(len, rows)) < 2 or not (systems := mixed_radix(rows, totals, shuffled=shuffled)):
         return None
     common = {k: v for k, v in systems[0][1].items() if all(other[k] == v for _, other in systems)}
     if not common:
@@ -205,10 +351,21 @@ def _places(rows, totals, word, query, instruction):
              'shared_weight_and_digit': dict(sorted(common.items())[:16])}
     if len(systems) <= 6:
         facts['weights'] = [weights for weights, _ in systems]
+    if forms := list(_digit_forms(common)):
+        facts['repeated_digit_forms'] = forms[:2]
     if len(systems) == 1 and re.fullmatch('[1-9][0-9]{0,4}', query) and int(query) <= max(totals):
         facts['query_weight_and_digit'] = _expansion(systems[0][0], int(query))
+    if not query.isdecimal() and (possible := _unknown_totals(systems, query.split(' ' + word + ' '), max(totals))):
+        facts['possible_query_totals'] = possible
+        facts['query_assumption'] = 'exactly one unseen digit, total at most the largest example'
+    if shuffled:
+        facts['order'] = 'unknown, each given total used once'
+        assignments = {tuple(sum(m[p][0] * m[p][1] for p in row) for row in rows) for _, m in systems}
+        if len(assignments) != 1:
+            return facts
+        totals = facts['row_totals'] = list(assignments.pop())
     if candidate := _spelling(systems, query, instruction, word, max(totals)):
-        checked = _reconstruct(rows, totals)
+        checked = _reconstruct(rows, totals, shuffled=shuffled)
         if checked >= 2:
             facts.update(spelling_check=candidate, reconstructed_rows=checked)
     return facts
@@ -286,9 +443,10 @@ def infer(text):
         rows = [s.split(delimiter) for s in phrases]
         if any(not part.strip() or word in part.split() for row in rows for part in row):
             continue
-        if not shuffled and (places := _places(rows, totals, word, query, q[0].partition(':')[0].strip())):
+        if places := _places(rows, totals, word, query, q[0].partition(':')[0].strip(), shuffled=shuffled):
             facts.setdefault('place_hypotheses', []).append(places)
-            continue
+            if not shuffled:
+                continue
         solutions = supports(rows, totals, shuffled=shuffled)
         if not solutions:
             continue
@@ -309,9 +467,13 @@ def infer(text):
                      'Each given value used once. Check the separator and morphology independently.')
     if not shuffled and (spans := _overlap(phrases, totals)):
         facts['spelling_overlaps'] = spans
-    if not options and len(facts.get('place_hypotheses', [])) == 1:
+    if len(facts.get('place_hypotheses', [])) == 1:
         system, = facts['place_hypotheses']
-        if 'spelling_check' in system:
+        # With shuffled examples also require a unique solution of the weaker
+        # descending-sums problem. A truncated or conflicting search abstains.
+        agreement = (not shuffled and not options or shuffled and len(options) == 1 and
+                     options[0]['separator'] == system['separator'] and options[0]['assignments'] == 1)
+        if 'spelling_check' in system and agreement:
             facts.update(assumption='The witnessed place and digit spellings combine without inflection.',
                          inductive_prediction=system.pop('spelling_check'),
                          reconstructed_rows=system.pop('reconstructed_rows'))

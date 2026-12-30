@@ -1870,6 +1870,7 @@ class _Run:
     compacted: bool = False
     recovery: bool = False
     contract_issue: str = ''
+    review_contract: Callable[[str], str] | None = None
     examples: evidence.Examples | streams.Samples | None = None
     public_examples: dict = field(default_factory=dict)
     implicit_examples: bool = False
@@ -2017,6 +2018,15 @@ class _Run:
             return bool(previous and previous[0] == 'check' and self.passing.get(previous[1]) == self.revision)
         return True
 
+    def _run_examples(self, workspace):
+        seconds = 2.0
+        if isinstance(self.examples, streams.Samples):
+            seconds = min(6.0, 1.5 + .75 * len(self.examples.cases))
+        versions = {}
+        report = self.examples.run(workspace, min(seconds, self.remaining()), versions=versions)
+        self.remaining()
+        return report, versions
+
     def _check_examples(self, *, imported_by=None):
         if not self.examples_pending or self.remaining() <= 3:
             return False
@@ -2028,11 +2038,7 @@ class _Run:
                 and _imports_module(imported_by, self.examples.module)):
             return False
         self.event('public_examples', 'Сверяю черновик с примерами из условия')
-        versions = {}
-        seconds = 2.0
-        if isinstance(self.examples, streams.Samples):
-            seconds = min(6.0, 1.5 + .75 * len(self.examples.cases))
-        report = self.examples.run(self.workspace, min(seconds, self.remaining()), versions=versions)
+        report, versions = self._run_examples(self.workspace)
         if 'error' not in report:
             self._checked_snapshot(versions)
         self.public_examples = report
@@ -2840,6 +2846,73 @@ class _Run:
             result['ok'] = result['check']['ok']
         return result
 
+    def _review_current(self):
+        if self.workspace.matches_snapshot(self.checked_versions, self.remaining):
+            return True
+        self._invalidate_checks()
+        self.event('workspace_changed', 'Файлы проекта изменились во время проверки новой версии')
+        return False
+
+    def _review_edit(self, edits, code):
+        """Try a reviewer's replacement away from the last working standalone draft.
+
+        A review can finish after its last tool call. Never expose intermediate
+        replacements to the draft recorder. Only the user's examples decide
+        whether to accept the revision. A generated oracle is advisory.
+        """
+        if (not self.review_started or not self.execute or not self.examples or self.suite is not None
+                or self.data_paths or self.contract_issue or self.failed_outputs or not self.checked_versions
+                or not self.public_examples or self.example_mismatch or 'error' in self.public_examples):
+            return None
+        ws, path = self.workspace, self.examples.path
+        if (any(normcase(edit['path']) != normcase(path) for edit in edits) or not path.endswith('.py')
+                or ws.staged_versions().keys() != {path} or ws.read_original(path) is not None):
+            return None
+        changed = dict(ok=False, completed=[], error='Kept the draft. Project changed during the review.')
+        if not self._review_current():
+            return changed
+        before = ws.read(path)
+        candidate = Workspace(ws.root)
+        candidate.write(path, before, new_only=True)
+        for index, edit in enumerate(edits):
+            self.remaining()
+            try:
+                if edit['old'] is None:
+                    candidate.write(path, edit['new'])
+                else:
+                    candidate.replace(path, edit['old'], edit['new'])
+            except (ValueError, OSError, RecursionError) as exc:
+                result = dict(_error(exc), failed_path=path, failed_index=index, completed=[],
+                              retry='Kept the previous draft. Read it and retry the entire edit.')
+                if isinstance(exc, EditMismatch):
+                    result['conflict'] = exc.context
+                return result
+        after = candidate.read(path)
+        result = dict(ok=True, completed=[path] * len(edits))
+        if after != before:
+            if self.review_contract and (issue := self.review_contract(after)):
+                return dict(ok=False, completed=[], error='Kept the previous draft. ' + issue)
+            if self.remaining() <= 3:
+                return dict(ok=False, completed=[], error='Kept the draft. Insufficient time to check the revision.')
+            self.event('candidate_examples', 'Проверяю новую версию до замены рабочего черновика')
+            report, versions = self._run_examples(candidate)
+            if not self._review_current():
+                return changed
+            if 'error' in report or report['passed'] != report['total']:
+                return dict(ok=False, completed=[], candidate_examples=report,
+                            error='Kept the previous draft. The proposed revision did not pass all public examples.')
+            if versions != {**self.checked_versions, **candidate.staged_versions()}:
+                return dict(ok=False, completed=[], error='Kept the draft. Candidate saw different project files.')
+            ws.write(path, after, new_only=True)
+            self._changed(path)
+            if ws.matches_snapshot(versions, self.remaining):
+                self._checked_snapshot(versions)
+                self.public_examples = result['public_examples'] = report
+        if code is not None:
+            result['check'] = self._check(code)
+            result['ok'] = result['check']['ok']
+        return result
+
     def _edit(self, args):
         _fields(args, ("edits",), ("check",) if self.execute else ())
         edits = args["edits"]
@@ -2857,6 +2930,9 @@ class _Run:
             if not isinstance(edit["new"], str):
                 raise ValueError("new must be a string")
 
+        reviewed = self._review_edit(edits, code)
+        if reviewed is not None:
+            return reviewed
         outputs = self.generated.union(map(normcase, self.data_paths))
         completed = []
         for edit in edits:
@@ -3189,6 +3265,8 @@ def solve(workspace, task: str, *, client=None, execute=False, suite=False, expe
         run.check_suite()
     if execute:
         run.examples = evidence.collect(task, declaration)
+        if requested and run.examples:
+            run.review_contract = lambda source: _signature_issue(requested[1], source, task=task)
         run.subject = run.examples or evidence.target(task, requested)
         if not declaration:
             script = _missing_file(workspace, task)

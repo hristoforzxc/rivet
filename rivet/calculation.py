@@ -152,8 +152,8 @@ def _checks():
     yield from (paths.walk, paths.ring, paths.relatives, geometry.drawing, schedules.meeting)
     from . import collections_log, quantities, dates
     yield from (collections_log.inventory, quantities.holdings, dates.chain)
-    from . import precedence, rule_text
-    yield from (precedence.adjectives, rule_text.infer)
+    from . import causal_rules, precedence, rule_text
+    yield from (precedence.adjectives, rule_text.infer, causal_rules.infer)
     from . import analogies, numerals
     yield from (analogies.translate, analogies.masked, numerals.infer)
 

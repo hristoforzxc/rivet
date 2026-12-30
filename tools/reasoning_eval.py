@@ -32,6 +32,9 @@ def manifest(root=ROOT):
         scripts.update(root / 'tools' / name for name in ('logic_split.py', 'logic_trial.py', 'logic_field.py',
                                                           'local_trial.py'))
         scripts.add(root / 'benchmarks/016/logic-split.json')
+    if (root / 'tools/trace_protocol.py').is_file():
+        scripts.update((root / 'tools/trace_protocol.py', root / 'tools/trace_trial.py',
+                        root / 'benchmarks/016/trace-plan.json'))
     if (root / 'tools/transfer_split.py').exists():
         scripts.update((root / 'benchmarks/013/plan.json', root / 'benchmarks/015/transfer-split.json'))
     if (root / 'tools/reasoning_field_split.py').exists():

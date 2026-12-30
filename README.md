@@ -2,7 +2,7 @@
 
 Rivet готовит изменения в проекте, показывает разницу по строкам и проверяет черновик в отдельной копии. В терминале и браузерной IDE работает один движок. Запись в проект требует вашей команды.
 
-[Запуск](#запуск) · [Руководство](GUIDE.md) · [Семь навыков](#навыки) · [Сравнение пяти харнессов](BENCHMARKS.md) · [Опыты 0.15.0](docs/studies.md)
+[Запуск](#запуск) · [Руководство](GUIDE.md) · [Навыки](#навыки) · [Сравнение пяти харнессов](BENCHMARKS.md) · [Опыты 0.15.0](docs/studies.md)
 
 ## Rivet 0.15.0 и FreeHand на BBEH
 
@@ -81,6 +81,7 @@ $env:HOLLOW_API_KEY = Read-Host 'Ключ Hollow' -MaskInput
 | [infer-examples](rivet/skills/infer-examples/SKILL.md) | Поиск закономерности в парах примеров и её применение к новому случаю |
 | [read-chart](rivet/skills/read-chart/SKILL.md) | Чтение шкалы, подписей и легенды на графике |
 | [recall](rivet/skills/recall/SKILL.md) | Вопросы, в которых важно указать неопределённость |
+| [trace-python](rivet/skills/trace-python/SKILL.md) | Возвращаемое значение функции Python с сохранением типа и вложенности |
 | [trace-state](rivet/skills/trace-state/SKILL.md) | Логические условия и последовательности действий |
 
 ```powershell

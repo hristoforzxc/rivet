@@ -10,8 +10,10 @@ import ast
 from collections import ChainMap, deque
 from hashlib import sha256
 from itertools import islice
+import math
 import re
 from time import monotonic
+import warnings
 
 from . import calculation
 from .trace_calls import BUILTINS, Calls, Symbol, attribute, module
@@ -41,6 +43,59 @@ def source(task):
 
 def digest(task):
     return sha256(task.encode('utf-8', 'surrogatepass')).hexdigest()
+
+
+def _typed(value):
+    """Ignore presentation order while keeping types even inside a record."""
+    kind = type(value)
+    if kind in (list, tuple):
+        value = tuple(map(_typed, value))
+    elif kind is dict:
+        value = frozenset((_typed(k), _typed(v)) for k, v in value.items())
+    elif kind is set:
+        value = frozenset(map(_typed, value))
+    else:
+        require(value is None or kind in (str, bytes, int, bool) or kind is float and math.isfinite(value))
+    return kind, value
+
+
+def _literal(text):
+    require(0 < len(text) <= 16384)
+    if '#' in text:
+        from io import StringIO
+        import tokenize
+        try:
+            require(all(t.type != tokenize.COMMENT for t in tokenize.generate_tokens(StringIO(text).readline)))
+        except tokenize.TokenError as exc:
+            raise Unsupported from exc
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', SyntaxWarning)
+        tree = ast.parse(text, mode='eval')
+    require(sum(1 for _ in ast.walk(tree)) <= 4096)
+    return _typed(ast.literal_eval(tree))
+
+
+def review_reply(text, local):
+    """Keep a single literal as written. Do not choose a value from prose or run a reply."""
+    # CPython can report parser stack exhaustion as MemoryError on Windows.
+    errors = (ValueError, TypeError, SyntaxError, RecursionError, OverflowError, MemoryError)
+    candidate = text.strip()
+    if len(candidate) <= 16412:
+        fence = re.fullmatch(r'(~~~|\x60{3})(?:python|py)?[ \t]*\r?\n(.*)\r?\n\1', candidate, re.S | re.I)
+        if fence:
+            candidate = fence[2].strip()
+    try:
+        typed = _literal(candidate)
+    except errors:
+        return text, ['expected one finite Python literal with no explanation or Markdown']
+    if local and local.method == 'bounded Python trace' and local.value:
+        try:
+            expected = _literal(local.value)
+        except errors:
+            return candidate, []
+        if typed != expected:
+            return candidate, ['the value or its Python type differs from the local trace. Check the return expression']
+    return candidate, []
 
 
 class Returned(Exception):
@@ -545,7 +600,7 @@ def check(task, *, seconds=1.25, cancel=None):
         value = engine.run(code)
         calculation.checkpoint()
         return calculation.Calculation('bounded Python trace', {'steps': engine.steps, 'input_sha256': digest(task)}, value)
-    except (ArithmeticError, LookupError, TypeError, SyntaxError, ValueError, RuntimeError, TimeoutError,
+    except (ArithmeticError, LookupError, TypeError, SyntaxError, ValueError, RuntimeError, MemoryError, TimeoutError,
             StopIteration, AttributeError):
         return None
     finally:

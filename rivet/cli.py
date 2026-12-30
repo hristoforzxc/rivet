@@ -36,7 +36,7 @@ _HELP = """◈  Rivet  ·  Работа с кодом
   --local-first  Сначала вычислить короткий ответ. Если данных мало, отправить вопрос модели.
   --image     Передать модели указанный PNG, JPEG или WebP до 12 МиБ.
   --skill     Выбор для --answer. Доступны auto, calculate, choose, recall,
-              read-chart, trace-state, constrained-writing, infer-examples.
+              read-chart, trace-python, trace-state, constrained-writing, infer-examples.
   --check     Разрешить агенту запускать проверки Python в копии проекта.
   --suite     Включить --check и запустить тесты проекта (unittest) в копии.
               При сбое проверки код выхода 1, правки остаются в выводе.

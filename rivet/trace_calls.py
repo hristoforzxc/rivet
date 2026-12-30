@@ -58,7 +58,7 @@ _LIBRARY = {
     're': {'compile', 'escape', 'search', 'match', 'fullmatch', 'findall', 'split', 'sub', 'subn'},
     'operator': {*_OPERATORS, 'itemgetter'},
     'statistics': {'mean', 'fmean', 'median', 'median_low', 'median_high', 'mode', 'multimode'},
-    'functools': {'reduce', 'cache', 'lru_cache'},
+    'functools': {'reduce', 'cache', 'lru_cache', 'partial'},
     'heapq': {'heapify', 'heappush', 'heappop', 'heapreplace', 'heappushpop', 'nlargest', 'nsmallest'},
     'bisect': {'bisect', 'bisect_left', 'bisect_right', 'insort', 'insort_left', 'insort_right'},
     'itertools': {'accumulate', 'chain', 'combinations', 'combinations_with_replacement', 'islice',
@@ -209,8 +209,19 @@ class Calls(Limits):
                     self.inspect(args[0])
             return parts[0] if len(parts) == 1 else tuple(parts)
         if fn.group == 'functools':
+            if fn.name == 'partial':
+                require(args and type(args[0]) is Symbol)
+                target, bound = args[0], args[1:]
+                if target.group == 'partial':
+                    target, previous, options = target.target
+                    bound, kw = previous + bound, options | kw
+                require(len(bound) + len(kw) <= 128)
+                return Symbol('partial', target.name, (target, bound, kw))
             require(fn.name == 'reduce' and 2 <= len(args) <= 3 and not kw)
             return functools.reduce(self._callback(args[0]), self.iterate(args[1]), *args[2:])
+        if fn.group == 'partial':
+            target, bound, options = fn.target
+            return self.apply(target, bound + args, options | kw)
         if fn.group == 'itertools':
             if fn.name == 'tee':
                 require(1 <= len(args) <= 2 and not kw)
@@ -437,7 +448,9 @@ class Calls(Limits):
             require(len(args) == 1 and not kw)
             return (any if name == 'any' else all)(self.iterate(args[0], unordered=True))
         if name == 'iter':
-            require(len(args) == 1 and not kw)
+            require(1 <= len(args) <= 2 and not kw)
+            if len(args) == 2:
+                return Stream(iter(self._callback(args[0]), self.value(args[1])))
             return args[0] if type(args[0]) is Stream else Stream(self.iterate(args[0]))
         if name == 'next':
             require(1 <= len(args) <= 2 and not kw and type(args[0]) is Stream)

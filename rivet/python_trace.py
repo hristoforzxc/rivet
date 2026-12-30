@@ -159,6 +159,12 @@ class Scope(ChainMap):
     def __init__(self, *maps, cells=None):
         super().__init__(*maps)
         self.cells = cells or {}
+        self.expression_scope = None
+
+    def comprehension(self, values):
+        child = self.new_child(values)
+        child.expression_scope = self if self.expression_scope is None else self.expression_scope
+        return child
 
     def storage(self, name):
         return self.cells.get(name, self.maps[0])
@@ -192,6 +198,7 @@ class Bindings(ast.NodeVisitor):
         self.nonlocals = set()
         self.annotated = set()
         self.cells = {}
+        self.iteration = set()
 
     def visit_Nonlocal(self, node):
         self.nonlocals.update(node.names)
@@ -233,7 +240,28 @@ class Bindings(ast.NodeVisitor):
     def visit_Lambda(self, node):
         pass
 
-    visit_ListComp = visit_SetComp = visit_DictComp = visit_GeneratorExp = visit_Lambda
+    def visit_NamedExpr(self, node):
+        require(isinstance(node.target, ast.Name) and node.target.id not in self.iteration)
+        self.generic_visit(node)
+
+    def visit_ListComp(self, node):
+        # Only the loop targets are local to the comprehension. Assignment
+        # expressions in conditions and results bind in the containing function.
+        previous = self.iteration
+        self.iteration = previous | {x.id for g in node.generators for x in ast.walk(g.target)
+                                     if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)}
+        for clause in node.generators:
+            require(not any(isinstance(x, ast.NamedExpr) for x in ast.walk(clause.iter)))
+            for test in clause.ifs:
+                self.visit(test)
+        if isinstance(node, ast.DictComp):
+            self.visit(node.key)
+            self.visit(node.value)
+        else:
+            self.visit(node.elt)
+        self.iteration = previous
+
+    visit_SetComp = visit_DictComp = visit_GeneratorExp = visit_ListComp
 
 
 def _signature(node):
@@ -242,6 +270,7 @@ def _signature(node):
     names = [a.arg for a in params if a]
     require(len(names) == len(set(names)) <= 64)
     require(len(getattr(node, 'decorator_list', ())) <= 1 and not getattr(node, 'type_params', ()))
+    require(not any(isinstance(x, ast.NamedExpr) for x in ast.walk(args)))
     # Accept ordinary data annotations. Calls in annotations would have side effects.
     for hint in [*(a.annotation for a in params if a), getattr(node, 'returns', None)]:
         if hint:
@@ -258,11 +287,12 @@ def _program(code):
     names = [node.name for node in definitions if isinstance(node, ast.FunctionDef)]
     require(len(names) == len(set(names)) and isinstance(last, ast.Expr) and isinstance(last.value, ast.Call)
             and isinstance(last.value.func, ast.Name) and last.value.func.id in names)
+    require(not any(isinstance(x, ast.NamedExpr) for x in ast.walk(last)))
     standalone, declarations = set(), set()
     for i, node in enumerate(ast.walk(tree)):
         require(i < 2200)
         require(not isinstance(node, (ast.ClassDef, ast.AsyncFunctionDef, ast.Global, ast.With,
-                                      ast.AsyncWith, ast.AsyncFor, ast.Await, ast.NamedExpr, ast.Raise, ast.TryStar,
+                                      ast.AsyncWith, ast.AsyncFor, ast.Await, ast.Raise, ast.TryStar,
                                       ast.Match)))
         if isinstance(node, ast.Expr) and isinstance(node.value, (ast.Yield, ast.YieldFrom)):
             standalone.add(node.value)
@@ -347,6 +377,8 @@ class Trace(Calls):
             for stmt in node.body:
                 bindings.visit(stmt)
             bindings.capture(spec, env)
+        else:
+            bindings.visit(node.body)
         result = Symbol('user', getattr(node, 'name', '<lambda>'), (node, env, bindings, defaults, keywords))
         return self.memoize(result, *cache) if cache else result
 
@@ -634,6 +666,10 @@ class Trace(Calls):
     def _expr(self, node, env):
         if isinstance(node, ast.Name):
             return env[node.id]
+        if isinstance(node, ast.NamedExpr):
+            value = self.expr(node.value, env)
+            self.assign(node.target, value, env if env.expression_scope is None else env.expression_scope)
+            return value
         if isinstance(node, ast.Constant):
             return node.value
         if isinstance(node, ast.Attribute):
@@ -706,7 +742,7 @@ class Trace(Calls):
             bindings = Bindings()
             for gen in generators:
                 bindings.visit(gen.target)
-            stream = Stream(self.generate(node, env.new_child(bindings.names), first, 0))
+            stream = Stream(self.generate(node, env.comprehension(bindings.names), first, 0))
             if isinstance(node, ast.GeneratorExp):
                 return stream
             try:

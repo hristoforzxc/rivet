@@ -12,8 +12,8 @@ import itertools
 import math
 import string
 
-from .trace_values import (MAPPINGS, MAX_BITS, MAX_ITEMS, MAX_TEXT, METHODS, SEQUENCES, VIEWS, Limits, Stream,
-                           Unsupported, binary, method, printable, require)
+from .trace_values import (MAPPINGS, MAX_BITS, MAX_ITEMS, MAX_TEXT, METHODS, SEQUENCES, SETS, VIEWS,
+                           DataKeyError, Limits, Stream, Unsupported, binary, method, printable, require)
 
 
 @dataclass(frozen=True, eq=False, slots=True)
@@ -24,10 +24,10 @@ class Symbol:
     target: object = None
 
 
-_TYPES = {t.__name__: t for t in (str, int, float, bool, bytes, list, tuple, dict, set, range, type(None))}
+_TYPES = {t.__name__: t for t in (str, int, float, bool, bytes, list, tuple, dict, *SETS, range, type(None))}
 _SCALAR = dict(abs=abs, bin=bin, bool=bool, chr=chr, divmod=divmod, float=float, hex=hex, int=int,
                len=len, oct=oct, ord=ord, range=range, round=round)
-_NAMES = ('all any ascii bytes dict enumerate filter format isinstance iter list map max min next pow '
+_NAMES = ('all any ascii bytes dict enumerate filter format frozenset isinstance iter list map max min next pow '
           'repr reversed set sorted str sum tuple type zip')
 BUILTINS = {name: Symbol('builtin', name) for name in (*_SCALAR, *_NAMES.split())}
 _BUILTIN_TYPES = {k: BUILTINS.get(k, Symbol('builtin', k)) for k in _TYPES}
@@ -53,13 +53,14 @@ _LIBRARY = {
     '__future__': {'annotations'},
     'collections': _COLLECTIONS,
     'math': _MATH,
-    'operator': _OPERATORS,
+    'operator': {*_OPERATORS, 'itemgetter'},
+    'statistics': {'mean', 'fmean', 'median', 'median_low', 'median_high', 'mode', 'multimode'},
     'functools': {'reduce', 'cache', 'lru_cache'},
     'heapq': {'heapify', 'heappush', 'heappop', 'heapreplace', 'heappushpop', 'nlargest', 'nsmallest'},
     'bisect': {'bisect', 'bisect_left', 'bisect_right', 'insort', 'insort_left', 'insort_right'},
     'itertools': {'accumulate', 'chain', 'combinations', 'combinations_with_replacement', 'islice',
                   'pairwise', 'permutations', 'product', 'repeat', 'zip_longest', 'groupby', 'compress',
-                  'dropwhile', 'takewhile', 'starmap', 'cycle', 'tee'},
+                  'dropwhile', 'takewhile', 'starmap', 'cycle', 'tee', 'batched', 'count', 'filterfalse'},
 }
 
 
@@ -155,9 +156,30 @@ class Calls(Limits):
             return self.collection(fn.name, args, kw)
         if fn.group == 'math':
             return math_call(self, fn.name, args, kw)
+        if fn.group == 'statistics':
+            import statistics
+            require(len(args) == 1 and not kw and fn.name in _LIBRARY['statistics'])
+            values = self.collect(args[0])
+            if fn.name not in ('mode', 'multimode'):
+                require(all(type(x) in (int, float, bool) for x in values))
+            return getattr(statistics, fn.name)(values)
         if fn.group == 'operator':
+            if fn.name == 'itemgetter':
+                require(args and not kw)
+                return Symbol('getter', fn.name, self.value(tuple(args)))
             require(len(args) == 2 and not kw)
             return binary(_OPERATORS[fn.name], *args)
+        if fn.group == 'getter':
+            require(len(args) == 1 and not kw and type(args[0]) in (*SEQUENCES, *MAPPINGS, deque, range))
+            parts = []
+            for index in fn.target:
+                try:
+                    parts.append(self.value(args[0][index]))
+                except KeyError as exc:
+                    raise DataKeyError from exc
+                if type(args[0]) is defaultdict:
+                    self.inspect(args[0])
+            return parts[0] if len(parts) == 1 else tuple(parts)
         if fn.group == 'functools':
             require(fn.name == 'reduce' and 2 <= len(args) <= 3 and not kw)
             return functools.reduce(self._callback(args[0]), self.iterate(args[1]), *args[2:])
@@ -236,6 +258,17 @@ class Calls(Limits):
         return result
 
     def iterator(self, name, args, kw):
+        if name == 'count':
+            require(len(args) <= 2 and set(kw) <= {'start', 'step'} and
+                    all(type(x) in (bool, int, float) for x in (*args, *kw.values())))
+            return itertools.count(*args, **kw)
+        if name == 'batched':
+            require(len(args) == 2 and not kw and type(args[1]) is int and 1 <= args[1] <= MAX_ITEMS)
+            return itertools.batched(self.iterate(args[0]), args[1])
+        if name == 'filterfalse':
+            require(len(args) == 2 and not kw)
+            key = None if args[0] is None else self._callback(args[0])
+            return itertools.filterfalse(key, self.iterate(args[1]))
         if name == 'groupby':
             require(1 <= len(args) <= 2 and set(kw) <= {'key'} and (len(args) == 1 or not kw))
             key = args[1] if len(args) == 2 else kw.get('key')
@@ -336,9 +369,9 @@ class Calls(Limits):
             if args and type(args[0]) not in MAPPINGS:
                 args = [self.pairs(args[0])]
             return dict(*args, **kw)
-        if name in ('list', 'tuple', 'set'):
+        if name in ('list', 'tuple', 'set', 'frozenset'):
             require(len(args) <= 1 and not kw)
-            values = self.collect(args[0], unordered=name == 'set') if args else []
+            values = self.collect(args[0], unordered=name in ('set', 'frozenset')) if args else []
             return _TYPES[name](values)
         if name == 'sorted':
             require(len(args) == 1 and set(kw) <= {'key', 'reverse'})
@@ -347,7 +380,7 @@ class Calls(Limits):
             require(args and set(kw) <= {'key', 'default'})
             if len(args) == 1:
                 source = args[0]
-                if type(source) is set:
+                if type(source) in SETS:
                     ordered = self.sort(source, key=self._key(kw).get('key'))
                     args = [ordered]
                 else:
@@ -356,6 +389,10 @@ class Calls(Limits):
         if name == 'sum':
             require(1 <= len(args) <= 2 and set(kw) <= {'start'} and (len(args) == 1 or not kw))
             initial = args[1] if len(args) > 1 else kw.get('start', 0)
+            if type(args[0]) in SETS:
+                # With floats even the final bits of a sum can depend on order.
+                require(type(initial) in (int, bool) and all(type(x) in (int, bool) for x in args[0]))
+                return sum(self.iterate(args[0], unordered=True), initial)
             if type(initial) in (int, float, bool):
                 values = self.collect(args[0])
                 require(all(type(x) in (int, float, bool) for x in values))

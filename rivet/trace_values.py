@@ -23,7 +23,8 @@ MAX_WEIGHT = 32768
 SCALARS = (bool, int, float, str, bytes, type(None))
 SEQUENCES = (str, bytes, list, tuple)
 MAPPINGS = (dict, Counter, defaultdict)
-CONTAINERS = (list, tuple, *MAPPINGS, set, deque)
+SETS = (set, frozenset)
+CONTAINERS = (list, tuple, *MAPPINGS, *SETS, deque)
 VIEWS = (type({}.keys()), type({}.items()), type({}.values()))
 
 
@@ -119,7 +120,7 @@ class Limits:
 
     def iterate(self, obj, *, unordered=False):
         kind = type(obj)
-        require(kind in (*SEQUENCES, *VIEWS, *MAPPINGS, deque, range, Stream) or unordered and kind is set)
+        require(kind in (*SEQUENCES, *VIEWS, *MAPPINGS, deque, range, Stream) or unordered and kind in SETS)
         return self._iterate(obj.items if kind is Stream else iter(obj))
 
     def _iterate(self, source):
@@ -146,7 +147,7 @@ class Limits:
     def sort(self, source, *, key=None, reverse=False):
         # An unordered input requires a total order with no tied keys or
         # callbacks that could observe the traversal order.
-        unordered = type(source) is set
+        unordered = type(source) in SETS
         require(not unordered or key is None)
         values = self.collect(source, unordered=unordered)
         values.sort(key=key, reverse=reverse)
@@ -286,6 +287,8 @@ METHODS = {
           'issubset issuperset remove symmetric_difference symmetric_difference_update union update'),
 }
 METHODS = {k: frozenset(v.split()) for k, v in METHODS.items()}
+METHODS[frozenset] = frozenset(('copy', 'difference', 'intersection', 'isdisjoint', 'issubset', 'issuperset',
+                               'symmetric_difference', 'union'))
 METHODS[defaultdict] = METHODS[dict] - {'fromkeys'}
 METHODS[Counter] = METHODS[defaultdict] | {'most_common', 'total', 'elements', 'subtract'}
 METHODS[deque] = frozenset(('append appendleft clear copy count extend extendleft index insert pop popleft '
@@ -360,7 +363,7 @@ def method(budget, obj, name, args, kw):
                 args = [budget.collect(args[0])]
     elif name == 'sort':
         require(not args and 'key' not in kw)
-    elif kind is set:
+    elif kind in SETS:
         if name not in ('add', 'discard', 'remove', 'clear', 'copy'):
             require(not kw and len(args) <= 16)
             # Native set operations may stop after a match or mutate the

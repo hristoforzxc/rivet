@@ -35,11 +35,14 @@ min-height:56px;border-bottom:1px solid #dedee1;font-size:23px;text-align:right}
 
 
 def _reasoning(view):
-    field = view['name'] == 'field'
+    logic = view['name'] == 'logic'
+    field = view['name'] in ('field', 'logic')
     metrics = view['metrics']
     n = view['stats']['matched']
     labels = ''.join('<span>' + data.CLIENTS[key].replace(' Harness', '<br>Harness') + '</span>' for key in metrics)
     title = 'Можно ответить без модели' if field else 'Вызов модели обязателен'
+    if logic:
+        title = 'Таблицы без единой ошибки'
     header = f'<div class="line"><h1>{title}</h1><p>До 5 вызовов и 180 секунд на задачу</p></div>'
     # A client with zero successes has no measurable cost per solution.
     # In that case switch the entire axis to a shared denominator.
@@ -100,7 +103,7 @@ def document(view):
     transfer = view['name'] == 'transfer'
     body, note = _transfer(view) if transfer else _reasoning(view)
     matched, total = stats['matched'], stats['planned']
-    tag = 'Шесть наборов' if transfer else 'BBEH'
+    tag = 'Шесть наборов' if transfer else ('ZebraLogic' if view['name'] == 'logic' else 'BBEH')
     scope = plots._count(total) if stats['complete'] else plots.sample_label(view['status'], matched, total)
     brand = embedded(STATIC / 'rivet.svg', 'image/svg+xml')
     cls = 'experiment twins' if transfer else 'experiment'

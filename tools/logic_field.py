@@ -12,6 +12,8 @@ from . import logic_split as split, logic_trial as trial, panel_data
 from . import reasoning_eval as evaluation, reasoning_field as field, reasoning_pair as pair
 from .scorecard import require
 
+CLIENTS = field.CLIENTS
+
 
 def questions(plan):
     return [dict(id=task, stratum=split.SIZES[i % len(split.SIZES)], suite='logic',

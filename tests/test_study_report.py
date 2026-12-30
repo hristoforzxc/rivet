@@ -15,17 +15,18 @@ from tools import study_chart as chart
 def ledger(name, *, partial=False, empty=False):
     module = report.STUDIES[name]
     products = module.CLIENTS
-    suites = tuple(transfer_pair.split.COUNTS) if name == 'transfer' else ('bbeh',)
+    suites = tuple(transfer_pair.split.COUNTS) if name == 'transfer' else ('logic' if name == 'logic' else 'bbeh',)
     questions, trials, grades = [], [], {}
     for suite in suites:
         for index in range(4):
             task = f'{suite}-{index}'
-            questions.append(dict(id=task, suite=suite, stratum='arithmetic'))
+            stratum = f'{2 + index // 2}*{2 + index % 2}' if name == 'logic' else 'arithmetic'
+            questions.append(dict(id=task, suite=suite, stratum=stratum))
             for i, client in enumerate(products):
                 if (partial and index == 3 or empty) and i == len(products)-1:
                     continue
                 key = f'{task}.{client}'
-                local = name == 'field' and client == 'rivet' and index < 2
+                local = name in ('field', 'logic') and client == 'rivet' and index < 2
                 usage = dict.fromkeys(panel_data.FIELDS, 0)
                 usage.update(calls=int(not local), quarter_micro_usd=0 if local else (i+1)*40_000)
                 trials.append(dict(key=key, status='score', seconds=.2 if local else 10+i, usage=usage,
@@ -47,6 +48,45 @@ def ledger(name, *, partial=False, empty=False):
 
 
 class StudyReports(TestCase):
+    def test_grid_breakdown_rebuilds_every_client_from_common_tasks(self):
+        panel = ledger('logic', partial=True)
+        view = report.analyze('logic', panel)
+        self.assertEqual(view['stats']['matched'], 3)
+        self.assertEqual(view['metrics']['rivet']['offline'], 2)
+        self.assertEqual(len(view['contrasts']), 4)
+        self.assertIsNone(view['drop_category'])
+        self.assertIsNone(view['contrasts'][0]['p'])
+        self.assertEqual(view['sizes']['2*2']['correct']['rivet'], 1)
+        self.assertEqual(view['sizes']['3*3']['matched'], 0)
+        self.assertEqual(view['sizes']['3*3']['planned'], 1)
+        self.assertEqual(sum(s['matched'] for s in view['sizes'].values()), 3)
+        page = report.markdown(view)
+        figure = chart.document(view).split('</style>')[-1]
+        for content in (page, figure):
+            self.assertIn('ZebraLogic', content)
+            self.assertNotIn('BBEH', content)
+            self.assertIn('Промежуточно', content)
+        self.assertIn('images/016/logic.png', page)
+        self.assertIn('../benchmarks/016/logic/', page)
+        self.assertIn('3 × 3 | 0/1 | — | — | — | — | —', page)
+        self.assertIn('Без модели', figure)
+        self.assertIn('Таблицы', figure)
+
+    def test_grid_zero_cost_is_valid_and_does_not_imply_infinite_speedup(self):
+        panel = ledger('logic')
+        for row in panel.trials:
+            if row['key'].endswith('.rivet'):
+                row['usage'].update(calls=0, quarter_micro_usd=0)
+                row['seconds'] = 0
+        view = report.analyze('logic', panel)
+        self.assertEqual(view['metrics']['rivet']['cost_per_correct'], 0)
+        self.assertEqual(view['ratios']['accuracy'], 1.5)
+        for k in ('median_time', 'cost_per_correct', 'calls'):
+            self.assertIsNone(view['ratios'][k])
+        self.assertIn('0,00000', report.markdown(view))
+        self.assertIn('>0,00</strong>', chart.document(view))
+        self.assertTrue(all(c['holm'] is not None for c in view['contrasts']))
+
     def test_leave_one_category_out_uses_only_matched_pairs(self):
         sample = ledger('paired')
         for i, q in enumerate(sample.plan['questions']):
@@ -159,7 +199,7 @@ class StudyReports(TestCase):
             with self.assertRaisesRegex(ValueError, 'protocol'):
                 report.read('paired', Path('unused'))
         plans = report.protocols()
-        self.assertEqual([plans['studies'][s]['slots'] for s in report.STUDIES], [92, 230, 152])
+        self.assertEqual([plans['studies'][s]['slots'] for s in ('paired', 'field', 'transfer')], [92, 230, 152])
         self.assertEqual(sum(p['slots'] for p in plans['studies'].values()), 474)
 
     def test_provenance_includes_source_layout_and_png(self):

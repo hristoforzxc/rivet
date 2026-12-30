@@ -179,6 +179,20 @@ class GridField(TestCase):
             self.assertEqual((contrast['wins'], contrast['ties'], contrast['losses']), (25, 25, 0))
             self.assertEqual(contrast['holm_p'], 4 * contrast['exact_p'])
         self.assertEqual(result['products']['rivet']['correct_offline'], 50)
+        from tools import study_report
+        with patch.object(trial, 'DATA', self.root):
+            plan = self.root / 'logic-plan.json'
+            shutil.copyfile(self.private / 'plan.json', plan)
+            view = study_report.read('logic', self.public, expected=result['manifest'])
+            self.assertEqual(view['stats'], result)
+            self.assertEqual(len(view['sizes']), 25)
+            self.assertTrue(all(r['matched'] == 2 for r in view['sizes'].values()))
+            self.assertIn('USD за задачу', study_report.markdown(view))
+            with self.assertRaisesRegex(ValueError, 'manifest'):
+                study_report.read('logic', self.public, expected='0' * 64)
+            plan.write_bytes(b'{}')
+            with self.assertRaisesRegex(ValueError, 'predeclared'):
+                study_report.read('logic', self.public)
         for path in self.public.iterdir():
             self.assertNotIn(b'Lyra', path.read_bytes())
             self.assertNotIn(b'private bad answer', path.read_bytes())

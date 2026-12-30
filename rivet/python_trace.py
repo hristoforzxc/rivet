@@ -153,6 +153,20 @@ class Exhausted(Exception):
 
 _UNBOUND = object()
 
+
+class Scope(ChainMap):
+    """Only names declared nonlocal can write through to a captured function scope."""
+    def __init__(self, *maps, cells=None):
+        super().__init__(*maps)
+        self.cells = cells or {}
+
+    def storage(self, name):
+        return self.cells.get(name, self.maps[0])
+
+    def __setitem__(self, name, value):
+        self.storage(name)[name] = value
+
+
 # A missing local, operator or optional implementation must never select an
 # exception handler in a program. Deliberately exclude unrestricted catches,
 # resource errors, exception objects and finally blocks.
@@ -175,6 +189,31 @@ class Bindings(ast.NodeVisitor):
     def __init__(self):
         self.names = {}
         self.suspends = False
+        self.nonlocals = set()
+        self.annotated = set()
+        self.cells = {}
+
+    def visit_Nonlocal(self, node):
+        self.nonlocals.update(node.names)
+
+    def visit_AnnAssign(self, node):
+        if isinstance(node.target, ast.Name):
+            self.annotated.add(node.target.id)
+        self.generic_visit(node)
+
+    def capture(self, spec, outer):
+        if not self.nonlocals:
+            return
+        params = [*spec.posonlyargs, *spec.args, *spec.kwonlyargs, spec.vararg, spec.kwarg]
+        require(not self.nonlocals.intersection(a.arg for a in params if a))
+        require(not self.nonlocals.intersection(self.annotated))
+        # The final two maps hold module definitions and builtins. Neither
+        # may be rebound. Keep the actual cell even if its value is deleted.
+        for name in self.nonlocals:
+            self.names.pop(name, None)
+            cell = next((m for m in outer.maps[:-2] if name in m), None)
+            require(cell is not None)
+            self.cells[name] = cell
 
     def visit_Yield(self, node):
         self.suspends = True
@@ -219,10 +258,10 @@ def _program(code):
     names = [node.name for node in definitions if isinstance(node, ast.FunctionDef)]
     require(len(names) == len(set(names)) and isinstance(last, ast.Expr) and isinstance(last.value, ast.Call)
             and isinstance(last.value.func, ast.Name) and last.value.func.id in names)
-    standalone = set()
+    standalone, declarations = set(), set()
     for i, node in enumerate(ast.walk(tree)):
         require(i < 2200)
-        require(not isinstance(node, (ast.ClassDef, ast.AsyncFunctionDef, ast.Global, ast.Nonlocal, ast.With,
+        require(not isinstance(node, (ast.ClassDef, ast.AsyncFunctionDef, ast.Global, ast.With,
                                       ast.AsyncWith, ast.AsyncFor, ast.Await, ast.NamedExpr, ast.Raise, ast.TryStar,
                                       ast.Match)))
         if isinstance(node, ast.Expr) and isinstance(node.value, (ast.Yield, ast.YieldFrom)):
@@ -232,6 +271,14 @@ def _program(code):
             require(node in standalone)
         if isinstance(node, (ast.FunctionDef, ast.Lambda)):
             _signature(node)
+            if isinstance(node, ast.FunctionDef):
+                start = 1 if ast.get_docstring(node, clean=False) is not None else 0
+                for stmt in node.body[start:]:
+                    if not isinstance(stmt, ast.Nonlocal):
+                        break
+                    declarations.add(stmt)
+        elif isinstance(node, ast.Nonlocal):
+            require(node in declarations)
         elif isinstance(node, ast.Try):
             require(not node.finalbody and 0 < len(node.handlers) <= 8)
             for handler in node.handlers:
@@ -256,7 +303,7 @@ def _program(code):
 class Trace(Calls):
     def run(self, code):
         definitions, call = _program(code)
-        env = ChainMap({}, BUILTINS)
+        env = Scope({}, BUILTINS)
         self.block(definitions, env)
         entry = env[call.func.id]
         require(type(entry) is Symbol and entry.group in ('user', 'memo'))
@@ -299,6 +346,7 @@ class Trace(Calls):
         if isinstance(node, ast.FunctionDef):
             for stmt in node.body:
                 bindings.visit(stmt)
+            bindings.capture(spec, env)
         result = Symbol('user', getattr(node, 'name', '<lambda>'), (node, env, bindings, defaults, keywords))
         return self.memoize(result, *cache) if cache else result
 
@@ -325,7 +373,7 @@ class Trace(Calls):
         require(not kw or spec.kwarg)
         if spec.kwarg:
             values[spec.kwarg.arg] = self.value(kw)
-        env = outer.new_child(values)
+        env = Scope(values, *outer.maps, cells=bindings.cells)
         if bindings.suspends:
             return Stream(self.suspend(node.body, env))
         self.depth += 1
@@ -449,7 +497,7 @@ class Trace(Calls):
             for item in node.names:
                 env[item.asname or item.name] = (module(item.name) if isinstance(node, ast.Import)
                                                  else attribute(module(node.module), item.name))
-        elif not isinstance(node, ast.Pass):
+        elif not isinstance(node, (ast.Pass, ast.Nonlocal)):
             raise Unsupported
 
     def attempt(self, node, env):
@@ -494,7 +542,7 @@ class Trace(Calls):
 
     def delete(self, node, env):
         if isinstance(node, ast.Name):
-            require(node.id in env.maps[0] and env[node.id] is not _UNBOUND)
+            require(node.id in env.storage(node.id) and env[node.id] is not _UNBOUND)
             env[node.id] = _UNBOUND
         elif isinstance(node, ast.Subscript):
             obj = self.expr(node.value, env)
@@ -525,7 +573,12 @@ class Trace(Calls):
         elif isinstance(node, (ast.List, ast.Tuple)):
             parts = node.elts
             stars = [i for i, child in enumerate(parts) if isinstance(child, ast.Starred)]
-            if stars:
+            if type(value) is tuple and value and all(type(x) is Symbol and x.group in ('user', 'memo') for x in value):
+                # A factory may return several callbacks. Bind them directly,
+                # without ever putting a callable in a traced data container.
+                require(not stars and len(value) == len(parts) and all(isinstance(t, ast.Name) for t in parts))
+                values = value
+            elif stars:
                 require(len(stars) == 1)
                 values = self.collect(value)
                 if len(values) + 1 < len(parts):
@@ -656,7 +709,10 @@ class Trace(Calls):
             stream = Stream(self.generate(node, env.new_child(bindings.names), first, 0))
             if isinstance(node, ast.GeneratorExp):
                 return stream
-            return {ast.DictComp: dict, ast.SetComp: set, ast.ListComp: list}[type(node)](self.collect(stream))
+            try:
+                return {ast.DictComp: dict, ast.SetComp: set, ast.ListComp: list}[type(node)](self.collect(stream))
+            except Exhausted as exc:
+                raise StopIteration from exc
         raise Unsupported
 
     def compare(self, op, left, right):
@@ -671,16 +727,25 @@ class Trace(Calls):
     def generate(self, node, env, sequence, depth):
         clause = node.generators[depth]
         for item in sequence:
-            self.assign(clause.target, item, env)
-            if not all(self.expr(test, env) for test in clause.ifs):
-                continue
-            if depth + 1 < len(node.generators):
-                source = self.expr(node.generators[depth + 1].iter, env)
-                yield from self.generate(node, env, self.iterate(source), depth + 1)
-            elif isinstance(node, ast.DictComp):
-                yield self.expr(node.key, env), self.expr(node.value, env)
-            else:
-                yield self.expr(node.elt, env)
+            try:
+                self.assign(clause.target, item, env)
+                for test in clause.ifs:
+                    if not self.expr(test, env):
+                        break
+                else:
+                    if depth + 1 < len(node.generators):
+                        source = self.expr(node.generators[depth + 1].iter, env)
+                        yield from self.generate(node, env, self.iterate(source), depth + 1)
+                    elif isinstance(node, ast.DictComp):
+                        yield self.expr(node.key, env), self.expr(node.value, env)
+                    else:
+                        yield self.expr(node.elt, env)
+            except StopIteration as exc:
+                # Only a real generator expression converts exhaustion in
+                # its body to RuntimeError. Eager comprehensions propagate it.
+                if isinstance(node, ast.GeneratorExp):
+                    raise Unsupported from exc
+                raise Exhausted from exc
 
 
 def check(task, *, seconds=1.25, cancel=None):

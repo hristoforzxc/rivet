@@ -2594,11 +2594,8 @@ class _Run:
             self.passing[code] = self.revision
             if not self.revision:
                 self.baseline.add(code)
-            elif self.revision not in self.prior_sources:
-                # One bounded overlay per revision, shared by all checks that passed on it.
-                self.prior_sources[self.revision] = self.workspace.small_draft(_PREVIOUS_DRAFT_CHARS)
-                if len(self.prior_sources) > _REVIEW_FAILURES + 1:
-                    del self.prior_sources[next(iter(self.prior_sources))]
+            else:
+                self._remember_pass()
             self.event('check_passed', 'Проверка пройдена')
         else:
             if (last_pass := self.passing.pop(code, None)) is not None:
@@ -2613,6 +2610,13 @@ class _Run:
             else:
                 self.event('check_failed', 'Проверка не прошла')
         return result
+
+    def _remember_pass(self):
+        # One bounded overlay per revision, shared by all checks that passed on it.
+        if self.revision not in self.prior_sources:
+            self.prior_sources[self.revision] = self.workspace.small_draft(_PREVIOUS_DRAFT_CHARS)
+            if len(self.prior_sources) > _REVIEW_FAILURES + 1:
+                del self.prior_sources[next(iter(self.prior_sources))]
 
     def _check(self, code):
         # Invalid probe syntax cannot be fixed by editing the project. Syntax
@@ -2853,12 +2857,33 @@ class _Run:
         self.event('workspace_changed', 'Файлы проекта изменились во время проверки новой версии')
         return False
 
+    def _review_checks(self, candidate, versions, code):
+        """Keep the current revision and its evidence intact while probing a replacement."""
+        # An incomplete draft can still be repaired in stages. Only defend a
+        # draft with actual checks, and never turn model predictions into gates.
+        if not self.passing or self.failures or any(r != self.revision for r in self.passing.values()):
+            return None, None
+        self.event('candidate_checks', 'Проверяю исправление и повторяю пройденные тесты в отдельной копии')
+        trial = _Run(candidate, True, self.emit, self.cancel, self.deadline,
+                     revision=self.revision + 1, python_edits=self.python_edits.copy(),
+                     checked_versions=versions, passing=self.passing.copy(), baseline=self.baseline.copy())
+        # Use the normal replay limit and priority. Excess snippets stay stale,
+        # exactly as after a normal edit. No observations or predictions are copied.
+        check = trial._check(code if code is not None else next(reversed(self.passing)))
+        if not self._review_current() or trial.revision != self.revision + 1 or trial.checked_versions != versions:
+            return None, dict(ok=False, completed=[], error='Kept the draft. Project changed during the checks.')
+        if not check['ok'] or trial.failures or 'draft_issue' in check or (
+                check.get('stale_checks') and self.remaining() <= _REPLAY_RESERVE):
+            return None, dict(ok=False, completed=[], candidate_check=check,
+                              error='Kept the previous draft. The replacement did not pass its checks.')
+        return trial, check
+
     def _review_edit(self, edits, code):
         """Try a reviewer's replacement away from the last working standalone draft.
 
         A review can finish after its last tool call. Never expose intermediate
-        replacements to the draft recorder. Only the user's examples decide
-        whether to accept the revision. A generated oracle is advisory.
+        replacements to the draft recorder. Check the user's examples and
+        existing passing checks before publication. A generated oracle is advisory.
         """
         if (not self.review_started or not self.execute or not self.examples or self.suite is not None
                 or self.data_paths or self.contract_issue or self.failed_outputs or not self.checked_versions
@@ -2903,11 +2928,30 @@ class _Run:
                             error='Kept the previous draft. The proposed revision did not pass all public examples.')
             if versions != {**self.checked_versions, **candidate.staged_versions()}:
                 return dict(ok=False, completed=[], error='Kept the draft. Candidate saw different project files.')
+            trial, check = self._review_checks(candidate, versions, code)
+            if trial is None and check is not None:
+                return check
             ws.write(path, after, new_only=True)
             self._changed(path)
-            if ws.matches_snapshot(versions, self.remaining):
-                self._checked_snapshot(versions)
-                self.public_examples = result['public_examples'] = report
+            if not ws.matches_snapshot(versions, self.remaining):
+                return dict(ok=False, completed=result['completed'],
+                            error='Project changed after the edit. Check the current draft again.')
+            self._checked_snapshot(versions)
+            self.public_examples = result['public_examples'] = report
+            if trial is not None:
+                self.passing = trial.passing
+                self._remember_pass()
+                if code is not None:
+                    result['check'] = check
+                    if self.predictions and self.remaining() > 3:
+                        independent = self._predict_examples()
+                        if trial.revision == self.revision:
+                            check['independent_examples'] = independent
+                        else:
+                            del result['public_examples']
+                            check.update(stale=True, stale_checks=len(self.passing),
+                                         draft_issue='Project changed during checks. Check the current draft again.')
+                return result
         if code is not None:
             result['check'] = self._check(code)
             result['ok'] = result['check']['ok']

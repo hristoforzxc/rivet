@@ -13,6 +13,9 @@ from test_function_reference import BUG, CHECK, CODE, TASK
 from test_program_contracts import GOOD, PROGRAM, SCRIPT
 
 
+DUPLICATES = 'from counter import Tally\nassert Tally().total([2, 2]) == 4'
+
+
 class CandidateTests(TestCase):
     def setUp(self):
         self.home = Path(self.enterContext(TemporaryDirectory()))
@@ -75,6 +78,121 @@ class CandidateTests(TestCase):
         self.assertEqual(drafts.restore(self.root, self.path).read('counter.py'), GOOD)
         self.assertEqual(sum(e['kind'] == 'edit' for e in self.log), 2)
         self.assertEqual(result['independent_examples']['passed'], result['independent_examples']['total'])
+
+    def test_public_examples_are_not_enough_to_displace_a_checked_draft(self):
+        run = self.ready()
+        self.assertTrue(run._check(DUPLICATES)['ok'])
+        initial = run.check_summary()
+        for i, kwargs in enumerate((dict(check=CHECK), {}, dict(check=DUPLICATES))):
+            with self.subTest(check=kwargs):
+                result = self.send(run, edit(i, self.target, BUG, **kwargs))[f'call_{i}']
+                self.assertFalse(result['ok'])
+                self.assertIn('AssertionError', str(result['candidate_check']))
+                self.assertEqual(result['completed'], [])
+                self.assertEqual(run.check_summary(), initial)
+                self.assertEqual(run.public_examples['passed'], 2)
+                self.retained()
+
+    def test_fresh_candidate_check_fails_without_polluting_the_saved_draft(self):
+        run = self.ready()
+        self.assertTrue(run._check(CHECK)['ok'])
+        reply = self.send(run, edit(1, self.target, BUG, check=DUPLICATES))['call_1']
+        self.assertFalse(reply['ok'])
+        self.assertFalse(reply['candidate_check']['ok'])
+        self.assertEqual(set(run.passing), {CHECK})
+        self.assertFalse(run.failures)
+        self.retained()
+        retry = self.send(run, edit(2, self.target, GOOD + '\n', check=DUPLICATES))['call_2']
+        self.assertTrue(retry['ok'], retry)
+        self.assertEqual(run.verification, 'passed')
+        self.assertEqual(run.passing, {CHECK: 2, DUPLICATES: 2})
+        self.assertEqual(drafts.restore(self.root, self.path).read(self.target), GOOD + '\n')
+
+    def test_replacement_reuses_only_the_checked_candidate_and_runs_each_probe_once(self):
+        run = self.ready()
+        self.assertTrue(run._check(CHECK)['ok'])
+        actual = Workspace.check
+        seen = []
+
+        def record(ws, code, **kwargs):
+            if code in (CHECK, DUPLICATES):
+                seen.append((ws is self.ws, code, self.ws.read(self.target), ws.read(self.target)))
+            return actual(ws, code, **kwargs)
+
+        with patch.object(Workspace, 'check', record):
+            reply = self.send(run, edit(2, self.target, GOOD + '\n', check=DUPLICATES))['call_2']
+        self.assertTrue(reply['ok'], reply)
+        self.assertEqual(seen, [(False, code, GOOD, GOOD + '\n') for code in (DUPLICATES, CHECK)])
+        self.assertEqual(run.verification, 'passed')
+        self.assertEqual(run.check_summary()['passed'], 2)
+        self.assertEqual(run.prior_sources[2][self.target], GOOD + '\n')
+
+    def test_editor_save_during_a_candidate_probe_invalidates_all_previous_evidence(self):
+        source = self.root / 'setting.py'
+        source.write_bytes(b'n = 0')
+        run = self.ready()
+        self.assertTrue(run._check(CHECK)['ok'])
+        actual = Workspace.check
+
+        def change(ws, code, **kwargs):
+            result = actual(ws, code, **kwargs)
+            if code == DUPLICATES:
+                source.write_bytes(b'n = 1')
+            return result
+
+        with patch.object(Workspace, 'check', change):
+            reply = self.send(run, edit(3, self.target, GOOD + '\n', check=DUPLICATES))['call_3']
+        self.assertFalse(reply['ok'])
+        self.assertFalse(run.public_examples)
+        self.assertIsNone(run.checked_versions)
+        self.assertEqual(run.check_summary()['stale'], 1)
+        self.retained()
+
+    def test_replay_limit_does_not_silently_certify_the_remaining_checks(self):
+        run = self.ready()
+        for i in range(agent._REPLAY_BATCH + 1):
+            self.assertTrue(run._check(CHECK + f'  # {i}')['ok'])
+        reply = self.send(run, edit(2, self.target, GOOD + '\n', check=DUPLICATES))['call_2']
+        self.assertTrue(reply['ok'], reply)
+        self.assertEqual(reply['check']['stale_checks'], 1)
+        self.assertEqual(run.check_summary()['stale'], 1)
+        self.assertEqual(run.verification, 'stale after edit')
+        self.assertTrue(run._check(CHECK)['ok'])
+        self.assertEqual(run.verification, 'passed')
+
+    def test_an_incorrect_advisory_prediction_cannot_block_a_working_change(self):
+        run = self.ready()
+        self.assertTrue(run._check(CHECK)['ok'])
+        run.predictions = agent.reference.predict(run.examples, CODE.replace('in nums:', 'in set(nums):'), 3)
+        run.compare_function = True
+        reply = self.send(run, edit(1, self.target, GOOD + '\n', check=DUPLICATES))['call_1']
+        self.assertTrue(reply['ok'], reply)
+        self.assertEqual(run.verification, 'passed')
+        self.assertTrue(run.independent['advisory'])
+        self.assertLess(run.independent['passed'], run.independent['total'])
+        self.assertEqual(self.ws.read(self.target), GOOD + '\n')
+
+    def test_dependency_changed_for_advisory_check_marks_new_probe_stale(self):
+        source = self.root / 'setting.py'
+        source.write_bytes(b'n = 0')
+        run = self.ready()
+        self.assertTrue(run._check(CHECK)['ok'])
+        run.predictions = agent.reference.predict(run.examples, CODE, 3)
+        run.compare_function = True
+        actual = evidence.Examples.run
+
+        def change(examples, *args, **kwargs):
+            if examples is run.predictions:
+                source.write_bytes(b'n = 1')
+            return actual(examples, *args, **kwargs)
+
+        with patch.object(evidence.Examples, 'run', change):
+            reply = self.send(run, edit(3, self.target, GOOD + '\n', check=DUPLICATES))['call_3']
+        self.assertTrue(reply['check']['stale'])
+        self.assertNotIn('public_examples', reply)
+        self.assertNotIn('independent_examples', reply['check'])
+        self.assertEqual(run.check_summary()['stale'], 2)
+        self.assertEqual(run.verification, 'stale after edit')
 
     def test_stdin_revision_is_atomic_across_intermediate_syntax_errors(self):
         run = self.ready(True)

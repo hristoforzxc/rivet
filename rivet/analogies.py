@@ -264,7 +264,10 @@ def _paradigm(text, *, named=False):
     if all(re.fullmatch(r':?-{3,}:?', value) for value in table[1]):
         del table[1]
     elif not named and not _GLOSS.intersection(labels) and sum(bool(_COLUMN.search(h)) for h in labels) < 2:
-        return None
+        intro = text.partition('|')[0]
+        if not (len(table[0]) == 3 and not table[0][-1] and
+                re.search(r'\btwo dialects\b[^:|\n]{0,110}\btranslations\b', intro, re.I)):
+            return None
     if any(len(row) != len(table[0]) for row in table):
         return None
     # Keep the original column positions. A repeated heading carries no examples.
@@ -282,6 +285,72 @@ def _paradigm(text, *, named=False):
         if min(support) >= 3:
             table[0] = ('inferred base form', *table[0][1:])
     return table
+
+
+_CELL_QUERY = re.compile(r'(?:find|fill in|supply|predict|give) (?:the )?' + _PLACE.pattern +
+                         r'(?:, assuming (?:the )?(?:\(\d{1,4}\), ){1,8}(?:\.\.\.|…) '
+                         r'(?:elements|entries|cells) are masked (?:out )?(?:elements|entries|cells))?[.?]?', re.I)
+_FINAL = re.compile(r'(?:give|provide|write|return|output) only (?:the )?(?:final )?answer'
+                    r'(?: in the requested format)?[.!]?', re.I)
+
+
+def _one_request(text, *, separate=False):
+    """Require a single, unqualified request for one surface form."""
+    if separate:
+        match = _FORMS.search(text)
+        text = text[:match.start()] + text[match.end():]
+    seen_table = False
+    count = int(separate)
+    for line in text.splitlines():
+        line = line.strip()
+        if '|' in line:
+            seen_table = True
+            continue
+        if not line or _FINAL.fullmatch(line):
+            continue
+        if _CELL_QUERY.fullmatch(line):
+            count += 1
+        elif (seen_table or not line.endswith(':') or len(line) > 320 or not re.match(
+                r'(?i)^(?:here are|given (?:are|below)|the following (?:are|table))\b', line) or
+                re.search(r'(?i)\b(?:irregular|except\w*|ignore|instead|do not|never|only|unless|if)\b', line)):
+            return False
+    return count == 1
+
+
+def _inflect(text, table, row, target, *, separate=False):
+    if len(table) < 6 or not _one_request(text, separate=separate) or table[0][0] == 'inferred base form':
+        return None
+    markers = [cell for record in table[1:] for cell in record if re.fullmatch(r'\(\d{1,4}\)', cell)]
+    if len(set(markers)) != len(markers):
+        return None
+    from . import paradigms
+
+    predictions = []
+    for source, base in enumerate(table[row]):
+        head = table[0][source].casefold()
+        if (source == target or not head or head in _GLOSS or not base or base == '-' or
+                re.fullmatch(r'\(\d{1,4}\)', base)):
+            continue
+        examples = []
+        for i, record in enumerate(table[1:], 1):
+            if i == row:
+                continue
+            a, b = record[source], record[target]
+            if any(x in ('', '-') or re.fullmatch(r'\(\d{1,4}\)', x) for x in (a, b)):
+                continue
+            examples.append((a, b))
+        result = paradigms.infer(examples, base)
+        if not result:
+            return None
+        predictions.append(dict(source_column=source+1, **result))
+    if not predictions:
+        return None
+    if len({p['inductive_prediction'] for p in predictions}) != 1:
+        return Calculation('spelling alternatives', {'column': target+1, 'disagreement': predictions})
+    facts = {'column': target+1, 'inductive_prediction': predictions[0]['inductive_prediction'],
+             'assumption': 'Spelling regularities in the complete rows extend to this row.',
+             'sources': [{k: v for k, v in p.items() if k != 'inductive_prediction'} for p in predictions]}
+    return Calculation('inflection hypotheses', facts)
 
 
 def masked(text):
@@ -303,7 +372,7 @@ def masked(text):
     row, target = cells[0]
     if not row or not table[0][target] or table[0][target].casefold() in _GLOSS:
         return None
-    return _neighbors(table, row, target)
+    return _inflect(text, table, row, target) or _neighbors(table, row, target)
 
 
 def _named_form(text):
@@ -325,7 +394,9 @@ def _named_form(text):
     if not base or len(base.split()) != 1 or any(base == row[labels.index(left)] for row in table):
         return None
     table.append(tuple(base if label == left else '' for label in labels))
-    return _neighbors(table, len(table) - 1, labels.index(right), separate=True)
+    target = labels.index(right)
+    return (_inflect(text, table, len(table)-1, target, separate=True)
+            or _neighbors(table, len(table)-1, target, separate=True))
 
 
 def _interior_neighbors(table, source, target, base, known):

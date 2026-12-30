@@ -243,7 +243,17 @@ def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False
     # A local answer needs neither the project editor nor its response parser.
     from .agent import _response_items, _refused
 
-    instructions = _guidance(skill)
+    prompt = task
+    scope = ''
+    if automatic and local and local.method == 'conditional rule inference':
+        prompt, local = calculation.for_model(task, rules, local, seconds=(deadline - monotonic()) / 8,
+                                              cancel=cancel)
+        if prompt != task:
+            scope = ('\nRules outside the possible proofs and counterproofs were removed after proof replay. '
+                     'The remaining rules use their '
+                     'original numbering. All initial facts are present.')
+            emit({'kind': 'reduced_rules', 'before': len(task), 'after': len(prompt)})
+    instructions = _guidance(skill) + scope
     strategy = reading.strategy(request, skill, local)
     if strategy:
         instructions += '\n' + strategy.advice
@@ -260,7 +270,7 @@ def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False
         focus = _compute_focus(request)
         if not focus and crosscheck and seconds >= 90:
             focus = crosscheck.compute
-    content = [{'type': 'input_text', 'text': task}]
+    content = [{'type': 'input_text', 'text': prompt}]
     if image is not None:
         content.append(image_part(image))
     inputs = [{'role': 'user', 'content': content}]
@@ -300,7 +310,7 @@ def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False
         body = dict(model=MODEL, instructions=instructions, input=list(inputs))
         if first_choice is not None:
             if competing is None:
-                body['instructions'] = _guidance(skill) + '\n' + strategy.second + choice_hint
+                body['instructions'] = _guidance(skill) + scope + '\n' + strategy.second + choice_hint
             else:
                 body['instructions'] += ('\nTwo independent readings differ. Check each disputed choice against '
                                          'the original request. The extra JSON contains tentative labels only. '

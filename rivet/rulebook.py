@@ -60,6 +60,7 @@ def _relevant(facts, clauses, question, conditions):
         pending = after
     stack, seen, relevant = [question], set(), []
     while stack:
+        checkpoint()
         x = stack.pop()
         if x in seen:
             continue
@@ -100,8 +101,8 @@ def _close(initial, rules, priorities, full):
     raise ValueError('Unstable rule dependencies')
 
 
-def resolve(facts, rules, priorities, question, conditions=()):
-    """Return a three-valued verdict or a reduced decision tree over external conditions."""
+def resolve(facts, rules, priorities, question, conditions=(), used=None):
+    """Compute a verdict and optionally record every viable proof and counterproof rule."""
     facts, conditions = set(facts), set(conditions)
     numbers = {r.number for r in rules}
     if len(numbers) != len(rules) or len(rules) > 128 or any(not r.requires for r in rules):
@@ -141,4 +142,7 @@ def resolve(facts, rules, priorities, question, conditions=()):
             return low
         return (variables[count - 1], decision(*right, count - 1), low)
 
-    return decision(yes, no, len(variables))
+    result = decision(yes, no, len(variables))
+    if used is not None:
+        used.update(r.number for r in live)
+    return result

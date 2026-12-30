@@ -562,25 +562,80 @@ def _render(tree, external, rules, positions):
     return branch
 
 
-def infer(text):
-    if not re.search(r'\brule\s*\d{1,4}:', text, re.I) or not re.search(r'\bdoes\b', text, re.I):
-        return None
+def _proof(text, used=None):
     text = ' '.join(text.casefold().split())
     if not all(re.search(rf'\b{word}\b', text) for word in ('proved', 'disproved', 'unknown')):
-        return None
+        raise ValueError('Missing verdict labels')
     for before, after in _SAME:
         text = text.replace(before, after)
     positions = {}
     facts, rules, priorities, question = _parse(text, positions=positions)
+    source = frozenset(facts), rules, priorities, question
     require_support = bool(re.search(r'\b(?:all (?:of )?(?:its |the )?(?:antecedents|premises) '
                                      r'(?:can|must) be (?:proved|proven)|use only the stated facts)\b', text))
     external = _leaves(facts, rules, question, require_support=require_support)
-    decision = resolve(facts, rules, priorities, question, external)
+    decision = resolve(facts, rules, priorities, question, external, used)
     details = {'rules': len(rules), 'priorities': len(priorities)}
     if not isinstance(decision, str):
         details['instruction'] = ('Check each indicated premise against the initial facts. Count sentences '
                                   'from 1 after the facts heading. Verify both the subject and the predicate. '
                                   'Follow if_provable only with support. Missing evidence does not prove a negative.')
         details['cases'] = _render(decision, external, {r.number: r for r in rules}, positions)
-        return Calculation('conditional rule inference', details)
-    return Calculation('prioritized rule inference', details, decision)
+        return source, decision, Calculation('conditional rule inference', details)
+    return source, decision, Calculation('prioritized rule inference', details, decision)
+
+
+def infer(text):
+    if not re.search(r'\brule\s*\d{1,4}:', text, re.I) or not re.search(r'\bdoes\b', text, re.I):
+        return None
+    return _proof(text)[2]
+
+
+_LABEL = re.compile(r'\brule\s*(\d{1,4}):\s+', re.I)
+_AFTER_RULES = re.compile(r'\s+(?:a rule is only applicable if\b|query:)', re.I)
+_PRIORITY = re.compile(_PREFERENCE.pattern, re.I)
+_ADDITIONAL = re.compile(r'\b(?:count|list|describe|identify|enumerate|summarize|preserve|copy|repeat|include|'
+                         r'omit|ignore|retain|quote|display|print|how many|number of|verbatim|without removing)\b', re.I)
+_EXTRA_SENTENCE = re.compile(r'(?<!\bi\.e)(?<!\be\.g)\.(?:\s|$)|[!;{}<>]|\n[ \t]*\n|'
+                             r'\?(?!\s+(?:then\b|you can conclude\b))', re.I)
+
+
+def project(text, original):
+    """Keep every viable grounded proof and counterproof. Re-prove before use."""
+    if _ADDITIONAL.search(text):
+        return None
+    keep = set()
+    source, tree, item = _proof(text, keep)
+    facts, rules, priorities, question = source
+    if original != item or isinstance(tree, str):
+        return None
+    sections = list(_LABEL.finditer(text))
+    if not keep or len(keep) == len(rules) or [int(m[1]) for m in sections] != [r.number for r in rules]:
+        return None
+    end = _AFTER_RULES.search(text, sections[-1].end())
+    if not end:
+        return None
+    edges = list(_PRIORITY.finditer(text, sections[-1].end(), end.start()))
+    if {(int(m[1]), int(m[2])) for m in edges} != priorities:
+        return None
+    stop = edges[0].start() if edges else end.start()
+    pieces = [text[:sections[0].start()].rstrip()]
+    for i, label in enumerate(sections):
+        next_rule = sections[i + 1].start() if i + 1 < len(sections) else stop
+        raw = text[label.start():next_rule].rstrip()
+        if int(label[1]) in keep:
+            pieces.append(raw)
+        elif _EXTRA_SENTENCE.search(raw[:-1]):
+            return None
+    edges_kept = {(a, b) for a, b in priorities if a in keep and b in keep}
+    pieces.extend(m[0] for m in edges if (int(m[1]), int(m[2])) in edges_kept)
+    short = ' '.join(pieces) + text[end.start():]
+    if len(text) - len(short) < max(500, len(text) // 5):
+        return None
+    # Removing disconnected words can still change subject boundaries, lexical
+    # implications or supporting evidence. Compare the actual signed facts
+    # and all conditional branches, not just the final short-answer label.
+    replay, decision, reduced = _proof(short)
+    if replay != (facts, [r for r in rules if r.number in keep], edges_kept, question) or decision != tree:
+        return None
+    return short, reduced

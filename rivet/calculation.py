@@ -95,6 +95,31 @@ def direct_result(task, request, item):
     return None
 
 
+_SHORT_END = re.compile(r'\b(?:give|return|provide|write) only (?:the )?(?:final )?answer'
+                        r'(?: in the requested format)?[.!]?\s*$', re.I)
+
+
+def for_model(task, rules, item, *, seconds=0.25, cancel=None):
+    """Reduce long, closed rule queries only when the same conditional proof survives."""
+    if (not item or item.method != 'conditional rule inference' or len(task) < 1500 or not seconds > 0
+            or not rules.final_only or not _SHORT_END.search(task) or _EXPLANATION.search(task)
+            or '\n'.join(line.strip() for line in task.splitlines()) != rules.task):
+        return task, item
+    from . import rule_text
+    token = _limit.set((monotonic() + min(seconds, 0.25), cancel))
+    try:
+        checkpoint()
+        reduced = rule_text.project(task, item)
+        checkpoint()
+        if reduced:
+            return reduced
+    except (ValueError, ArithmeticError, LookupError, RecursionError, TimeoutError):
+        pass  # Optional projection. The complete input and evidence are still available.
+    finally:
+        _limit.reset(token)
+    return task, item
+
+
 def inspect(request, *, seconds=1.25, cancel=None):
     """Stay silent if the input is incomplete, ambiguous or too large for a quick check."""
     if (not isinstance(request, str) or not 3 <= len(request) <= 48_000 or '\0' in request

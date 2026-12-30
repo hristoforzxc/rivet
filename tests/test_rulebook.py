@@ -13,6 +13,18 @@ GOAL = Fact('band', 'tours')
 
 
 class ProofTests(TestCase):
+    def test_dependencies_include_counterproofs_and_existential_witnesses(self):
+        who = Fact('*', 'sings')
+        related = [Rule(1, (who,), Fact('*', 'dances')), Rule(2, (Fact('*', 'dances'),), GOAL),
+                   Rule(3, (C,), GOAL.opposite()), Rule(4, (GOAL,), A)]
+        unused = [Rule(5, (Fact('jim', 'travels'),), GOAL), Rule(6, (A,), Fact('jim', 'smiles'))]
+        for facts in ({A}, {Fact('jim', 'sings')}):
+            used = set()
+            verdict = resolve(facts, related + unused, {(3, 2)}, GOAL, {C}, used)
+            self.assertEqual(used, {1, 2, 3, 4})
+            self.assertEqual(verdict, (C, 'disproved', 'proved'))
+            self.assertEqual(resolve(facts, related, {(3, 2)}, GOAL, {C}), verdict)
+
     def test_grounds_one_subject_per_conjunction(self):
         do = Fact('*', 'sings')
         move = Fact('*', 'dances')

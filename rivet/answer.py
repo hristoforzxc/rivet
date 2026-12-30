@@ -253,6 +253,12 @@ def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False
                      'The remaining rules use their '
                      'original numbering. All initial facts are present.')
             emit({'kind': 'reduced_rules', 'before': len(task), 'after': len(prompt)})
+    elif automatic and permitted and image is None and not local and skill == 'choose':
+        if indexed := reading.catalog(task, rules):
+            prompt = indexed
+            scope = ('\nRepeated list entries are numbered. Read each option as the listed items in order. '
+                     'Answer with the original option label. The numbers carry no rank or score.')
+            emit({'kind': 'indexed_choices', 'before': len(task), 'after': len(prompt)})
     instructions = _guidance(skill) + scope
     strategy = reading.strategy(request, skill, local)
     if strategy:

@@ -1,5 +1,6 @@
 """Reasoning cues and cross-checks for short answers to contextual questions."""
 
+from collections import Counter
 from dataclasses import dataclass
 import re
 
@@ -27,6 +28,51 @@ _CLOSED = re.compile(r'\b(?:only (?:the |an )?(?:final )?(?:letter|answer|choice
 
 def causal(task):
     return bool(_CAUSAL.search(task) or _POLL.search(task) and re.search(r'\bcause[ds]?\b', task, re.I))
+
+
+_GROUP_CHOICE = re.compile(r'\b(?:sets?|groups?|collections?|bundles?|lists?|similar|alike|'
+                           r'набор\w*|групп\w*|списк\w*|похож\w*|сходн\w*)\b', re.I)
+_VERBATIM = re.compile(r'\b(?:verbatim|punctuation|length|letters?|characters?|word count|spelling|'
+                       r'alphabetical|substrings?|position|capitalization|дословно|знак\w*|'
+                       r'букв\w*|символ\w*|написани\w*|алфавит\w*)\b', re.I)
+
+
+def catalog(task, rules):
+    """Factor repeated entries out of long choice lists only after a lossless round trip."""
+    if (not 800 <= len(task) <= 48_000 or not rules.final_only or not rules.choice
+            or task != rules.task or _PROSE.search(task) or _VERBATIM.search(task)):
+        return None
+    rows, _ = rules.choice
+    if len(rows) < 5 or not _GROUP_CHOICE.search(task[:rows[0].start()]):
+        return None
+    prefix = task[:rows[0].start()]
+    suffix = task[rows[-1].end():]
+    lines = [r[2].split(', ') for r in rows]
+    if (not 3 <= len(lines[0]) <= 12 or any(len(x) != len(lines[0]) or len(x) != len(set(x)) for x in lines)
+            or any(task[a.end():b.start()] != '\n' for a, b in zip(rows, rows[1:]))):
+        return None
+    counts = Counter(x for line in lines for x in line)
+    if (not 4 <= len(counts) <= 24 or min(counts.values()) < 2 or
+            any(not 1 <= len(x) <= 120 or x != x.strip() or not any(c.isalpha() for c in x)
+                or re.search(r'[,|;{}<>#\[\]\\\x00-\x1f]', x) for x in counts)):
+        return None
+    # The first option must not automatically receive the smallest numbers.
+    items = sorted(counts, key=lambda x: (x.casefold(), x))
+    numbers = {x: str(i) for i, x in enumerate(items, 1)}
+    index = [' '.join(numbers[x] for x in line) for line in lines]
+
+    def expand(key):
+        return ', '.join(items[int(i) - 1] for i in key.split())
+
+    original = '\n'.join(r[1] + ' ' + expand(key) for r, key in zip(rows, index, strict=True))
+    if prefix + original + suffix != task:
+        return None
+    legend = '\n'.join(n + ' = ' + x for x, n in numbers.items())
+    table = '\n'.join(r[1] + ' ' + key for r, key in zip(rows, index, strict=True))
+    compact = prefix + legend + '\n\n' + table + suffix
+    if len(task) - len(compact) >= max(350, len(task) // 3):
+        return compact
+    return None
 
 
 @dataclass(frozen=True)

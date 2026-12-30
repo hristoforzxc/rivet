@@ -114,6 +114,14 @@ class Limits:
             values.append(item)
         return self.value(values)
 
+    def pairs(self, source):
+        # Snapshot each pair before requesting another. A producer may reuse
+        # the same list for every record or return one-shot pairs of its own.
+        for i, row in enumerate(self.iterate(source)):
+            require(i < MAX_ITEMS)
+            key, value = self.iterate(row)
+            yield key, value
+
     def sort(self, source, *, key=None, reverse=False):
         # An unordered input requires a total order with no tied keys or
         # callbacks that could observe the traversal order.
@@ -319,7 +327,9 @@ def method(budget, obj, name, args, kw):
     elif name in ('update', 'subtract') and kind in MAPPINGS:
         require(len(args) <= 1)
         if args and type(args[0]) not in MAPPINGS:
-            if type(args[0]) is Stream:
+            if kind is not Counter:
+                args = [budget.pairs(args[0])]
+            elif type(args[0]) is Stream:
                 # A generator can observe intermediate counts and keys.
                 for item in budget.iterate(args[0]):
                     getattr(kind, name)(obj, [item])
@@ -332,7 +342,9 @@ def method(budget, obj, name, args, kw):
     elif kind is set:
         if name not in ('add', 'discard', 'remove', 'clear', 'copy'):
             require(not kw and len(args) <= 16)
-            args = [budget.collect(x, unordered=True) for x in args]
+            # Native set operations may stop after a match or mutate the
+            # receiver before they request the next value of a generator.
+            args = [budget.iterate(x) if type(x) is Stream else x for x in args]
     result = getattr(kind, name)(obj, *args, **kw)
     if kind in (*MAPPINGS, set, list, deque):
         budget.value(obj)

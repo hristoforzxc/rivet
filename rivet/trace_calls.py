@@ -55,7 +55,7 @@ _LIBRARY = {
     'bisect': {'bisect', 'bisect_left', 'bisect_right', 'insort', 'insort_left', 'insort_right'},
     'itertools': {'accumulate', 'chain', 'combinations', 'combinations_with_replacement', 'islice',
                   'pairwise', 'permutations', 'product', 'repeat', 'zip_longest', 'groupby', 'compress',
-                  'dropwhile', 'takewhile', 'starmap'},
+                  'dropwhile', 'takewhile', 'starmap', 'cycle', 'tee'},
 }
 
 
@@ -137,6 +137,11 @@ class Calls(Limits):
             require(2 <= len(args) <= 3 and not kw)
             return functools.reduce(self._callback(args[0]), self.iterate(args[1]), *args[2:])
         if fn.group == 'itertools':
+            if fn.name == 'tee':
+                require(1 <= len(args) <= 2 and not kw)
+                count = args[1] if len(args) == 2 else 2
+                require(type(count) is int and 0 <= count <= 32)
+                return tuple(Stream(it) for it in itertools.tee(self.iterate(args[0]), count))
             return Stream(self.iterator(fn.name, args, kw))
         if fn.group in ('heapq', 'bisect'):
             return self.ordered(fn.group, fn.name, args, kw)
@@ -224,11 +229,18 @@ class Calls(Limits):
         if name == 'from_iterable':
             require(len(args) == 1 and not kw)
             return itertools.chain.from_iterable(self.iterate(x) for x in self.iterate(args[0]))
-        if name in ('chain', 'zip_longest'):
-            require(not kw or name == 'zip_longest' and set(kw) == {'fillvalue'})
-            return getattr(itertools, name)(*(self.iterate(x) for x in args), **kw)
+        if name == 'chain':
+            require(not kw)
+            return itertools.chain.from_iterable(self.iterate(x) for x in args)
+        if name == 'zip_longest':
+            require(set(kw) <= {'fillvalue'})
+            return itertools.zip_longest(*(self.iterate(x) for x in args), **kw)
+        if name == 'cycle':
+            require(len(args) == 1 and not kw)
+            return itertools.cycle(self.iterate(args[0]))
         if name == 'repeat':
-            require(len(args) == 2 and not kw and type(args[1]) is int and args[1] <= MAX_ITEMS)
+            require(1 <= len(args) <= 2 and not kw and
+                    (len(args) == 1 or type(args[1]) is int and args[1] <= MAX_ITEMS))
             return itertools.repeat(*args)
         if name == 'islice':
             require(2 <= len(args) <= 4 and not kw and all(x is None or type(x) is int and 0 <= x <= MAX_TEXT
@@ -238,6 +250,8 @@ class Calls(Limits):
             repeat = kw.get('repeat', 1)
             require(set(kw) <= {'repeat'} and type(repeat) is int and 0 <= repeat <= 16
                     and len(args) * repeat <= 32)
+            if not repeat:
+                return itertools.product()
             return itertools.product(*(self.collect(x) for x in args), repeat=repeat)
         if name in ('permutations', 'combinations', 'combinations_with_replacement'):
             require(not kw and (len(args) == 1 and name == 'permutations' or
@@ -295,7 +309,7 @@ class Calls(Limits):
         if name == 'dict':
             require(len(args) <= 1)
             if args and type(args[0]) not in MAPPINGS:
-                args = [self.collect(args[0])]
+                args = [self.pairs(args[0])]
             return dict(*args, **kw)
         if name in ('list', 'tuple', 'set'):
             require(len(args) <= 1 and not kw)
@@ -317,12 +331,12 @@ class Calls(Limits):
         if name == 'sum':
             require(1 <= len(args) <= 2 and set(kw) <= {'start'} and (len(args) == 1 or not kw))
             initial = args[1] if len(args) > 1 else kw.get('start', 0)
-            values = self.collect(args[0])
             if type(initial) in (int, float, bool):
+                values = self.collect(args[0])
                 require(all(type(x) in (int, float, bool) for x in values))
                 return sum(values, initial)
             require(type(initial) in (list, tuple))
-            for part in values:
+            for part in self.iterate(args[0]):
                 initial = self.value(initial + part)
             return initial
         if name in ('any', 'all'):

@@ -1,0 +1,441 @@
+"""Evaluate a narrow Python return-value question by walking its syntax tree.
+
+There is no host namespace. The walker can only see the question's data,
+its own lexical scopes and the operations declared in trace_calls.
+"""
+
+from __future__ import annotations
+
+import ast
+from collections import ChainMap
+from hashlib import sha256
+import re
+from time import monotonic
+
+from . import calculation
+from .trace_calls import BUILTINS, Calls, Symbol, attribute, module
+from .trace_values import (COMPARE, MAX_ITEMS, MAX_TEXT, UNARY, Stream, Unsupported, binary, display,
+                           field, method, printable, require)
+
+_HEADER = re.compile(r'(?:What (?:value )?does this Python function(?: call)? return|'
+                     r'What is the (?:return value|result) of this Python (?:function )?call|'
+                     r'Что верн[её]т (?:этот )?вызов функции (?:на )?Python|'
+                     r'Что верн[её]т эта функция на Python)\?', re.I)
+_END = re.compile(r'(?:(?:Return|Give|Write) only (?:the )?(?:answer|result|return value) as a Python literal|'
+                  r'(?:Верни|Дай|Напиши) только (?:ответ|результат) в виде литерала Python)[.!]?', re.I)
+
+
+def source(task):
+    if not isinstance(task, str) or not 50 <= len(task) <= 16384 or '\x00' in task:
+        return None
+    lines = task.strip().replace('\r\n', '\n').split('\n')
+    if len(lines) < 6 or not _HEADER.fullmatch(lines[0].strip()) or not _END.fullmatch(lines[-1].strip()):
+        return None
+    fence = lines[-2].strip()
+    if (fence not in ('~~~', '\x60' * 3) or lines[1].strip().lower() != fence + 'python' or
+            any(line.lstrip().startswith(('~~~', '\x60' * 3)) for line in lines[2:-2])):
+        return None
+    return '\n'.join(lines[2:-2])
+
+
+def digest(task):
+    return sha256(task.encode('utf-8', 'surrogatepass')).hexdigest()
+
+
+class Returned(Exception):
+    pass
+
+
+class Break(Exception):
+    pass
+
+
+class Continue(Exception):
+    pass
+
+
+_UNBOUND = object()
+
+
+class Bindings(ast.NodeVisitor):
+    """Identify local variables before the first statement. Do not descend into other scopes."""
+    def __init__(self):
+        self.names = {}
+
+    def visit_Name(self, node):
+        if isinstance(node.ctx, (ast.Store, ast.Del)):
+            self.names[node.id] = _UNBOUND
+
+    def visit_FunctionDef(self, node):
+        self.names[node.name] = _UNBOUND
+
+    def visit_alias(self, node):
+        self.names[node.asname or node.name] = _UNBOUND
+
+    def visit_Lambda(self, node):
+        pass
+
+    visit_ListComp = visit_SetComp = visit_DictComp = visit_GeneratorExp = visit_Lambda
+
+
+def _signature(node):
+    args = node.args
+    params = [*args.posonlyargs, *args.args, *args.kwonlyargs, args.vararg, args.kwarg]
+    names = [a.arg for a in params if a]
+    require(len(names) == len(set(names)) <= 64)
+    require(not getattr(node, 'decorator_list', ()) and not getattr(node, 'type_params', ()))
+    # Accept ordinary data annotations. Calls in annotations would have side effects.
+    for hint in [*(a.annotation for a in params if a), getattr(node, 'returns', None)]:
+        if hint:
+            for part in ast.walk(hint):
+                require(isinstance(part, (ast.Name, ast.Constant, ast.Tuple, ast.Subscript, ast.Load,
+                                          ast.BinOp, ast.BitOr, ast.Attribute, ast.List)))
+
+
+def _program(code):
+    tree = ast.parse(code)
+    require(len(tree.body) == 2)
+    fn, last = tree.body
+    require(isinstance(fn, ast.FunctionDef) and isinstance(last, ast.Expr) and isinstance(last.value, ast.Call)
+            and isinstance(last.value.func, ast.Name) and last.value.func.id == fn.name)
+    for i, node in enumerate(ast.walk(tree)):
+        require(i < 2200)
+        require(not isinstance(node, (ast.ClassDef, ast.AsyncFunctionDef, ast.Global, ast.Nonlocal, ast.With,
+                                      ast.AsyncWith, ast.AsyncFor, ast.Await, ast.Yield, ast.YieldFrom,
+                                      ast.NamedExpr, ast.Raise, ast.Try, ast.TryStar, ast.Match)))
+        if isinstance(node, (ast.FunctionDef, ast.Lambda)):
+            _signature(node)
+        elif isinstance(node, ast.Attribute):
+            require(not node.attr.startswith('_') and isinstance(node.ctx, ast.Load))
+        elif isinstance(node, ast.Import):
+            for ref in node.names:
+                module(ref.name)
+        elif isinstance(node, ast.ImportFrom):
+            require(not node.level)
+            for ref in node.names:
+                attribute(module(node.module), ref.name)
+        elif isinstance(node, ast.comprehension):
+            require(not node.is_async)
+    return fn, last.value
+
+
+class Trace(Calls):
+    def run(self, code):
+        fn, call = _program(code)
+        env = ChainMap({}, BUILTINS)
+        env[fn.name] = self.function(fn, env)
+        result = self.value(self.expr(call, env))
+        printable(result, final=True)
+        literal = display(result)
+        require(len(literal) <= 16384)
+        return literal
+
+    def function(self, node, env):
+        spec = node.args
+        defaults = [self.expr(x, env) for x in spec.defaults]
+        keywords = {p.arg: self.expr(x, env) for p, x in zip(spec.kwonlyargs, spec.kw_defaults) if x}
+        bindings = Bindings()
+        if isinstance(node, ast.FunctionDef):
+            for stmt in node.body:
+                bindings.visit(stmt)
+        return Symbol('user', getattr(node, 'name', '<lambda>'), (node, env, bindings.names, defaults, keywords))
+
+    def call_user(self, function, args, kw):
+        require(self.depth < 48)
+        node, outer, bindings, defaults, keywords = function
+        spec = node.args
+        params = [*spec.posonlyargs, *spec.args]
+        values = bindings.copy()
+        require(len(args) <= len(params) or spec.vararg)
+        for i, param in enumerate(params):
+            if i < len(args):
+                require(i < len(spec.posonlyargs) or param.arg not in kw)
+                values[param.arg] = args[i]
+            elif i >= len(spec.posonlyargs) and param.arg in kw:
+                values[param.arg] = kw.pop(param.arg)
+            else:
+                require(i >= len(params) - len(defaults))
+                values[param.arg] = defaults[i - len(params)]
+        if spec.vararg:
+            values[spec.vararg.arg] = self.value(tuple(args[len(params):]))
+        for p in spec.kwonlyargs:
+            values[p.arg] = kw.pop(p.arg) if p.arg in kw else keywords[p.arg]
+        require(not kw or spec.kwarg)
+        if spec.kwarg:
+            values[spec.kwarg.arg] = self.value(kw)
+        env = outer.new_child(values)
+        self.depth += 1
+        try:
+            if isinstance(node, ast.Lambda):
+                return self.expr(node.body, env)
+            self.block(node.body, env)
+        except Returned as done:
+            return done.args[0]
+        except (Continue, Break) as exc:
+            raise Unsupported from exc
+        finally:
+            self.depth -= 1
+        return None
+
+    def block(self, statements, env):
+        for node in statements:
+            self.tick()
+            if isinstance(node, ast.Assign):
+                value = self.expr(node.value, env)
+                for target in node.targets:
+                    self.assign(target, value, env)
+            elif isinstance(node, ast.AnnAssign):
+                if node.value:
+                    self.assign(node.target, self.expr(node.value, env), env)
+            elif isinstance(node, ast.AugAssign):
+                target = node.target
+                if isinstance(target, ast.Name):
+                    obj, index = env, target.id
+                else:
+                    require(isinstance(target, ast.Subscript))
+                    obj, index = self.expr(target.value, env), self.index(target.slice, env)
+                    require(type(obj) in (list, dict))
+                value = self.value(obj[index])
+                other = self.expr(node.value, env)
+                if type(value) is list and isinstance(node.op, ast.Add):
+                    method(self, value, 'extend', [other], {})
+                    obj[index] = value
+                else:
+                    if type(value) is dict and isinstance(node.op, ast.BitOr):
+                        require(type(other) is dict)
+                    obj[index] = self.value(binary(type(node.op), self.value(value), other, inplace=True))
+                if obj is not env:
+                    self.value(obj)
+            elif isinstance(node, ast.Delete):
+                for target in node.targets:
+                    self.delete(target, env)
+            elif isinstance(node, ast.Expr):
+                self.expr(node.value, env)
+            elif isinstance(node, ast.Return):
+                raise Returned(self.expr(node.value, env) if node.value else None)
+            elif isinstance(node, ast.If):
+                self.block(node.body if self.expr(node.test, env) else node.orelse, env)
+            elif isinstance(node, (ast.For, ast.While)):
+                self.loop(node, env)
+            elif isinstance(node, ast.Break):
+                raise Break
+            elif isinstance(node, ast.Continue):
+                raise Continue
+            elif isinstance(node, ast.Assert):
+                require(self.expr(node.test, env))
+            elif isinstance(node, ast.FunctionDef):
+                env[node.name] = self.function(node, env)
+            elif isinstance(node, (ast.ImportFrom, ast.Import)):
+                for item in node.names:
+                    env[item.asname or item.name] = (module(item.name) if isinstance(node, ast.Import)
+                                                     else attribute(module(node.module), item.name))
+            elif not isinstance(node, ast.Pass):
+                raise Unsupported
+
+    def loop(self, node, env):
+        seq = self.iterate(self.expr(node.iter, env)) if isinstance(node, ast.For) else None
+        while True:
+            self.tick()
+            if seq is not None:
+                item = next(seq, _UNBOUND)
+                if item is _UNBOUND:
+                    break
+                self.assign(node.target, item, env)
+            elif not self.expr(node.test, env):
+                break
+            try:
+                self.block(node.body, env)
+            except Continue:
+                continue
+            except Break:
+                return
+        self.block(node.orelse, env)
+
+    def index(self, node, env):
+        if isinstance(node, ast.Slice):
+            return slice(*(self.expr(x, env) if x else None for x in (node.lower, node.upper, node.step)))
+        return self.expr(node, env)
+
+    def delete(self, node, env):
+        if isinstance(node, ast.Name):
+            require(node.id in env.maps[0] and env[node.id] is not _UNBOUND)
+            env[node.id] = _UNBOUND
+        elif isinstance(node, ast.Subscript):
+            obj = self.expr(node.value, env)
+            require(type(obj) in (dict, list))
+            del obj[self.index(node.slice, env)]
+        elif isinstance(node, (ast.List, ast.Tuple)):
+            for child in node.elts:
+                self.delete(child, env)
+        else:
+            raise Unsupported
+
+    def assign(self, node, value, env):
+        self.tick()
+        if isinstance(node, ast.Name):
+            env[node.id] = value
+        elif isinstance(node, ast.Subscript):
+            obj = self.expr(node.value, env)
+            require(type(obj) in (dict, list))
+            index = self.index(node.slice, env)
+            if type(index) is slice:
+                value = self.collect(value)
+            obj[index] = value
+            self.value(obj)
+        elif isinstance(node, (ast.List, ast.Tuple)):
+            parts = node.elts
+            stars = [i for i, child in enumerate(parts) if isinstance(child, ast.Starred)]
+            values = self.collect(value)
+            if stars:
+                require(len(stars) == 1 and len(values) + 1 >= len(parts))
+                i = stars[0]
+                stop = i + 1 + len(values) - len(parts)
+                values[i:stop] = [values[i:stop]]
+            require(len(values) == len(parts))
+            for child, v in zip(parts, values):
+                self.assign(child.value if isinstance(child, ast.Starred) else child, v, env)
+        else:
+            raise Unsupported
+
+    def arguments(self, parts, env):
+        values = []
+        for part in parts:
+            if isinstance(part, ast.Starred):
+                values.extend(self.collect(self.expr(part.value, env)))
+            else:
+                values.append(self.expr(part, env))
+            require(len(values) <= MAX_ITEMS)
+        return values
+
+    def call(self, node, env):
+        fn = self.expr(node.func, env)
+        args = self.arguments(node.args, env)
+        kw = {}
+        for pair in node.keywords:
+            val = self.expr(pair.value, env)
+            if pair.arg is None:
+                require(type(val) is dict and all(type(k) is str for k in val) and not kw.keys() & val.keys())
+                kw.update(val)
+            else:
+                require(pair.arg not in kw)
+                kw[pair.arg] = val
+        return self.apply(fn, args, kw)
+
+    def expr(self, node, env):
+        self.tick()
+        obj = self._expr(node, env)
+        if type(obj) is Symbol or (type(obj) is tuple and all(type(x) is Symbol for x in obj)):
+            return obj
+        return self.value(obj)
+
+    def _expr(self, node, env):
+        if isinstance(node, ast.Name):
+            return env[node.id]
+        if isinstance(node, ast.Constant):
+            return node.value
+        if isinstance(node, ast.Attribute):
+            return attribute(self.expr(node.value, env), node.attr)
+        if isinstance(node, ast.Subscript):
+            return self.expr(node.value, env)[self.index(node.slice, env)]
+        if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+            return {ast.List: list, ast.Tuple: tuple, ast.Set: set}[type(node)](self.arguments(node.elts, env))
+        if isinstance(node, ast.Dict):
+            result = {}
+            for key, item in zip(node.keys, node.values):
+                if key is None:
+                    mapping = self.expr(item, env)
+                    require(type(mapping) is dict)
+                    result.update(mapping)
+                else:
+                    pos = self.expr(key, env)
+                    result[pos] = self.expr(item, env)
+                require(len(result) <= MAX_ITEMS)
+            return result
+        if isinstance(node, ast.IfExp):
+            return self.expr(node.body if self.expr(node.test, env) else node.orelse, env)
+        if isinstance(node, ast.UnaryOp):
+            return UNARY[type(node.op)](self.expr(node.operand, env))
+        if isinstance(node, ast.BinOp):
+            left = self.expr(node.left, env)
+            right = self.expr(node.right, env)
+            return binary(type(node.op), self.value(left), self.value(right))
+        if isinstance(node, ast.BoolOp):
+            for part in node.values:
+                value = self.expr(part, env)
+                if bool(value) == isinstance(node.op, ast.Or):
+                    break
+            return value
+        if isinstance(node, ast.Compare):
+            left = self.expr(node.left, env)
+            for op, part in zip(node.ops, node.comparators):
+                right = self.expr(part, env)
+                if not self.compare(type(op), left, right):
+                    return False
+                left = right
+            return True
+        if isinstance(node, ast.JoinedStr):
+            value = ''
+            for part in node.values:
+                value += self.expr(part, env)
+                require(len(value) <= MAX_TEXT)
+            return value
+        if isinstance(node, ast.FormattedValue):
+            item = self.expr(node.value, env)
+            spec = self.expr(node.format_spec, env) if node.format_spec is not None else ''
+            return field(self.value(item), spec, chr(node.conversion) if node.conversion >= 0 else None)
+        if isinstance(node, ast.Call):
+            return self.call(node, env)
+        if isinstance(node, ast.Lambda):
+            return self.function(node, env)
+        if isinstance(node, (ast.ListComp, ast.GeneratorExp, ast.DictComp, ast.SetComp)):
+            generators = node.generators
+            first = self.iterate(self.expr(generators[0].iter, env))
+            bindings = Bindings()
+            for gen in generators:
+                bindings.visit(gen.target)
+            stream = Stream(self.generate(node, env.new_child(bindings.names), first, 0))
+            if isinstance(node, ast.GeneratorExp):
+                return stream
+            return {ast.DictComp: dict, ast.SetComp: set, ast.ListComp: list}[type(node)](self.collect(stream))
+        raise Unsupported
+
+    def compare(self, op, left, right):
+        if op in (ast.Is, ast.IsNot):
+            require(left is None or right is None or type(left) in (bool, list, set, dict, Stream, Symbol)
+                    or type(right) in (bool, list, set, dict, Stream, Symbol))
+            return (left is right) == (op is ast.Is)
+        if op in (ast.In, ast.NotIn) and type(right) is Stream:
+            right = self.iterate(right)
+        return COMPARE[op](left, right)
+
+    def generate(self, node, env, sequence, depth):
+        clause = node.generators[depth]
+        for item in sequence:
+            self.assign(clause.target, item, env)
+            if not all(self.expr(test, env) for test in clause.ifs):
+                continue
+            if depth + 1 < len(node.generators):
+                source = self.expr(node.generators[depth + 1].iter, env)
+                yield from self.generate(node, env, self.iterate(source), depth + 1)
+            elif isinstance(node, ast.DictComp):
+                yield self.expr(node.key, env), self.expr(node.value, env)
+            else:
+                yield self.expr(node.elt, env)
+
+
+def check(task, *, seconds=1.25, cancel=None):
+    """Abstain on additional instructions, ambiguous semantics, unsupported calls or exhausted limits."""
+    if not seconds > 0 or not (code := source(task)):
+        return None
+    token = calculation._limit.set((monotonic() + min(seconds, 1.25), cancel))
+    try:
+        calculation.checkpoint()
+        engine = Trace()
+        value = engine.run(code)
+        calculation.checkpoint()
+        return calculation.Calculation('bounded Python trace', {'steps': engine.steps, 'input_sha256': digest(task)}, value)
+    except (ArithmeticError, LookupError, TypeError, SyntaxError, ValueError, RuntimeError, TimeoutError,
+            StopIteration, AttributeError):
+        return None
+    finally:
+        calculation._limit.reset(token)

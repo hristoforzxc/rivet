@@ -41,13 +41,22 @@ def option(text, value):
     return None
 
 
-def for_prompt(prompt):
+def for_prompt(prompt, *, seconds=1.25, cancel=None):
     """Apply the same tool permission and quotation rules as an assisted answer."""
     from . import constraints, evidence
 
     if evidence.execution_excluded(prompt):
         return None
-    return inspect(constraints.directives(prompt))
+    return for_request(prompt, constraints.directives(prompt), seconds=seconds, cancel=cancel)
+
+
+def for_request(prompt, request, *, seconds=1.25, cancel=None):
+    """Only a complete, explicit return-value question may use a fenced function as data."""
+    if ('~~~' in prompt or '\x60' * 3 in prompt) and len(prompt) <= 16384:
+        from . import python_trace
+        if python_trace.source(prompt) is not None:
+            return python_trace.check(prompt, seconds=seconds, cancel=cancel)
+    return inspect(request, seconds=seconds, cancel=cancel)
 
 
 _EXPLANATION = re.compile(r'\b(?:explain|explanation|justify|rationale|show (?:your |the )?(?:work|steps)|'
@@ -84,6 +93,12 @@ def direct_result(task, request, item):
     rules = constraints.prepare(request)
     request = rules.task
     wording = request
+    if item and item.method == 'bounded Python trace':
+        from . import python_trace
+        if (item.value and request == constraints.directives(task) and python_trace.source(task) is not None
+                and item.facts.get('input_sha256') == python_trace.digest(task)):
+            return item.value
+        return None
     if item and item.method == 'unique ordered attribute table':
         # The table parser consumes the complete question, including its output
         # contract. Do not relax the JSON/explanation guard on other checks.

@@ -225,7 +225,7 @@ def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False
     local = None
     if (permitted and image is None and (automatic or skill in (None, 'calculate', 'trace-state', 'choose', 'infer-examples'))
             and seconds >= 2):
-        local = calculation.inspect(request, seconds=(deadline - monotonic()) / 4, cancel=cancel)
+        local = calculation.for_request(task, request, seconds=(deadline - monotonic()) / 4, cancel=cancel)
         if local and automatic and local.method in ('exact arithmetic', 'exact unit conversion'):
             skill = 'calculate'
         elif local and automatic and skill in (None, 'constrained-writing', 'recall'):

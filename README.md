@@ -102,6 +102,7 @@ $env:HOLLOW_API_KEY = Read-Host 'Ключ Hollow' -MaskInput
 | [choose](rivet/skills/choose/SKILL.md) | Выбор из предложенных вариантов |
 | [constrained-writing](rivet/skills/constrained-writing/SKILL.md) | Тексты с ограничениями по длине, оформлению и составу |
 | [infer-examples](rivet/skills/infer-examples/SKILL.md) | Поиск закономерности в парах примеров и её применение к новому случаю |
+| [plan](rivet/skills/plan/SKILL.md) | Общее время встречи, поездки между встречами и маршруты с обязательными датами |
 | [read-chart](rivet/skills/read-chart/SKILL.md) | Чтение шкалы, подписей и легенды на графике |
 | [recall](rivet/skills/recall/SKILL.md) | Вопросы, в которых важно указать неопределённость |
 | [trace-python](rivet/skills/trace-python/SKILL.md) | Возвращаемое значение функции Python с сохранением типа и вложенности |
@@ -110,6 +111,18 @@ $env:HOLLOW_API_KEY = Read-Host 'Ключ Hollow' -MaskInput
 ```powershell
 py -3.12 -B -X utf8 -m rivet --answer --skill calculate --check 'Сколько секунд в 37 неделях? Верни только целое число.'
 py -3.12 -B -X utf8 -m rivet --answer --image .\docs\images\benchmark-details.png 'Сколько задач IFEval вошло в сравнение?'
+```
+
+Для [поиска общего окна](GUIDE.md#когда-все-свободны) достаточно расписания в тексте. Эта команда вернёт `Четверг, 11:00 - 11:35` без обращения к модели.
+
+```powershell
+$calendar = @'
+Встреча на 35 минут
+Четверг 09:00–17:00
+Ким занят 09:00–10:15
+Анна занята 10:30–11:00, 13:00–14:00
+'@
+py -3.12 -B -X utf8 -m rivet --local $calendar
 ```
 
 ## Проверка без API

@@ -33,9 +33,9 @@ _HELP = """◈  Rivet  ·  Работа с кодом
   --answer    Отдельный ответ без просмотра проекта. С --check доступен Python.
   --local     Вычислить по тексту без модели и запуска кода из вопроса.
               Если ответа нет, код выхода 1. С --json видны промежуточные данные.
-  --local-first  Сначала вычислить короткий ответ. Если данных мало, отправить вопрос модели.
+  --local-first  Сначала решить локально. Если данных мало, отправить вопрос модели.
   --image     Передать модели указанный PNG, JPEG или WebP до 12 МиБ.
-  --skill     Выбор для --answer. Доступны auto, calculate, choose, recall,
+  --skill     Выбор для --answer. Доступны auto, calculate, choose, plan, recall,
               read-chart, trace-python, trace-state, constrained-writing, infer-examples.
   --check     Разрешить агенту запускать проверки Python в копии проекта.
   --suite     Включить --check и запустить тесты проекта (unittest) в копии.

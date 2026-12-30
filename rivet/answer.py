@@ -12,7 +12,7 @@ from . import analogies, answer_groups, calculation, constraints, evidence, quan
 from .provider import Client, Failure, MODEL
 
 
-SKILLS = ('calculate', 'choose', 'constrained-writing', 'infer-examples', 'read-chart', 'recall',
+SKILLS = ('calculate', 'choose', 'constrained-writing', 'infer-examples', 'plan', 'read-chart', 'recall',
           'trace-python', 'trace-state')
 MAX_IMAGE = 12 * 1024 * 1024
 _BASE = ('Answer the user directly in the requested format and language. '
@@ -135,6 +135,9 @@ def choose_skill(task: str, visual=False) -> str | None:
         return 'trace-state'
     if constraints.writing_requested(task):
         return 'constrained-writing'
+    from . import plan_text
+    if plan_text.relevant(task) and not constraints.option_labels(task):
+        return 'plan'
     if reading.causal(task):
         return 'trace-state'
     if re.search(r'(?i)\b(?:words?|sentences?|paragraphs?|bullet points?|placeholders?|'
@@ -237,7 +240,7 @@ def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False
         skill = 'trace-python' if literal else choose_skill(request, image is not None)
     local = None
     if (permitted and image is None and (automatic or skill in (None, 'calculate', 'trace-state', 'choose',
-                                                               'trace-python', 'infer-examples'))
+                                                               'trace-python', 'infer-examples', 'plan'))
             and seconds >= 2):
         local = calculation.for_request(task, request, seconds=(deadline - monotonic()) / 4, cancel=cancel)
         if local and automatic and local.method in ('exact arithmetic', 'exact unit conversion'):

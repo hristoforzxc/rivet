@@ -93,6 +93,12 @@ def direct_result(task, request, item):
     rules = constraints.prepare(request)
     request = rules.task
     wording = request
+    if item and item.method in ('earliest common time', 'maximum visits with travel', 'direct multi-city itinerary'):
+        from .plan_text import CheckedPlan
+        if (isinstance(item, CheckedPlan) and '\n'.join(line.strip() for line in task.splitlines()) == request
+                and item.matches(request) and not constraints.diagnostics(rules, item.value)):
+            return item.value
+        return None
     if item and item.method == 'bounded Python trace':
         from . import python_trace
         if (item.value and request == constraints.directives(task) and python_trace.source(task) is not None
@@ -185,6 +191,13 @@ def _checks():
 
 
 def _inspect(request):
+    from . import plan_text
+    checkpoint()
+    if item := plan_text.solve(request):
+        checkpoint()
+        # Bounded, fully parsed plans may contain many travel steps. Other
+        # observations retain their smaller budget.
+        return item if len(item.message()) <= 6000 else None
     for check in _checks():
         checkpoint()
         try:

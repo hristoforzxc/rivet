@@ -110,6 +110,10 @@ class Continue(Exception):
     pass
 
 
+class Exhausted(Exception):
+    """Carry a traced next() failure through internal, resumable statement blocks."""
+
+
 _UNBOUND = object()
 
 # A missing local, operator or optional implementation must never select an
@@ -117,7 +121,7 @@ _UNBOUND = object()
 # resource errors, exception objects and finally blocks.
 _HANDLERS = {'KeyError': (DataKeyError,), 'IndexError': (IndexError,),
              'LookupError': (IndexError, DataKeyError), 'ValueError': (ValueError,),
-             'StopIteration': (StopIteration,), 'ZeroDivisionError': (ZeroDivisionError,),
+             'StopIteration': (Exhausted,), 'ZeroDivisionError': (ZeroDivisionError,),
              'ArithmeticError': (ZeroDivisionError,)}
 
 
@@ -133,6 +137,12 @@ class Bindings(ast.NodeVisitor):
     """Identify local variables before the first statement. Do not descend into other scopes."""
     def __init__(self):
         self.names = {}
+        self.suspends = False
+
+    def visit_Yield(self, node):
+        self.suspends = True
+
+    visit_YieldFrom = visit_Yield
 
     def visit_Name(self, node):
         if isinstance(node.ctx, (ast.Store, ast.Del)):
@@ -172,11 +182,17 @@ def _program(code):
     names = [node.name for node in definitions if isinstance(node, ast.FunctionDef)]
     require(len(names) == len(set(names)) and isinstance(last, ast.Expr) and isinstance(last.value, ast.Call)
             and isinstance(last.value.func, ast.Name) and last.value.func.id in names)
+    standalone = set()
     for i, node in enumerate(ast.walk(tree)):
         require(i < 2200)
         require(not isinstance(node, (ast.ClassDef, ast.AsyncFunctionDef, ast.Global, ast.Nonlocal, ast.With,
-                                      ast.AsyncWith, ast.AsyncFor, ast.Await, ast.Yield, ast.YieldFrom,
-                                      ast.NamedExpr, ast.Raise, ast.TryStar, ast.Match)))
+                                      ast.AsyncWith, ast.AsyncFor, ast.Await, ast.NamedExpr, ast.Raise, ast.TryStar,
+                                      ast.Match)))
+        if isinstance(node, ast.Expr) and isinstance(node.value, (ast.Yield, ast.YieldFrom)):
+            standalone.add(node.value)
+        elif isinstance(node, (ast.Yield, ast.YieldFrom)):
+            # No send(), throw(), or delegation result protocol.
+            require(node in standalone)
         if isinstance(node, (ast.FunctionDef, ast.Lambda)):
             _signature(node)
         elif isinstance(node, ast.Try):
@@ -246,7 +262,7 @@ class Trace(Calls):
         if isinstance(node, ast.FunctionDef):
             for stmt in node.body:
                 bindings.visit(stmt)
-        result = Symbol('user', getattr(node, 'name', '<lambda>'), (node, env, bindings.names, defaults, keywords))
+        result = Symbol('user', getattr(node, 'name', '<lambda>'), (node, env, bindings, defaults, keywords))
         return self.memoize(result, *cache) if cache else result
 
     def call_user(self, function, args, kw):
@@ -254,7 +270,7 @@ class Trace(Calls):
         node, outer, bindings, defaults, keywords = function
         spec = node.args
         params = [*spec.posonlyargs, *spec.args]
-        values = bindings.copy()
+        values = bindings.names.copy()
         require(len(args) <= len(params) or spec.vararg)
         for i, param in enumerate(params):
             if i < len(args):
@@ -273,6 +289,8 @@ class Trace(Calls):
         if spec.kwarg:
             values[spec.kwarg.arg] = self.value(kw)
         env = outer.new_child(values)
+        if bindings.suspends:
+            return Stream(self.suspend(node.body, env))
         self.depth += 1
         try:
             if isinstance(node, ast.Lambda):
@@ -286,103 +304,142 @@ class Trace(Calls):
             self.depth -= 1
         return None
 
+    def suspend(self, statements, env):
+        """Count active frames during next(), never while the caller holds a suspended stream."""
+        walker = self.walk(statements, env)
+        while True:
+            require(self.depth < 48)
+            self.depth += 1
+            try:
+                value = next(walker, _UNBOUND)
+                if value is _UNBOUND:
+                    return
+            except Returned:
+                return
+            except (Break, Continue, Exhausted) as exc:
+                # An uncaught StopIteration inside the user's generator is an error.
+                raise Unsupported from exc
+            finally:
+                self.depth -= 1
+            yield value
+
     def block(self, statements, env):
+        try:
+            require(next(self.walk(statements, env), _UNBOUND) is _UNBOUND)
+        except Exhausted as exc:
+            raise StopIteration from exc
+
+    def walk(self, statements, env):
+        """Use the same control flow for functions that return and those that yield."""
         for node in statements:
             self.tick()
-            if isinstance(node, ast.Assign):
-                value = self.expr(node.value, env)
-                for target in node.targets:
-                    self.assign(target, value, env)
-            elif isinstance(node, ast.AnnAssign):
-                if node.value:
-                    self.assign(node.target, self.expr(node.value, env), env)
-            elif isinstance(node, ast.AugAssign):
-                target = node.target
-                if isinstance(target, ast.Name):
-                    obj, index = env, target.id
+            try:
+                if isinstance(node, ast.Expr) and isinstance(node.value, ast.Yield):
+                    step = node.value.value
+                    yield self.value(self.expr(step, env)) if step else None
+                elif isinstance(node, ast.Expr) and isinstance(node.value, ast.YieldFrom):
+                    yield from self.iterate(self.expr(node.value.value, env))
+                elif isinstance(node, ast.If):
+                    yield from self.walk(node.body if self.expr(node.test, env) else node.orelse, env)
+                elif isinstance(node, ast.Try):
+                    yield from self.attempt(node, env)
+                elif isinstance(node, (ast.For, ast.While)):
+                    seq = self.iterate(self.expr(node.iter, env)) if isinstance(node, ast.For) else None
+                    while self.advance(node, env, seq):
+                        try:
+                            yield from self.walk(node.body, env)
+                        except Continue:
+                            continue
+                        except Break:
+                            break
+                    else:
+                        yield from self.walk(node.orelse, env)
                 else:
-                    require(isinstance(target, ast.Subscript))
-                    obj, index = self.container(target.value, env), self.index(target.slice, env)
-                    require(type(obj) in (list, deque, *MAPPINGS))
-                try:
-                    value = obj[index]
-                except KeyError as exc:
-                    if obj is env:
-                        raise
-                    raise DataKeyError from exc
-                self.value(value)
-                other = self.expr(node.value, env)
-                if type(value) in (list, deque) and isinstance(node.op, ast.Add):
-                    method(self, value, 'extend', [other], {})
-                    obj[index] = value
-                else:
-                    if type(value) in MAPPINGS and isinstance(node.op, ast.BitOr):
-                        require(type(other) in MAPPINGS)
-                    obj[index] = self.value(binary(type(node.op), self.value(value), other, inplace=True))
-                if obj is not env:
-                    self.inspect(obj)
-            elif isinstance(node, ast.Delete):
-                for target in node.targets:
-                    self.delete(target, env)
-            elif isinstance(node, ast.Expr):
-                self.expr(node.value, env)
-            elif isinstance(node, ast.Return):
-                raise Returned(self.expr(node.value, env) if node.value else None)
-            elif isinstance(node, ast.If):
-                self.block(node.body if self.expr(node.test, env) else node.orelse, env)
-            elif isinstance(node, ast.Try):
-                self.attempt(node, env)
-            elif isinstance(node, (ast.For, ast.While)):
-                self.loop(node, env)
-            elif isinstance(node, ast.Break):
-                raise Break
-            elif isinstance(node, ast.Continue):
-                raise Continue
-            elif isinstance(node, ast.Assert):
-                require(self.expr(node.test, env))
-            elif isinstance(node, ast.FunctionDef):
-                env[node.name] = self.function(node, env)
-            elif isinstance(node, (ast.ImportFrom, ast.Import)):
-                for item in node.names:
-                    env[item.asname or item.name] = (module(item.name) if isinstance(node, ast.Import)
-                                                     else attribute(module(node.module), item.name))
-            elif not isinstance(node, ast.Pass):
-                raise Unsupported
+                    self.statement(node, env)
+            except StopIteration as exc:
+                # Do not let Python convert this to a RuntimeError at a walker boundary.
+                raise Exhausted from exc
+
+    def statement(self, node, env):
+        if isinstance(node, ast.Assign):
+            value = self.expr(node.value, env)
+            for target in node.targets:
+                self.assign(target, value, env)
+        elif isinstance(node, ast.AnnAssign):
+            if node.value:
+                self.assign(node.target, self.expr(node.value, env), env)
+        elif isinstance(node, ast.AugAssign):
+            target = node.target
+            if isinstance(target, ast.Name):
+                obj, index = env, target.id
+            else:
+                require(isinstance(target, ast.Subscript))
+                obj, index = self.container(target.value, env), self.index(target.slice, env)
+                require(type(obj) in (list, deque, *MAPPINGS))
+            try:
+                value = obj[index]
+            except KeyError as exc:
+                if obj is env:
+                    raise
+                raise DataKeyError from exc
+            self.value(value)
+            other = self.expr(node.value, env)
+            if type(value) in (list, deque) and isinstance(node.op, ast.Add):
+                method(self, value, 'extend', [other], {})
+                obj[index] = value
+            else:
+                if type(value) in MAPPINGS and isinstance(node.op, ast.BitOr):
+                    require(type(other) in MAPPINGS)
+                obj[index] = self.value(binary(type(node.op), self.value(value), other, inplace=True))
+            if obj is not env:
+                self.inspect(obj)
+        elif isinstance(node, ast.Delete):
+            for target in node.targets:
+                self.delete(target, env)
+        elif isinstance(node, ast.Expr):
+            self.expr(node.value, env)
+        elif isinstance(node, ast.Return):
+            raise Returned(self.expr(node.value, env) if node.value else None)
+        elif isinstance(node, ast.Break):
+            raise Break
+        elif isinstance(node, ast.Continue):
+            raise Continue
+        elif isinstance(node, ast.Assert):
+            require(self.expr(node.test, env))
+        elif isinstance(node, ast.FunctionDef):
+            env[node.name] = self.function(node, env)
+        elif isinstance(node, (ast.ImportFrom, ast.Import)):
+            for item in node.names:
+                env[item.asname or item.name] = (module(item.name) if isinstance(node, ast.Import)
+                                                 else attribute(module(node.module), item.name))
+        elif not isinstance(node, ast.Pass):
+            raise Unsupported
 
     def attempt(self, node, env):
         try:
-            self.block(node.body, env)
+            yield from self.walk(node.body, env)
         except Unsupported:
             raise
-        except (DataKeyError, IndexError, ValueError, StopIteration, ZeroDivisionError) as exc:
+        except (DataKeyError, IndexError, ValueError, Exhausted, ZeroDivisionError) as exc:
             for handler in node.handlers:
                 names = _handler_names(handler)
                 require(all(name not in env for name in names))
                 if any(isinstance(exc, _HANDLERS[name]) for name in names):
-                    self.block(handler.body, env)
+                    yield from self.walk(handler.body, env)
                     return
             raise
         else:
-            self.block(node.orelse, env)
+            yield from self.walk(node.orelse, env)
 
-    def loop(self, node, env):
-        seq = self.iterate(self.expr(node.iter, env)) if isinstance(node, ast.For) else None
-        while True:
-            self.tick()
-            if seq is not None:
-                item = next(seq, _UNBOUND)
-                if item is _UNBOUND:
-                    break
-                self.assign(node.target, item, env)
-            elif not self.expr(node.test, env):
-                break
-            try:
-                self.block(node.body, env)
-            except Continue:
-                continue
-            except Break:
-                return
-        self.block(node.orelse, env)
+    def advance(self, node, env, seq):
+        self.tick()
+        if seq is None:
+            return bool(self.expr(node.test, env))
+        item = next(seq, _UNBOUND)
+        if item is _UNBOUND:
+            return False
+        self.assign(node.target, item, env)
+        return True
 
     def index(self, node, env):
         if isinstance(node, ast.Slice):

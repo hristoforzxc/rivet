@@ -10,8 +10,8 @@ from tests.test_python_trace import request
 
 class TraceSkill(TestCase):
     def test_model_fallback_is_scoped_to_the_users_literal_request(self):
-        # A generator function is outside the local language.
-        task = request('def f(x):\n    def pieces(): yield x\n    return list(pieces())', 'f("7")')
+        # Sending a value into a suspended generator is outside the local language.
+        task = request('def f(x):\n    def pieces(): yield x\n    return [pieces().send(None)]', 'f("7")')
         client = Client(text('~~~python\n["7"]\n~~~'))
         with patch('subprocess.Popen', side_effect=AssertionError('Never run the question')):
             result = answer.answer(task, local_first=True, client=client)

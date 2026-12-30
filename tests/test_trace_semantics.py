@@ -65,7 +65,7 @@ class TraceSemantics(TestCase):
             'return sum(2 ** x for x in range(5000))', 'return "{0[0]}".format(a)',
             'return list(map(str, [{2, 3}]))', 'return a.sort.__class__', 'return abs.__module__',
             'return a[1000]', 'return math.sqrt(4)', 'from pathlib import Path\nreturn 0',
-            'if False:\n    import os\nreturn 0', 'def x():\n    yield 1\nreturn list(x())',
+            'if False:\n    import os\nreturn 0', 'def x():\n    z = yield 1\nreturn list(x())',
             'try:\n    while True: pass\nexcept:\n    return 1', 'return locals()', 'return repr(str.lower)',
         ]
         for body in rejected:

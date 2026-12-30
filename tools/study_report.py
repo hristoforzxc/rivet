@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 from statistics import fmean, median
 
-from . import logic_field, panel_data as data, reasoning_field, reasoning_pair, trace_field, transfer_pair
+from . import logic_field, panel_data as data, plan_field, reasoning_field, reasoning_pair, trace_field, transfer_pair
 from .panel_docs import _end, _grid, num
 from .panel_stats import closed_with_gaps
 from .scorecard import require
@@ -14,13 +14,19 @@ from .scorecard import require
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'benchmarks/015'
 STUDIES = {'paired': reasoning_pair, 'field': reasoning_field, 'transfer': transfer_pair,
-           'logic': logic_field, 'trace': trace_field}
-NEW_STUDIES = ('logic', 'trace')
+           'logic': logic_field, 'trace': trace_field, 'plan': plan_field}
+TRIAL_FILES = {'logic': 'logic-plan.json', 'trace': 'trace-field-plan.json', 'plan': 'field-plan.json'}
+NEW_STUDIES = tuple(TRIAL_FILES)
 FIVE_CLIENTS = ('field', *NEW_STUDIES)
 PROTOCOL = 'db7292f3c200440fbc8c376b6e2859d89fb1bc96f5f7b939483708d9dc2d25ec'
 TITLES = {'paired': 'BBEH с обязательным вызовом модели', 'field': 'BBEH с правом ответить локально',
           'transfer': 'Rivet и FreeHand на шести наборах', 'logic': 'Пять харнессов на ZebraLogic',
-          'trace': 'Пять харнессов на CRUXEval-O и LiveCodeBench Execution v2'}
+          'trace': 'Пять харнессов на CRUXEval-O и LiveCodeBench Execution v2',
+          'plan': 'Пять харнессов на Natural Plan'}
+
+
+def edition(name):
+    return STUDIES[name].trial.DATA.name if name in NEW_STUDIES else DATA.name
 
 
 def protocols():
@@ -34,7 +40,7 @@ def read(name, directory, *, partial=False, expected=None):
     panel = STUDIES[name].read_public(directory)
     if name in NEW_STUDIES:
         # read_public has checked the inventory, limits, engine and client order. Require the exact run as well.
-        frozen = STUDIES[name].trial.DATA / ('logic-plan.json' if name == 'logic' else 'trace-field-plan.json')
+        frozen = STUDIES[name].trial.DATA / TRIAL_FILES[name]
         require(frozen.read_bytes() == data.canonical(panel.plan) + b'\n', 'Different predeclared client trial')
     else:
         lock = protocols()
@@ -175,8 +181,8 @@ def _six(view):
 
 def markdown(view):
     name, stats, status = view['name'], view['stats'], view['status']
-    folder = '016' if name in NEW_STUDIES else '015'
-    method = {'logic': 'zebralogic.md', 'trace': 'python-output.md'}.get(name, 'studies.md')
+    folder = edition(name)
+    method = {'logic': 'zebralogic.md', 'trace': 'python-output.md', 'plan': 'planning-protocol.md'}.get(name, 'studies.md')
     label = 'Завершено' if stats['complete'] else 'Промежуточно'
     if closed_with_gaps(status):
         label = 'Сбор завершён с пропусками'
@@ -228,6 +234,23 @@ def markdown(view):
                   'по 20 разных условий по хешу текста до получения оценок. Между наборами чередовали задания, '
                   'внутри каждого набора меняли порядок участников. Те же задачи входят в [локальный замер]'
                   '(python-output.md). Суммировать результаты этих двух опытов нельзя.', '']
+    elif name == 'plan':
+        labels = {'calendar_scheduling': 'Calendar Scheduling', 'meeting_planning': 'Meeting Planning',
+                  'trip_planning': 'Trip Planning'}
+        require(set(view['sizes']) == set(labels), 'Unexpected Natural Plan categories')
+        lines += ['## Результаты по видам задач', '',
+                  'В таблице указано число ответов, которые засчитали исходные программы Natural Plan. '
+                  'В каждой строке участвуют только задачи с оценкой всех пяти клиентов. '
+                  'Главный показатель рассчитан по всем общим задачам вместе.', '']
+        lines.extend(_grid(['Задача', 'Общих', *data.CLIENTS.values()],
+                           ([labels[key], f"{r['matched']}/{r['planned']}",
+                             *(r['correct'][c] if r['matched'] else '—' for c in data.CLIENTS)]
+                            for key, r in view['sizes'].items())))
+        lines += ['', 'В [резерве](../benchmarks/017/planning-compare.json) отобрали по десять вопросов каждого вида. '
+                  'Эти вопросы не входят в [локальную проверку 3 240 задач](natural-plan.md). '
+                  'Все участники получили одни и те же требования к формату ответа без примеров. '
+                  'Ответы перед оценкой не исправляли. Дополнительная проверка ограничений на результаты '
+                  'сравнения не влияет.', '']
     ratios = view['ratios']
     lines += ['## Во сколько раз различаются показатели', '']
     lines.extend(_grid(['Числитель / знаменатель', 'Показатель', 'Отношение'], [
@@ -264,13 +287,17 @@ def markdown(view):
               f"py -3.12 -B -X utf8 -m tools.study_report {name} --expect {stats['manifest']}"
               + ('' if stats['complete'] else ' --partial'), '~~~']
     if name in NEW_STUDIES:
-        plan = 'logic-plan.json' if name == 'logic' else 'trace-field-plan.json'
-        inputs = 'два файла Parquet' if name == 'logic' else 'файлы JSONL и Parquet'
-        directory = 'logic' if name == 'logic' else 'python'
+        plan = TRIAL_FILES[name]
+        inputs = {'logic': 'два файла Parquet', 'trace': 'файлы JSONL и Parquet',
+                  'plan': 'данные и программы Natural Plan'}[name]
+        directory = {'logic': 'rivet-logic', 'trace': 'rivet-python', 'plan': 'plan'}[name]
+        tag = '0.17.0' if name == 'plan' else '0.16.0'
+        anchor = 'как-повторить-без-ключа' if name == 'plan' else 'как-проверить'
         lines += ['', '## Как повторить сравнение', '',
-                  'Для проверки всех пяти клиентов возьмите [версию 0.16.0](https://github.com/hristoforzxc/rivet/tree/v0.16.0) '
+                  f'Для проверки всех пяти клиентов возьмите [версию {tag}](https://github.com/hristoforzxc/rivet/tree/v{tag}) '
                   'и [версии клиентов](reproduce.md#подключить-клиентов). Сверьте их с [планом этого запуска]'
-                  f'(../benchmarks/016/{plan}). Подготовьте {inputs} по [инструкции]({method}#как-проверить).', '',
+                  f'(../benchmarks/{folder}/{plan}). Подготовьте {inputs} по [инструкции]({method}#{anchor}).', '',
+                  *(['Установите `absl-py==2.5.1` в окружение, в котором запускаете сравнение.', ''] if name == 'plan' else []),
                   'По каждой задаче у каждого клиента до пяти обращений к модели и 180 секунд. '
                   'Клиент может дать ответ без обращения к модели. Учитывается первая попытка без инфраструктурного '
                   'сбоя. При таком сбое допускается до шести попыток всего. Неверное решение или тайм-аут остаётся '
@@ -278,7 +305,7 @@ def markdown(view):
                   'Команда run расходует средства. В примере она выполняет одну попытку. Повторяйте её для продолжения '
                   'того же журнала. Лимит расходов проверяется перед попыткой, поэтому последняя может превысить его. '
                   'Для выгрузки незавершённого опыта добавьте к export параметр --partial.', '', '~~~powershell',
-                  f'$data = "../rivet-{directory}-data"', f'$run = "../rivet-{directory}-run"', '$public = $run + "-public"',
+                  f'$data = "../{directory}-data"', f'$run = "../{directory}-run"', '$public = $run + "-public"',
                   f'py -3.12 -B -X utf8 -m tools.{name}_field freeze $run --data $data',
                   f'py -3.12 -B -X utf8 -m tools.{name}_field run $run --data $data --ask-key --limit 1 --ceiling 1',
                   f'py -3.12 -B -X utf8 -m tools.{name}_field status $run --data $data',
@@ -299,7 +326,7 @@ def main(argv=None):
     mode.add_argument('--json', action='store_true', help='Emit metrics without reading the report or image')
     args = parser.parse_args(argv)
     name = args.name
-    folder = '016' if name in NEW_STUDIES else '015'
+    folder = edition(name)
     view = read(name, args.repo/'benchmarks'/folder/name, expected=args.expect, partial=args.partial)
     if args.json:
         print(data.canonical(view).decode())

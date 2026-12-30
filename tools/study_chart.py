@@ -36,7 +36,7 @@ min-height:56px;border-bottom:1px solid #dedee1;font-size:23px;text-align:right}
 
 def _reasoning(view):
     logic = view['name'] == 'logic'
-    field = view['name'] in ('field', 'logic', 'trace')
+    field = view['name'] in ('field', 'logic', 'trace', 'plan')
     metrics = view['metrics']
     n = view['stats']['matched']
     labels = ''.join('<span>' + data.CLIENTS[key].replace(' Harness', '<br>Harness') + '</span>' for key in metrics)
@@ -45,6 +45,8 @@ def _reasoning(view):
         title = 'Таблицы без единой ошибки'
     elif view['name'] == 'trace':
         title = 'Что вернёт функция на Python?'
+    elif view['name'] == 'plan':
+        title = 'Календари, встречи и поездки'
     header = f'<div class="line"><h1>{title}</h1><p>До 5 вызовов и 180 секунд на задачу</p></div>'
     # A client with zero successes has no measurable cost per solution.
     # In that case switch the entire axis to a shared denominator.
@@ -105,7 +107,7 @@ def document(view):
     transfer = view['name'] == 'transfer'
     body, note = _transfer(view) if transfer else _reasoning(view)
     matched, total = stats['matched'], stats['planned']
-    tag = {'transfer': 'Шесть наборов', 'logic': 'ZebraLogic',
+    tag = {'transfer': 'Шесть наборов', 'logic': 'ZebraLogic', 'plan': 'Natural Plan',
            'trace': 'CRUXEval-O и LiveCodeBench Execution v2'}.get(view['name'], 'BBEH')
     scope = plots._count(total) if stats['complete'] else plots.sample_label(view['status'], matched, total)
     brand = embedded(STATIC / 'rivet.svg', 'image/svg+xml')

@@ -23,6 +23,8 @@ def ledger(name, *, partial=False, empty=False):
             stratum = f'{2 + index // 2}*{2 + index % 2}' if name == 'logic' else 'arithmetic'
             if name == 'trace':
                 stratum = ('crux', 'execution')[index % 2]
+            elif name == 'plan':
+                stratum = ('calendar_scheduling', 'meeting_planning', 'trip_planning')[index % 3]
             questions.append(dict(id=task, suite=suite, stratum=stratum))
             for i, client in enumerate(products):
                 if (partial and index == 3 or empty) and i == len(products)-1:
@@ -50,6 +52,34 @@ def ledger(name, *, partial=False, empty=False):
 
 
 class StudyReports(TestCase):
+    def test_planning_reserve_uses_three_suites_and_the_correct_version(self):
+        for partial in (False, True):
+            view = report.analyze('plan', ledger('plan', partial=partial))
+            self.assertEqual(view['stats']['matched'], 4 - partial)
+            self.assertEqual(view['sizes']['calendar_scheduling']['matched'], 2 - partial)
+            self.assertEqual(view['sizes']['trip_planning']['correct']['rivet'], 1)
+            self.assertEqual(len(view['contrasts']), 4)
+            self.assertEqual(all(r['holm'] is not None for r in view['contrasts']), not partial)
+            page = report.markdown(view)
+            for item in ['Calendar Scheduling', 'Meeting Planning', 'Trip Planning', 'images/017/plan.png',
+                         '../benchmarks/017/field-plan.json', 'tools.plan_field freeze', 'tree/v0.17.0',
+                         'planning-protocol.md#как-повторить-без-ключа', '../plan-data']:
+                self.assertIn(item, page)
+            html = chart.document(view).split('</style>')[-1]
+            for item in ['Natural Plan', 'Без модели', 'Календари, встречи и поездки']:
+                self.assertIn(item, html)
+            for item in ['BBEH', '0.16.0', 'CRUXEval-O', 'Parquet']:
+                self.assertNotIn(item, page + html)
+
+    def test_exact_prespecified_five_client_schedule_is_required(self):
+        for name, filename in report.TRIAL_FILES.items():
+            with self.subTest(study=name):
+                module = report.STUDIES[name]
+                self.assertTrue((module.trial.DATA / filename).is_file())
+                with patch.object(module, 'read_public', return_value=ledger(name)):
+                    with self.assertRaisesRegex(ValueError, 'predeclared'):
+                        report.read(name, Path('unused'))
+
     def test_grid_breakdown_rebuilds_every_client_from_common_tasks(self):
         panel = ledger('logic', partial=True)
         view = report.analyze('logic', panel)

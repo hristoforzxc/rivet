@@ -20,25 +20,62 @@ from .trace_calls import BUILTINS, Calls, Symbol, attribute, module
 from .trace_values import (COMPARE, MAPPINGS, MAX_ITEMS, MAX_TEXT, UNARY, DataKeyError, Stream, Unsupported, binary, display,
                            field, method, printable, require)
 
-_HEADER = re.compile(r'(?:What (?:value )?does this Python function(?: call)? return|'
-                     r'What is the (?:return value|result) of this Python (?:function )?call|'
-                     r'Что верн[её]т (?:этот )?вызов функции (?:на )?Python|'
-                     r'Что верн[её]т эта функция на Python)\?', re.I)
+_HEADER = re.compile(r'(?:What (?:value )?(?:does|will) (?:this|the following|the last) (?:Python )?'
+                     r'(?:function(?: call)?|call|code) return|'
+                     r'What is the (?:return value|result) of (?:this|the following|the last) (?:Python )?(?:function )?call|'
+                     r'(?:Что|Какое значение) верн[её]т (?:этот код|эта функция|(?:этот |последний )?вызов(?: функции)?)'
+                     r'(?: (?:на )?Python)?)\?', re.I)
+_INLINE = re.compile(r'(?:What (?:value )?(?:does|will) \x60([^\x60#]{1,1024})\x60 return|'
+                     r'(?:Что|Какое значение) верн[её]т \x60([^\x60#]{1,1024})\x60)\?', re.I)
 _END = re.compile(r'(?:(?:Return|Give|Write) only (?:the )?(?:answer|result|return value) as a Python literal|'
-                  r'(?:Верни|Дай|Напиши) только (?:ответ|результат) в виде литерала Python)[.!]?', re.I)
+                  r'Answer with (?:just|only) (?:a|the) Python literal|Only (?:a|the) Python literal(?:, please)?|'
+                  r'(?:Верни|Дай|Напиши) только (?:ответ|результат) в виде литерала Python|'
+                  r'Ответь только литералом Python|Только литерал Python)[.!]?', re.I)
+
+
+def _inline_call(header):
+    """The caller may supply the final expression in backticks, never a second statement."""
+    match = _INLINE.fullmatch(header)
+    if not match:
+        return None
+    call = (match[1] or match[2]).strip()
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', SyntaxWarning)
+            expr = ast.parse(call, mode='eval').body
+    except (SyntaxError, ValueError, RecursionError, MemoryError, OverflowError):
+        return None
+    if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name):
+        return call
+    return None
 
 
 def source(task):
     if not isinstance(task, str) or not 50 <= len(task) <= 16384 or '\x00' in task:
         return None
     lines = task.strip().replace('\r\n', '\n').split('\n')
-    if len(lines) < 6 or not _HEADER.fullmatch(lines[0].strip()) or not _END.fullmatch(lines[-1].strip()):
+    markers = [i for i, line in enumerate(lines) if line.lstrip().startswith(('~~~', '\x60' * 3))]
+    if len(markers) != 2:
         return None
-    fence = lines[-2].strip()
-    if (fence not in ('~~~', '\x60' * 3) or lines[1].strip().lower() != fence + 'python' or
-            any(line.lstrip().startswith(('~~~', '\x60' * 3)) for line in lines[2:-2])):
+    start, stop = markers
+    fence = lines[stop].strip()
+    if (stop <= start + 1 or fence not in ('~~~', '\x60' * 3) or
+            lines[start].strip().lower() not in (fence + 'python', fence + 'py')):
         return None
-    return '\n'.join(lines[2:-2])
+    outside = [line.strip() for line in lines[:start] + lines[stop + 1:] if line.strip()]
+    if len(outside) == 1:
+        head, mark, tail = outside[0].rpartition('? ')
+        if not mark:
+            return None
+        outside = [head + '?', tail.strip()]
+    if len(outside) != 2 or not _END.fullmatch(outside[1]):
+        return None
+    body = '\n'.join(lines[start + 1:stop])
+    if _HEADER.fullmatch(outside[0]):
+        return body
+    if call := _inline_call(outside[0]):
+        return body + '\n' + call
+    return None
 
 
 def digest(task):

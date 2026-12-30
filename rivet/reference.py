@@ -201,6 +201,50 @@ def _single(args, i, edits):
     for item in edits:
         yield args[:i] + (item,) + args[i+1:]
 
+def _orders(seq):
+    # Preserve the length, including when another parameter fixes it. Only
+    # repeat atomic values, so a new case cannot alias two mutable positions.
+    if type(seq) not in (str, tuple, list) or not 2 <= len(seq) <= 16:
+        return
+    if type(seq[0]) not in (int, str) or any(type(x) is not type(seq[0]) for x in seq):
+        return
+    ids = sorted(range(len(seq)), key=seq.__getitem__)
+    lo, hi = ids[0], ids[-1]
+    yield _take(seq, [lo] * len(seq))
+    yield _take(seq, ids)
+    yield _take(seq, reversed(ids))
+    if seq[lo] != seq[hi]:
+        for a, b in ((lo, hi), (hi, lo)):
+            yield _take(seq, [(a, b)[i % 2] for i in range(len(seq))])
+            yield _take(seq, [a] * (len(seq)-1) + [b])
+            yield _take(seq, [a, b] + [a] * (len(seq)-2))
+
+def _thresholds(args, i):
+    # Step across potential decision boundaries in the other arguments. Do
+    # not turn a tiny loop bound into a huge one just because a value is large.
+    current = args[i]
+    if type(current) is not int or abs(current) > 1024:
+        return
+    limit = min(1024, max(16, 2 * abs(current) + 2))
+    values = set()
+    for j, arg in enumerate(args):
+        if j == i:
+            continue
+        if type(arg) is int:
+            values.add(arg)
+        elif type(arg) in (list, tuple, str) and 1 <= len(arg) <= 16:
+            values.add(len(arg))
+            if all(type(x) is int and abs(x) <= 10**9 for x in arg):
+                values.update(arg)
+                values.add(sum(arg))
+                values.update(a+b for a, b in _it.combinations(arg, 2))
+    seen = {current}
+    for pivot in sorted(values, key=lambda x: (abs(x-current), x)):
+        for k in (pivot, pivot-1, pivot+1):
+            if abs(k) <= limit and k not in seen:
+                seen.add(k)
+                yield k
+
 def _strings(args):
     slots = [i for i, x in enumerate(args) if type(x) is str and 1 <= len(x) <= 16]
     if len(slots) != 2:
@@ -216,8 +260,9 @@ def _strings(args):
 
 def _neighbors(args):
     # Rotate among parameters and dimensions so one list cannot monopolize the search.
-    generators = [_single(args, i, change(a)) for change in (_edits, _cells) for i, a in enumerate(args)]
+    generators = [_single(args, i, change(a)) for change in (_edits, _cells, _orders) for i, a in enumerate(args)]
     generators.extend((_shapes(args), _strings(args)))
+    generators.extend(_single(args, i, _thresholds(args, i)) for i in range(len(args)))
     for edits in _it.zip_longest(*generators, fillvalue=_missing):
         yield from (item for item in edits if item is not _missing)
 

@@ -105,7 +105,7 @@ class FreezeLikeTests(unittest.TestCase):
         frozen = self.new / 'frozen'
         self.assertEqual({p.name for p in (frozen / 'rivet').iterdir()},
                          {'__init__.py', 'agent.py', 'provider.py', 'workspace.py', 'preview.py', 'evidence.py', 'grids.py',
-                           'streams.py', 'drafts.py', 'constraints.py', 'recall.py', 'table_preview.py',
+                           'streams.py', 'drafts.py', 'deliverables.py', 'constraints.py', 'recall.py', 'table_preview.py',
                            'reference.py', 'history.py', 'scaling.py', 'record_linkage.py',
                            'rewrites.py', 'rewrite_task.py', 'answer_groups.py',
                            'grid_search.py', 'grid_rules.py', 'grid_relations.py', 'grid_layouts.py',

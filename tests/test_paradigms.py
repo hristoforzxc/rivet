@@ -17,6 +17,47 @@ def masked(rows, word, header='Singular | Plural | gloss'):
 
 
 class Paradigms(TestCase):
+    def test_simultaneous_replacements_with_context_and_repeated_letters(self):
+        # Substitute a consonant only before r, then change all o's. Both
+        # operations refer to the source, even if another operation changes r.
+        rows = [('trot', 'dluṭ'), ('tron', 'dlun'), ('trop', 'dlup'), ('trotto', 'dluttu'),
+                ('tot', 'tuṭ'), ('ton', 'tun'), ('top', 'tup'), ('rot', 'luṭ'),
+                ('rop', 'lup'), ('ron', 'lun'), ('tor', 'tul'), ('ror', 'lul')]
+        for query, expected in [('tror', 'dlul'), ('totor', 'tutul'), ('trorot', 'dluluṭ')]:
+            result = paradigms.infer(rows, query)
+            self.assertEqual(result['inductive_prediction'], expected)
+            self.assertGreaterEqual(result['reconstructed_rows'], 4)
+            self.assertEqual(result, paradigms.infer(rows[::-1], query))
+        self.assertIsNone(paradigms.infer(rows, 'trou'))  # The source alphabet never contains u.
+
+    def test_position_among_vowels_and_distant_context(self):
+        rows = [('bolan', 'mulaṇ'), ('bolna', 'mulṇa'), ('botan', 'mutaṇ'), ('botna', 'mutṇa'),
+                ('botal', 'butal'), ('bolta', 'bulta'), ('bolat', 'bulat'), ('botla', 'butla'),
+                ('laton', 'lateṇ'), ('loton', 'luteṇ'), ('talon', 'taleṇ'), ('tolon', 'tuleṇ')]
+        self.assertEqual(paradigms.infer(rows, 'bolon')['inductive_prediction'], 'muleṇ')
+        # At first, every non-initial o is also followed by n. The competing
+        # explanations disagree on botol until examples separate the two.
+        self.assertIsNone(paradigms.infer(rows, 'botol'))
+        rows.extend([('talot', 'talet'), ('tolot', 'tulet'), ('latola', 'latela')])
+        self.assertEqual(paradigms.infer(rows, 'botol')['inductive_prediction'], 'butel')
+        self.assertIsNone(paradigms.infer(rows + [('bonol', 'wtlel')], 'bolon'))
+
+    def test_aligned_rules_need_independent_words_without_spurious_context(self):
+        rows = [('kāa', 'qōa'), ('kāb', 'qōb'), ('kāc', 'qōc'), ('kād', 'qōd'),
+                ('piāa', 'piōa'), ('piāb', 'piōb'), ('piāc', 'piōc'), ('piād', 'piōd')]
+        # Every suffix occurs in at least three words so that two independent
+        # witnesses remain when we take one pair out of the training examples.
+        rows += [('kiā'+c, 'qiō'+c) for c in 'abcd']
+        # k and ā predict simultaneous edits, including a base with a combining mark.
+        def accent(s):
+            return s.replace('ā', 'a\u0304').replace('ō', 'o\u0304')
+        examples = [(accent(x), accent(y)) for x, y in rows]
+        self.assertEqual(paradigms.infer(examples, accent('kāā'))['inductive_prediction'], accent('qōō'))
+        self.assertIsNone(paradigms.infer([('aa', 'xx'), ('bb', 'yy'), ('cc', 'zz'), ('dd', 'ww')], 'ab'))
+        # Two apparent rules perfectly agree in the table, then disagree on the query.
+        rows = [('via'+c, 'wue'+c) for c in 'pdht'] + [('oib'+c, 'ojb'+c) for c in 'pdht']
+        self.assertIsNone(paradigms.infer(rows, 'vibp'))
+
     def test_boundary_replacement_requires_reconstructed_rows(self):
         cases = [(ROWS, 'šeŋ', 'ušeŋi'), ([(b, a) for a, b in ROWS], 'ušeŋi', 'šeŋ'),
                  ([(a + 'o', a + 'i') for a, _ in ROWS], 'šeŋo', 'šeŋi')]

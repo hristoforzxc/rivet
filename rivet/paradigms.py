@@ -105,6 +105,68 @@ def _site(pairs, query):
     return best.pop() if len(best) == 1 else None
 
 
+def _contexts(word):
+    """Predicates are evaluated on the source. Concurrent edits cannot feed one another."""
+    vowels = tuple(unicodedata.normalize('NFD', c)[0].casefold() in 'aeiouıəɛɔʊɪɨ' for c in word)
+    for i in range(len(word)):
+        yield frozenset({('previous', word[i-1] if i else ''),
+                         ('next', word[i+1] if i+1 < len(word) else ''),
+                         ('vowel before', any(vowels[:i])), ('vowel after', any(vowels[i+1:])),
+                         *(('before', c) for c in word[:i]), *(('after', c) for c in word[i+1:])})
+
+
+def _classify(letter, observations, context):
+    """Find single tests separating each output, with the original letter as the default."""
+    if not observations:
+        return None
+    if len(observations) == 1:
+        result, = observations
+    else:
+        candidates = set()
+        for replacement, positive in observations.items():
+            if replacement == letter:
+                continue
+            # Do not pick an arbitrary rule on a tie. A context observed in
+            # every positive and no negative has to agree with all its peers.
+            negative = [c for other, group in observations.items() if other != replacement for _, c in group]
+            yes = [c for _, c in positive]
+            include = frozenset.intersection(*yes) - frozenset.union(*negative)
+            exclude = frozenset.intersection(*negative) - frozenset.union(*yes)
+            votes = {key in context for key in include} | {key not in context for key in exclude}
+            if len(votes) != 1:
+                return None
+            if True in votes:
+                candidates.add(replacement)
+        if len(candidates) > 1:
+            return None
+        result = next(iter(candidates), letter)
+    if result in observations and len({row for row, _ in observations[result]}) >= 2:
+        return result
+    return None
+
+
+def _parallel(pairs, query):
+    """Learn several length-preserving changes, conditioning each on either side of its site."""
+    if len(pairs) < 6 or any(len(a) != len(b) for a, b in pairs):
+        return None
+    changed = {a for left, right in pairs for a, b in zip(left, right) if a != b}
+    if len(changed) < 2 or not changed.intersection(query):
+        return None
+    sites = defaultdict(lambda: defaultdict(list))
+    for i, (left, right) in enumerate(pairs):
+        checkpoint()
+        for a, b, conditions in zip(left, right, _contexts(left), strict=True):
+            if a in query:
+                sites[a][b].append((i, conditions))
+    output = []
+    for letter, context in zip(query, _contexts(query), strict=True):
+        checkpoint()
+        if not (replacement := _classify(letter, sites[letter], context)):
+            return None
+        output.append(replacement)
+    return tuple(output)
+
+
 def infer(examples, word):
     """A conditional prediction requires consensus and at least three correct held-out reconstructions."""
     if (not 4 <= len(examples) <= 48 or not _word(word) or any(not _word(a) or not _word(b) for a, b in examples)
@@ -113,7 +175,8 @@ def infer(examples, word):
     pairs = tuple(sorted((_units(a), _units(b)) for a, b in examples))
     query = _units(word)
     accepted, checked = {}, []
-    for name, transform in (('affixes', _boundaries), ('adjacent letter', _site)):
+    for name, transform in (('affixes', _boundaries), ('adjacent letter', _site),
+                            ('parallel substitutions', _parallel)):
         if not (answer := transform(pairs, query)):
             continue
         hits = 0

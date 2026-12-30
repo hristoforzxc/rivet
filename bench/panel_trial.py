@@ -14,7 +14,7 @@ from rivet import drafts, provider
 from rivet.agent import _response_items, _refused
 from rivet.workspace import Workspace
 from . import coding_eval, native, panel_clients, study, terminal_verifier as terminal
-from .panel_plan import JUDGE, JUDGED, LIMITS, LOGIC_LIMITS, now
+from .panel_plan import JUDGE, JUDGED, now, task_limits
 
 
 def _files(inv, q, work):
@@ -31,7 +31,7 @@ def _files(inv, q, work):
 
 def capture(inv, slot, key):
     q = inv.rows[slot['task']]
-    mode, calls, seconds = LOGIC_LIMITS if q.suite == 'logic' else LIMITS[q.suite]
+    mode, calls, seconds = task_limits(q.suite)
     with tempfile.TemporaryDirectory(prefix='panel-', ignore_cleanup_errors=True) as folder:
         work = Path(folder) / 'work'
         work.mkdir()
@@ -70,7 +70,7 @@ def capture(inv, slot, key):
 def classify(row):
     if row.get('interrupted'):
         return 'infra', 'interrupted'
-    mode, calls, seconds = LOGIC_LIMITS if row['suite'] == 'logic' else LIMITS[row['suite']]
+    mode, calls, seconds = task_limits(row['suite'])
     if (type(row['elapsed']) not in (int, float) or type(row['images']) is not int or row['images'] < 0
             or type(row['client']['timeout']) is not bool or type(row['client']['final']) is not bool
             or type(row['client']['code']) is not int or not isinstance(row['reply'], str)):
@@ -82,7 +82,7 @@ def classify(row):
                 or event['tool_calls'] < 0 or not event['failure'] and not event['completed']):
             raise ValueError('Invalid completion evidence')
     offline = row.get('allow_offline', False)
-    if type(offline) is not bool or offline and row['suite'] not in ('bbeh', 'logic'):
+    if type(offline) is not bool or offline and row['suite'] not in ('bbeh', 'logic', 'trace'):
         raise ValueError('Unexpected offline policy')
     status, reason = study.classify(row, calls=calls, seconds=seconds, allow_offline=offline)
     if status == 'infra':

@@ -6,17 +6,21 @@ import argparse
 from pathlib import Path
 from statistics import fmean, median
 
-from . import logic_field, panel_data as data, reasoning_field, reasoning_pair, transfer_pair
+from . import logic_field, panel_data as data, reasoning_field, reasoning_pair, trace_field, transfer_pair
 from .panel_docs import _end, _grid, num
 from .panel_stats import closed_with_gaps
 from .scorecard import require
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'benchmarks/015'
-STUDIES = {'paired': reasoning_pair, 'field': reasoning_field, 'transfer': transfer_pair, 'logic': logic_field}
+STUDIES = {'paired': reasoning_pair, 'field': reasoning_field, 'transfer': transfer_pair,
+           'logic': logic_field, 'trace': trace_field}
+NEW_STUDIES = ('logic', 'trace')
+FIVE_CLIENTS = ('field', *NEW_STUDIES)
 PROTOCOL = 'db7292f3c200440fbc8c376b6e2859d89fb1bc96f5f7b939483708d9dc2d25ec'
 TITLES = {'paired': 'BBEH с обязательным вызовом модели', 'field': 'BBEH с правом ответить локально',
-          'transfer': 'Rivet и FreeHand на шести наборах', 'logic': 'Пять харнессов на ZebraLogic'}
+          'transfer': 'Rivet и FreeHand на шести наборах', 'logic': 'Пять харнессов на ZebraLogic',
+          'trace': 'Пять харнессов на CRUXEval-O и LiveCodeBench Execution v2'}
 
 
 def protocols():
@@ -28,10 +32,10 @@ def protocols():
 
 def read(name, directory, *, partial=False, expected=None):
     panel = STUDIES[name].read_public(directory)
-    if name == 'logic':
+    if name in NEW_STUDIES:
         # read_public has checked the inventory, limits, engine and client order. Require the exact run as well.
-        frozen = logic_field.trial.DATA / 'logic-plan.json'
-        require(frozen.read_bytes() == data.canonical(panel.plan) + b'\n', 'Different predeclared grid trial')
+        frozen = STUDIES[name].trial.DATA / ('logic-plan.json' if name == 'logic' else 'trace-field-plan.json')
+        require(frozen.read_bytes() == data.canonical(panel.plan) + b'\n', 'Different predeclared client trial')
     else:
         lock = protocols()
         trial = lock['studies'][name]
@@ -68,7 +72,7 @@ def _metrics(panel, tasks, client):
 def _contrasts(name, stats):
     if name == 'paired':
         rows = [('freehand', stats)]
-    elif name in ('field', 'logic'):
+    elif name in FIVE_CLIENTS:
         rows = stats['contrasts'].items()
     else:
         rows = [(s, r) for s, r in stats['suites'].items() if s != 'aa']
@@ -106,7 +110,7 @@ def _by_size(panel, tasks, metrics):
                 s['correct'][client] += panel.grades[q['id'] + '.' + client]['result']['points']
     require(sum(s['matched'] for s in sizes.values()) == len(tasks) and
             all(sum(s['correct'][c] for s in sizes.values()) == m['correct'] for c, m in metrics.items()),
-            'Grid totals differ from matched scores')
+            'Stratum totals differ from matched scores')
     return dict(sorted(sizes.items()))
 
 
@@ -129,7 +133,7 @@ def analyze(name, panel):
                 drop_category=_drop_category(panel, tasks),
                 versions={k: panel.plan['clients'][k]['version'] for k in metrics}, model=panel.plan['model'],
                 status=panel.status, end=_end(panel))
-    if name == 'logic':
+    if name in NEW_STUDIES:
         view['sizes'] = _by_size(panel, tasks, metrics)
     return view
 
@@ -139,10 +143,10 @@ def _table(view):
         n = r['binary']
         fraction = f"{r['correct']}/{n}" if n else '—'
         row = [data.CLIENTS[name], view['versions'][name], fraction]
-        if view['name'] in ('field', 'logic'):
+        if view['name'] in FIVE_CLIENTS:
             row.append(f"{r['local_correct']}/{r['offline']}" if r['offline'] else '—')
         yield [*row, r['calls'], num(r['median_seconds'], 2), num(r['mean_seconds'], 2), num(r['usd'], 4),
-               *([num(_divide(r['usd'], n), 5)] if view['name'] == 'logic' else []), num(r['cost_per_correct'], 5),
+               *([num(_divide(r['usd'], n), 5)] if view['name'] in NEW_STUDIES else []), num(r['cost_per_correct'], 5),
                r['timeouts'], r['missing']]
 
 
@@ -171,8 +175,8 @@ def _six(view):
 
 def markdown(view):
     name, stats, status = view['name'], view['stats'], view['status']
-    folder = '016' if name == 'logic' else '015'
-    method = 'zebralogic.md' if name == 'logic' else 'studies.md'
+    folder = '016' if name in NEW_STUDIES else '015'
+    method = {'logic': 'zebralogic.md', 'trace': 'python-output.md'}.get(name, 'studies.md')
     label = 'Завершено' if stats['complete'] else 'Промежуточно'
     if closed_with_gaps(status):
         label = 'Сбор завершён с пропусками'
@@ -188,12 +192,12 @@ def markdown(view):
         lines += [f"Rivet решил **{rivet['correct']} из {n}** ({num(100*rivet['accuracy'])}%), "
                   f"FreeHand — **{freehand['correct']} из {n}** ({num(100*freehand['accuracy'])}%).", '']
     header = ['Участник', 'Версия', 'Решено']
-    if name in ('field', 'logic'):
+    if name in FIVE_CLIENTS:
         header.append('Локально, верно / ответов')
         lines += ['Любой участник мог ответить локально. В эту колонку попали только своевременные ответы без '
                   'вызова модели. Сбой до первого запроса остаётся неудачей.', '']
     lines.extend(_grid([*header, 'Вызовы', 'Медиана, с', 'Среднее, с', 'USD',
-                        *(['USD за задачу'] if name == 'logic' else []), 'USD за решение', 'Тайм-ауты', 'Нет данных о токенах'],
+                        *(['USD за задачу'] if name in NEW_STUDIES else []), 'USD за решение', 'Тайм-ауты', 'Нет данных о токенах'],
                        _table(view)))
     lines += ['', 'Расходы оценены по токенам всех зачётных попыток на общих задачах, включая неудачные. '
               'Цена решения равна этим расходам на задачах с бинарной оценкой, делённым на число решений. '
@@ -211,6 +215,19 @@ def markdown(view):
         lines += ['', 'В этом опыте выделено по две задачи каждого размера. Они не входят в '
                   '[выборку из 750 таблиц](zebralogic.md). Сравнивайте по итогам всей выборки. '
                   'Показатели отдельных размеров приведены для разбора ошибок.', '']
+    elif name == 'trace':
+        releases = {'crux': 'CRUXEval-O', 'execution': 'LiveCodeBench Execution v2'}
+        lines += ['## Результаты по наборам', '',
+                  'В каждой ячейке указано число верных ответов на общих задачах. Для зачёта должны совпасть '
+                  'и значение, и тип результата. Оценщик различает, например, целое число и логическое значение.', '']
+        lines.extend(_grid(['Набор', 'Общих', *data.CLIENTS.values()],
+                           ([releases[key], f"{r['matched']}/{r['planned']}",
+                             *(r['correct'][c] if r['matched'] else '—' for c in data.CLIENTS)]
+                            for key, r in view['sizes'].items())))
+        lines += ['', 'По [плану выборки](../benchmarks/016/trace-compare.json) из каждого выпуска отобрали '
+                  'по 20 разных условий по хешу текста до получения оценок. Между наборами чередовали задания, '
+                  'внутри каждого набора меняли порядок участников. Те же задачи входят в [локальный замер]'
+                  '(python-output.md). Суммировать результаты этих двух опытов нельзя.', '']
     ratios = view['ratios']
     lines += ['## Во сколько раз различаются показатели', '']
     lines.extend(_grid(['Числитель / знаменатель', 'Показатель', 'Отношение'], [
@@ -246,11 +263,14 @@ def markdown(view):
               f'[Контрольные суммы](images/{folder}/{name}.json)', '', '~~~powershell',
               f"py -3.12 -B -X utf8 -m tools.study_report {name} --expect {stats['manifest']}"
               + ('' if stats['complete'] else ' --partial'), '~~~']
-    if name == 'logic':
+    if name in NEW_STUDIES:
+        plan = 'logic-plan.json' if name == 'logic' else 'trace-field-plan.json'
+        inputs = 'два файла Parquet' if name == 'logic' else 'файлы JSONL и Parquet'
+        directory = 'logic' if name == 'logic' else 'python'
         lines += ['', '## Как повторить сравнение', '',
                   'Для проверки всех пяти клиентов возьмите [версию 0.16.0](https://github.com/hristoforzxc/rivet/tree/v0.16.0) '
                   'и [версии клиентов](reproduce.md#подключить-клиентов). Сверьте их с [планом этого запуска]'
-                  '(../benchmarks/016/logic-plan.json). Подготовьте два файла Parquet по [инструкции](zebralogic.md#как-проверить).', '',
+                  f'(../benchmarks/016/{plan}). Подготовьте {inputs} по [инструкции]({method}#как-проверить).', '',
                   'По каждой задаче у каждого клиента до пяти обращений к модели и 180 секунд. '
                   'Клиент может дать ответ без обращения к модели. Учитывается первая попытка без инфраструктурного '
                   'сбоя. При таком сбое допускается до шести попыток всего. Неверное решение или тайм-аут остаётся '
@@ -258,12 +278,12 @@ def markdown(view):
                   'Команда run расходует средства. В примере она выполняет одну попытку. Повторяйте её для продолжения '
                   'того же журнала. Лимит расходов проверяется перед попыткой, поэтому последняя может превысить его. '
                   'Для выгрузки незавершённого опыта добавьте к export параметр --partial.', '', '~~~powershell',
-                  '$data = "../rivet-logic-data"', '$run = "../rivet-logic-run"', '$public = $run + "-public"',
-                  'py -3.12 -B -X utf8 -m tools.logic_field freeze $run --data $data',
-                  'py -3.12 -B -X utf8 -m tools.logic_field run $run --data $data --ask-key --limit 1 --ceiling 1',
-                  'py -3.12 -B -X utf8 -m tools.logic_field status $run --data $data',
-                  'py -3.12 -B -X utf8 -m tools.logic_field export $run --data $data --dest $public',
-                  'py -3.12 -B -X utf8 -m tools.logic_field report $public', '~~~']
+                  f'$data = "../rivet-{directory}-data"', f'$run = "../rivet-{directory}-run"', '$public = $run + "-public"',
+                  f'py -3.12 -B -X utf8 -m tools.{name}_field freeze $run --data $data',
+                  f'py -3.12 -B -X utf8 -m tools.{name}_field run $run --data $data --ask-key --limit 1 --ceiling 1',
+                  f'py -3.12 -B -X utf8 -m tools.{name}_field status $run --data $data',
+                  f'py -3.12 -B -X utf8 -m tools.{name}_field export $run --data $data --dest $public',
+                  f'py -3.12 -B -X utf8 -m tools.{name}_field report $public', '~~~']
     return '\n'.join(lines) + '\n'
 
 
@@ -279,7 +299,7 @@ def main(argv=None):
     mode.add_argument('--json', action='store_true', help='Emit metrics without reading the report or image')
     args = parser.parse_args(argv)
     name = args.name
-    folder = '016' if name == 'logic' else '015'
+    folder = '016' if name in NEW_STUDIES else '015'
     view = read(name, args.repo/'benchmarks'/folder/name, expected=args.expect, partial=args.partial)
     if args.json:
         print(data.canonical(view).decode())

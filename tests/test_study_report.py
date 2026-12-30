@@ -15,18 +15,20 @@ from tools import study_chart as chart
 def ledger(name, *, partial=False, empty=False):
     module = report.STUDIES[name]
     products = module.CLIENTS
-    suites = tuple(transfer_pair.split.COUNTS) if name == 'transfer' else ('logic' if name == 'logic' else 'bbeh',)
+    suites = tuple(transfer_pair.split.COUNTS) if name == 'transfer' else (name if name in report.NEW_STUDIES else 'bbeh',)
     questions, trials, grades = [], [], {}
     for suite in suites:
         for index in range(4):
             task = f'{suite}-{index}'
             stratum = f'{2 + index // 2}*{2 + index % 2}' if name == 'logic' else 'arithmetic'
+            if name == 'trace':
+                stratum = ('crux', 'execution')[index % 2]
             questions.append(dict(id=task, suite=suite, stratum=stratum))
             for i, client in enumerate(products):
                 if (partial and index == 3 or empty) and i == len(products)-1:
                     continue
                 key = f'{task}.{client}'
-                local = name in ('field', 'logic') and client == 'rivet' and index < 2
+                local = name in report.FIVE_CLIENTS and client == 'rivet' and index < 2
                 usage = dict.fromkeys(panel_data.FIELDS, 0)
                 usage.update(calls=int(not local), quarter_micro_usd=0 if local else (i+1)*40_000)
                 trials.append(dict(key=key, status='score', seconds=.2 if local else 10+i, usage=usage,

@@ -30,6 +30,17 @@ LIMITS = {
 JUDGED = ('charxiv', 'aa')
 # Separate protocol. Never add a ninth suite to the archived eight-suite panel.
 LOGIC_LIMITS = ('compute', 5, 180)
+TRACE_LIMITS = ('compute', 5, 180)
+
+
+def task_limits(suite):
+    if suite == 'logic':
+        return LOGIC_LIMITS
+    if suite == 'trace':
+        return TRACE_LIMITS
+    return LIMITS[suite]
+
+
 JUDGE = dict(model=provider.MODEL, seconds=90, output=2048, attempts=5, tools=False,
              label='blinded response, adapted judge model, exact duplicate cache')
 PRICES = dict(input=5.0, cached=0.25, output=20.0, unit='USD per million tokens')

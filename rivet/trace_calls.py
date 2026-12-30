@@ -47,10 +47,14 @@ _STATIC = {'str': ('maketrans',), 'bytes': ('fromhex',), 'dict': ('fromkeys',), 
 _OPERATORS = dict(add=ast.Add, sub=ast.Sub, mul=ast.Mult, mod=ast.Mod, xor=ast.BitXor,
                   or_=ast.BitOr, and_=ast.BitAnd, floordiv=ast.FloorDiv, truediv=ast.Div, pow=ast.Pow)
 _LIBRARY = {
+    'typing': frozenset(('Any Callable Collection Counter DefaultDict Deque Dict FrozenSet Generator Hashable '
+                         'Iterable Iterator List Literal Mapping MutableMapping MutableSequence Optional Sequence '
+                         'Set Tuple Union').split()),
+    '__future__': {'annotations'},
     'collections': _COLLECTIONS,
     'math': _MATH,
     'operator': _OPERATORS,
-    'functools': {'reduce'},
+    'functools': {'reduce', 'cache', 'lru_cache'},
     'heapq': {'heapify', 'heappush', 'heappop', 'heapreplace', 'heappushpop', 'nlargest', 'nsmallest'},
     'bisect': {'bisect', 'bisect_left', 'bisect_right', 'insort', 'insort_left', 'insort_right'},
     'itertools': {'accumulate', 'chain', 'combinations', 'combinations_with_replacement', 'islice',
@@ -115,6 +119,23 @@ def _type_spec(value):
 
 
 class Calls(Limits):
+    def memoize(self, function, size, typed):
+        # Only the internal dispatcher gets a cache. The untrusted syntax tree
+        # can refer to the result by an inert index for this request alone.
+        if not hasattr(self, '_memo'):
+            self._memo = []
+            self._misses = 0
+        require(len(self._memo) < 128)
+
+        @functools.lru_cache(maxsize=size, typed=typed)
+        def dispatch(*args, **kw):
+            self._misses += 1
+            require(self._misses <= MAX_ITEMS)
+            return self.value(self.call_user(function.target, list(args), kw))
+
+        self._memo.append(dispatch)
+        return Symbol('memo', function.name, len(self._memo) - 1)
+
     def apply(self, fn, args, kw):
         self.tick()
         require(type(fn) is Symbol and len(args) + len(kw) <= 128)
@@ -124,6 +145,10 @@ class Calls(Limits):
                 self.value(value)
         if fn.group == 'user':
             return self.call_user(fn.target, args, kw)
+        if fn.group == 'memo':
+            for item in (*args, *kw.values()):
+                self.value(item)
+            return self._memo[fn.target](*args, **kw)
         if fn.group == 'builtin':
             return self.builtin(fn.name, args, kw)
         if fn.group == 'collections':
@@ -134,7 +159,7 @@ class Calls(Limits):
             require(len(args) == 2 and not kw)
             return binary(_OPERATORS[fn.name], *args)
         if fn.group == 'functools':
-            require(2 <= len(args) <= 3 and not kw)
+            require(fn.name == 'reduce' and 2 <= len(args) <= 3 and not kw)
             return functools.reduce(self._callback(args[0]), self.iterate(args[1]), *args[2:])
         if fn.group == 'itertools':
             if fn.name == 'tee':

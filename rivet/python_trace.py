@@ -99,7 +99,7 @@ def _signature(node):
     params = [*args.posonlyargs, *args.args, *args.kwonlyargs, args.vararg, args.kwarg]
     names = [a.arg for a in params if a]
     require(len(names) == len(set(names)) <= 64)
-    require(not getattr(node, 'decorator_list', ()) and not getattr(node, 'type_params', ()))
+    require(len(getattr(node, 'decorator_list', ())) <= 1 and not getattr(node, 'type_params', ()))
     # Accept ordinary data annotations. Calls in annotations would have side effects.
     for hint in [*(a.annotation for a in params if a), getattr(node, 'returns', None)]:
         if hint:
@@ -111,10 +111,11 @@ def _signature(node):
 def _program(code):
     tree = ast.parse(code)
     require(2 <= len(tree.body) <= 10)
-    *imports, fn, last = tree.body
-    require(all(isinstance(node, (ast.ImportFrom, ast.Import)) for node in imports))
-    require(isinstance(fn, ast.FunctionDef) and isinstance(last, ast.Expr) and isinstance(last.value, ast.Call)
-            and isinstance(last.value.func, ast.Name) and last.value.func.id == fn.name)
+    *definitions, last = tree.body
+    require(all(isinstance(node, (ast.ImportFrom, ast.Import, ast.FunctionDef)) for node in definitions))
+    names = [node.name for node in definitions if isinstance(node, ast.FunctionDef)]
+    require(len(names) == len(set(names)) and isinstance(last, ast.Expr) and isinstance(last.value, ast.Call)
+            and isinstance(last.value.func, ast.Name) and last.value.func.id in names)
     for i, node in enumerate(ast.walk(tree)):
         require(i < 2200)
         require(not isinstance(node, (ast.ClassDef, ast.AsyncFunctionDef, ast.Global, ast.Nonlocal, ast.With,
@@ -130,29 +131,58 @@ def _program(code):
             require(not node.attr.startswith('_') and isinstance(node.ctx, ast.Load))
         elif isinstance(node, ast.Import):
             for ref in node.names:
+                require(ref.name != '__future__')
                 module(ref.name)
         elif isinstance(node, ast.ImportFrom):
             require(not node.level)
+            if node.module == '__future__':
+                require(node is definitions[0] and len(node.names) == 1 and not node.names[0].asname)
             for ref in node.names:
                 attribute(module(node.module), ref.name)
         elif isinstance(node, ast.comprehension):
             require(not node.is_async)
-    return imports, fn, last.value
+    return definitions, last.value
 
 
 class Trace(Calls):
     def run(self, code):
-        imports, fn, call = _program(code)
+        definitions, call = _program(code)
         env = ChainMap({}, BUILTINS)
-        self.block(imports, env)
-        env[fn.name] = self.function(fn, env)
+        self.block(definitions, env)
+        entry = env[call.func.id]
+        require(type(entry) is Symbol and entry.group in ('user', 'memo'))
         result = self.value(self.expr(call, env))
         printable(result, final=True)
         literal = display(result)
         require(len(literal) <= 16384)
         return literal
 
+    def cache_options(self, decorator, env):
+        called = isinstance(decorator, ast.Call)
+        target = decorator.func if called else decorator
+        require(isinstance(target, ast.Name) or isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name))
+        symbol = self.expr(target, env)
+        require(type(symbol) is Symbol and symbol.group == 'functools' and symbol.name in ('cache', 'lru_cache'))
+        if symbol.name == 'cache':
+            require(not called)
+            return None, False
+        if not called:
+            return 128, False
+        require(len(decorator.args) <= 1)
+        options = dict(zip(['maxsize'], decorator.args))
+        for item in decorator.keywords:
+            require(item.arg in ('maxsize', 'typed') and item.arg not in options)
+            options[item.arg] = item.value
+        require(all(isinstance(x, ast.Constant) for x in options.values()))
+        size = options['maxsize'].value if 'maxsize' in options else 128
+        typed = options['typed'].value if 'typed' in options else False
+        require(size is None or type(size) is int and 0 <= size <= MAX_ITEMS)
+        require(type(typed) is bool)
+        return size, typed
+
     def function(self, node, env):
+        decorators = getattr(node, 'decorator_list', ())
+        cache = self.cache_options(decorators[0], env) if decorators else None
         spec = node.args
         defaults = [self.expr(x, env) for x in spec.defaults]
         keywords = {p.arg: self.expr(x, env) for p, x in zip(spec.kwonlyargs, spec.kw_defaults) if x}
@@ -160,7 +190,8 @@ class Trace(Calls):
         if isinstance(node, ast.FunctionDef):
             for stmt in node.body:
                 bindings.visit(stmt)
-        return Symbol('user', getattr(node, 'name', '<lambda>'), (node, env, bindings.names, defaults, keywords))
+        result = Symbol('user', getattr(node, 'name', '<lambda>'), (node, env, bindings.names, defaults, keywords))
+        return self.memoize(result, *cache) if cache else result
 
     def call_user(self, function, args, kw):
         require(self.depth < 48)
@@ -364,6 +395,9 @@ class Trace(Calls):
     def expr(self, node, env):
         self.tick()
         obj = self._expr(node, env)
+        if type(obj) is Symbol:
+            require(obj.group not in ('__future__', 'typing') and
+                    not (obj.group == 'module' and obj.name == 'typing'))
         if type(obj) is Symbol or (type(obj) is tuple and all(type(x) is Symbol for x in obj)):
             return obj
         return self.value(obj)

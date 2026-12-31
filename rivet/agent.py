@@ -770,7 +770,12 @@ def _line_anchor(row, text, line):
 
 def _navigation(workspace, task, remaining):
     """Collect file names and bounded, unpinned hints in one allowlisted walk."""
+    from . import navigation
+
     task = evidence.request_text(task)[:32_000].replace('\\', '/')
+    weights = navigation.query(task)
+    if weights:
+        task = navigation.report_body(task)
     refs, trace = {}, {}
     folded = task.casefold()
     for match in islice(_NAV_REF.finditer(folded), 256):
@@ -794,6 +799,27 @@ def _navigation(workspace, task, remaining):
             parts = ref.split('.')[:20]
             for n in range(2, len(parts) + 1):
                 refs.setdefault('/'.join(parts[:n]) + '.py', match.start())
+    if weights:
+        ranked = navigation.Ranking(weights, refs, trace, task)
+        paths = []
+        for file, text in workspace._entries():
+            if remaining is not None:
+                remaining()
+            path = file.relative_to(workspace.root).as_posix()
+            paths.append(path)
+            ranked.add(path, text)
+        hints = []
+        for path, line, text in ranked.best():
+            if remaining is not None:
+                remaining()
+            row = {'path': path}
+            if text and line:
+                _line_anchor(row, text, line)
+            if text and path.lower().endswith(('.py', '.pyi')):
+                if declarations := _definitions(text, weights.keys(), weights.keys()):
+                    row['definitions'] = declarations
+            hints.append(row)
+        return sorted(paths), hints
     symbols = _symbol_queries(task)
     phrases = _description_pairs(task) if not refs and not symbols else set()
     if not refs and not symbols and not phrases:

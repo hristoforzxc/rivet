@@ -1,5 +1,7 @@
 # Поиск файлов по описанию ошибки
 
+[Результаты проверки](placement.md) · [Исходный протокол](https://github.com/hristoforzxc/rivet/blob/f480275a4bf247bfd485758dbc7e95c1091cc86e/docs/placement-protocol.md) · [Код 0.18.0 перед измерением](https://github.com/hristoforzxc/rivet/commit/7ee7b35930e1f4cc6edf7b2609cc05f631d77769)
+
 До первого обращения к модели Rivet собирает список файлов и до пяти подсказок для чтения. Если список велик, удачная подсказка экономит поиск по проекту. Проверяем, как часто в этих пяти подсказках есть хотя бы один файл, который пришлось изменить в исходном исправлении. Прохождение тестов и качество самого исправления здесь не оцениваются.
 
 ## Задачи
@@ -43,13 +45,14 @@
 
 ## Повторение
 
-Нужны Git, Python 3.12 и DuckDB 2.0.1. Для первой команды понадобится сеть и место под объекты 13 репозиториев. Пути к кэшу и выходному файлу должны лежать вне репозитория Rivet. При повторном запуске выберите новое имя выходного файла.
+Нужны Git, Python 3.12 и DuckDB 2.0.1. Убедитесь, что у вас есть сеть и место под объекты 13 репозиториев. Используйте новые каталоги и выходные файлы рядом с репозиторием Rivet. Выполните команды из его корневого каталога. Для обеих версий создаём отдельные рабочие деревья, чтобы обновления основной ветки не повлияли на повтор.
 
 ~~~powershell
 py -3.12 -m pip install duckdb==2.0.1
 py -3.12 -B -X utf8 -m tools.placement_trial ../placement-sources fetch
 py -3.12 -B -X utf8 -m tools.placement_trial ../placement-sources check
 git worktree add --detach ../rivet-base f480275a4bf247bfd485758dbc7e95c1091cc86e
+git worktree add --detach ../rivet-candidate 7ee7b35930e1f4cc6edf7b2609cc05f631d77769
 foreach ($group in 'dev','science','data') {
     Push-Location ../rivet-base
     try {
@@ -57,7 +60,12 @@ foreach ($group in 'dev','science','data') {
     } finally {
         Pop-Location
     }
-    py -3.12 -B -X utf8 -m tools.placement_trial ../placement-sources candidate --group $group --out "../candidate-$group.json"
+    Push-Location ../rivet-candidate
+    try {
+        py -3.12 -B -X utf8 -m tools.placement_trial ../placement-sources candidate --group $group --out "../candidate-$group.json"
+    } finally {
+        Pop-Location
+    }
 }
 ~~~
 

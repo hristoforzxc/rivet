@@ -1,3 +1,4 @@
+import ast
 import json
 import os
 from pathlib import Path
@@ -98,6 +99,17 @@ class FreezeLikeTests(unittest.TestCase):
         summary = paired._read(self.new / 'summary.json', sealed=False)
         self.assertEqual((summary['id'], summary['valid'], summary['totals']['attempts']), (new['id'], 0, 0))
 
+    def test_frozen_client_includes_lazy_package_imports(self):
+        package = {name for name in study._SOURCES if name.startswith('rivet/')}
+        for name in sorted(package):
+            tree = ast.parse((study._ROOT / name).read_bytes())
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and node.level == 1:
+                    modules = [node.module] if node.module else [item.name for item in node.names]
+                    for module in modules:
+                        self.assertIn('rivet/' + module.replace('.', '/') + '.py', package,
+                                      f'{name} line {node.lineno} imports an unpackaged module')
+
     def test_frozen_driver_executes_offline(self):
         from tools import freeze_like
         baseline(self.before)
@@ -106,6 +118,7 @@ class FreezeLikeTests(unittest.TestCase):
         self.assertEqual({p.name for p in (frozen / 'rivet').iterdir()},
                          {'__init__.py', 'agent.py', 'provider.py', 'workspace.py', 'preview.py', 'evidence.py', 'grids.py',
                            'streams.py', 'drafts.py', 'deliverables.py', 'constraints.py', 'recall.py', 'table_preview.py',
+                           'navigation.py',
                            'reference.py', 'history.py', 'scaling.py', 'record_linkage.py',
                            'rewrites.py', 'rewrite_task.py', 'answer_groups.py',
                            'grid_search.py', 'grid_rules.py', 'grid_relations.py', 'grid_layouts.py',

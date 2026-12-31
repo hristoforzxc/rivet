@@ -51,11 +51,13 @@ def for_prompt(prompt, *, seconds=1.25, cancel=None):
 
 
 def for_request(prompt, request, *, seconds=1.25, cancel=None):
-    """Only a complete, explicit return-value question may use a fenced function as data."""
-    if ('~~~' in prompt or '\x60' * 3 in prompt) and len(prompt) <= 16384:
-        from . import python_trace
+    """Only complete, explicit code questions may use fenced source as data."""
+    if ('~~~' in prompt or '\x60' * 3 in prompt) and len(prompt) <= 33_024:
+        from . import python_trace, repair_text
         if python_trace.source(prompt) is not None:
             return python_trace.check(prompt, seconds=seconds, cancel=cancel)
+        if pair := repair_text.blocks(prompt):
+            return repair_text.check(prompt, pair, seconds=seconds, cancel=cancel)
     return inspect(request, seconds=seconds, cancel=cancel)
 
 
@@ -97,6 +99,11 @@ def direct_result(task, request, item):
         from .plan_text import CheckedPlan
         if (isinstance(item, CheckedPlan) and '\n'.join(line.strip() for line in task.splitlines()) == request
                 and item.matches(request) and not constraints.diagnostics(rules, item.value)):
+            return item.value
+        return None
+    if item and item.method == 'example-guided Python repair':
+        from . import repair_text
+        if request == constraints.directives(task) and repair_text.matches(task, item):
             return item.value
         return None
     if item and item.method == 'bounded Python trace':

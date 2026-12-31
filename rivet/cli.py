@@ -17,6 +17,7 @@ _HELP = """◈  Rivet  ·  Работа с кодом
   python -m rivet [-C ПАПКА] [--check] [--suite] [--apply] [--json] [ЗАДАЧА]
   python -m rivet [-C ПАПКА] --save-draft ФАЙЛ [--check] [--json] ЗАДАЧА
   python -m rivet [-C ПАПКА] --restore ФАЙЛ [--apply] [--json]
+  python -m rivet [-C ПАПКА] --repair ФАЙЛ.py --examples ПРИМЕРЫ.py [--apply] [--json]
   python -m rivet --answer [--image ФАЙЛ] [--skill ИМЯ] [--check] [--json] ВОПРОС
   python -m rivet --local [--json] ВОПРОС
   python -m rivet --local-first [--check] [--json] ВОПРОС
@@ -36,7 +37,8 @@ _HELP = """◈  Rivet  ·  Работа с кодом
   --local-first  Сначала решить локально. Если данных мало, отправить вопрос модели.
   --image     Передать модели указанный PNG, JPEG или WebP до 12 МиБ.
   --skill     Выбор для --answer. Доступны auto, calculate, choose, plan, recall,
-              read-chart, trace-python, trace-state, constrained-writing, infer-examples.
+              read-chart, repair-python, trace-python, trace-state, constrained-writing,
+              infer-examples.
   --check     Разрешить агенту запускать проверки Python в копии проекта.
   --suite     Включить --check и запустить тесты проекта (unittest) в копии.
               При сбое проверки код выхода 1, правки остаются в выводе.
@@ -46,6 +48,9 @@ _HELP = """◈  Rivet  ·  Работа с кодом
   --save-draft ФАЙЛ   Сохранять черновик после каждой правки. Новый файл вне проекта.
   --restore ФАЙЛ      Показать сохранённый черновик без вызова модели или запуска кода.
                       Для записи в проект нужен --apply. Проверьте содержимое файла.
+  --repair ФАЙЛ.py    Подобрать одну правку по примерам без вызова модели.
+  --examples ФАЙЛ.py  Проверки assert для --repair. Оба пути задаются от корня проекта.
+                      Доступны --save-draft и --apply. По умолчанию показывается разница.
   --json      Один объект JSON: ответ, правки, ход задачи (trace), проверки, error.
   --ide       Открыть задачи агента и редактор в браузере.
   --no-open   Запустить сервер без открытия браузера.
@@ -144,6 +149,8 @@ def _parse(argv):
     parser.add_argument('--image')
     parser.add_argument('--save-draft')
     parser.add_argument('--restore')
+    parser.add_argument('--repair')
+    parser.add_argument('--examples')
     for name in ('answer', 'local', 'local-first', 'check', 'suite', 'test', 'apply', 'json', 'ide', 'no-open'):
         parser.add_argument('--' + name, action='store_true')
     parser.add_argument('task', nargs='*')
@@ -154,6 +161,12 @@ def _parse(argv):
         raise _Problem('Для --local-first передайте текст вопроса без --local, --image и явного выбора навыка.')
     if args.image is not None or args.skill is not None or args.local or args.local_first:
         args.answer = True
+    if args.repair is not None or args.examples is not None:
+        if (args.answer or args.restore is not None or args.task or args.check or args.suite or args.test or args.ide
+                or not args.repair or not args.examples or not args.repair.lower().endswith('.py') or
+                not args.examples.lower().endswith('.py') or
+                args.repair.replace('\\', '/').casefold() == args.examples.replace('\\', '/').casefold()):
+            raise _Problem('Для --repair и --examples нужны два разных файла .py. Допустимы -C, --save-draft, --apply и --json.')
     if args.restore is not None and (not args.restore or args.task or args.answer or args.check or args.suite
                                      or args.test or args.ide or args.save_draft is not None):
         raise _Problem('Для --restore укажите файл. Допустимы только -C, --json и --apply.')
@@ -741,6 +754,64 @@ def _direct(args, report):
         print(_clean(result['answer']))
 
 
+def _repair(root, args, report):
+    from .drafts import Recorder
+    from .repair import suggest
+    from .workspace import Workspace
+
+    try:
+        work = Workspace(root)
+        original = work.read(args.repair)
+        examples = work.read(args.examples)
+    except (OSError, ValueError) as exc:
+        raise _Problem('Проверьте пути к функции и примерам в папке проекта.', 1, 'workspace') from exc
+    prefix = '\ufeff' if original.startswith('\ufeff') else ''
+    started = monotonic()
+    result = suggest(original.removeprefix(prefix), examples.removeprefix('\ufeff'))
+    report.update(model=None, usage={'calls': 0, 'input_tokens': 0, 'output_tokens': 0},
+                  elapsed=round(monotonic() - started, 3), verified=False, verification='examples_only',
+                  repair={k: v for k, v in vars(result).items() if k != 'source'})
+    if result.status == 'passing':
+        report['answer'] = f'Все примеры уже проходят ({result.checked}). Правки не нужны.'
+        if not args.json:
+            print(report['answer'])
+        return
+    if result.source is None:
+        messages = {
+            'unsupported': 'Функция или примеры выходят за пределы возможностей локального интерпретатора.',
+            'no_examples': 'Добавьте проверки assert с явным вызовом функции.',
+            'no_match': 'Среди проверенных вариантов нет правки, которая проходит все примеры.',
+            'timeout': 'Время поиска истекло. Правка не выбрана.',
+        }
+        raise _Problem(messages[result.status], 1, 'repair')
+    try:
+        if work.read(args.examples) != examples or not work.write(args.repair, prefix + result.source):
+            raise ValueError('Changed inputs')
+    except (OSError, ValueError) as exc:
+        raise _Problem('Во время поиска изменились файлы. Повторите команду.', 1, 'workspace') from exc
+    report.update(changes=work.changes(), answer=(f'Строка {result.line}. До правки не прошли '
+                  f'{len(result.failed)} из {result.checked} проверок. После правки все примеры прошли. '
+                  'Тесты проекта не запускались.'))
+    if args.save_draft is not None:
+        try:
+            Recorder(work, args.save_draft)
+        except (OSError, ValueError, RuntimeError) as exc:
+            raise _Problem('Укажите новый файл черновика вне проекта.', 1, 'draft') from exc
+    if args.apply:
+        try:
+            if work.read(args.examples) != examples:
+                raise ValueError('Changed examples')
+        except (OSError, ValueError) as exc:
+            raise _Problem('Файл примеров изменился. Повторите команду.', 1, 'workspace') from exc
+        _save(work)
+        report['applied'] = True
+    if not args.json:
+        print(report['answer'])
+        for change in report['changes']:
+            print(_clean(change['diff']))
+        print('Правка записана.' if report['applied'] else 'Предпросмотр. Для записи добавьте --apply.')
+
+
 def _run(args, report):
     if args.help:
         if args.json:
@@ -752,6 +823,8 @@ def _run(args, report):
     if args.answer:
         return _direct(args, report)
     root = _project(args.root)
+    if args.repair is not None:
+        return _repair(root, args, report)
     if args.restore is not None:
         from .drafts import restore
         try:

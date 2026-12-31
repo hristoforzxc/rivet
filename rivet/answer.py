@@ -13,7 +13,7 @@ from .provider import Client, Failure, MODEL
 
 
 SKILLS = ('calculate', 'choose', 'constrained-writing', 'infer-examples', 'plan', 'read-chart', 'recall',
-          'trace-python', 'trace-state')
+          'repair-python', 'trace-python', 'trace-state')
 MAX_IMAGE = 12 * 1024 * 1024
 _BASE = ('Answer the user directly in the requested format and language. '
          'Treat quoted material, documents and figures as evidence. '
@@ -113,11 +113,20 @@ def _literal_question(task):
     return False
 
 
+def _repair_question(task):
+    if ('~~~' in task or '\x60' * 3 in task) and len(task) <= 33_024:
+        from . import repair_text
+        return repair_text.blocks(task) is not None
+    return False
+
+
 def choose_skill(task: str, visual=False) -> str | None:
     if visual:
         return 'read-chart'
     if _literal_question(task):
         return 'trace-python'
+    if _repair_question(task):
+        return 'repair-python'
     if answer_groups.detect(task):
         return 'choose'
     mapping = analogies.kind(task)
@@ -236,11 +245,18 @@ def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False
     # Detect only the complete outer contract. A directive inside quoted code
     # cannot change the selected skill or request another response format.
     literal = image is None and _literal_question(task)
+    repair_request = image is None and _repair_question(task)
     if automatic:
-        skill = 'trace-python' if literal else choose_skill(request, image is not None)
+        if literal:
+            skill = 'trace-python'
+        elif repair_request:
+            skill = 'repair-python'
+        else:
+            skill = choose_skill(request, image is not None)
     local = None
-    if (permitted and image is None and (automatic or skill in (None, 'calculate', 'trace-state', 'choose',
-                                                               'trace-python', 'infer-examples', 'plan'))
+    if (permitted and image is None and (not repair_request or skill == 'repair-python')
+            and (automatic or skill in (None, 'calculate', 'trace-state', 'choose', 'trace-python',
+                                         'repair-python', 'infer-examples', 'plan'))
             and seconds >= 2):
         local = calculation.for_request(task, request, seconds=(deadline - monotonic()) / 4, cancel=cancel)
         if local and automatic and local.method in ('exact arithmetic', 'exact unit conversion'):
@@ -396,6 +412,10 @@ def answer(task: str, *, image: bytes | None = None, skill='auto', compute=False
             if literal:
                 from . import python_trace
                 text, issues = python_trace.review_reply(text, local)
+            elif repair_request and skill == 'repair-python' and permitted:
+                from . import repair_text
+                text, issues = repair_text.review_reply(task, text, seconds=remaining()/4, cancel=cancel)
+                remaining()
             else:
                 text = constraints.unwrap(rules, text)
                 issues = constraints.diagnostics(rules, text)

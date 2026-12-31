@@ -89,7 +89,22 @@ py -3.12 -B -X utf8 -m rivet --local 'Сколько секунд в 37 неде
 
 ![Orbit в Rivet. Слева файлы проекта, справа код main.py и результат запуска с таблицей пролётов.](docs/images/orbit.png)
 
-### Первая правка
+### Исправить функцию без ключа
+
+В [примере с пагинацией](examples/repair/pages.py) функция теряет последнюю страницу. Сравните результат с [четырьмя проверками](examples/repair/examples.py).
+
+~~~powershell
+py -3.12 -B -X utf8 -m rivet -C examples/repair --repair pages.py --examples examples.py
+~~~
+
+~~~diff
+-    return list(range(1, count))
++    return list(range(1, count + 1))
+~~~
+
+До правки проходит одна из четырёх проверок, после неё — все четыре. Команда показывает разницу. Для записи добавьте `--apply`. [Как подбирать примеры и проверять правку](GUIDE.md#исправить-функцию-по-примерам)
+
+### Первая правка с моделью
 
 Для запросов к модели нужен ключ Hollow. В PowerShell 7.1 или новее введите его при скрытом вводе и откройте диалог.
 
@@ -121,6 +136,7 @@ $env:HOLLOW_API_KEY = Read-Host 'Ключ Hollow' -MaskInput
 | [plan](rivet/skills/plan/SKILL.md) | Общее время встречи, поездки между встречами и маршруты с обязательными датами |
 | [read-chart](rivet/skills/read-chart/SKILL.md) | Чтение шкалы, подписей и легенды на графике |
 | [recall](rivet/skills/recall/SKILL.md) | Вопросы, в которых важно указать неопределённость |
+| [repair-python](rivet/skills/repair-python/SKILL.md) | Исправление функции по примерам вызовов с сохранением сигнатуры |
 | [trace-python](rivet/skills/trace-python/SKILL.md) | Возвращаемое значение функции Python с сохранением типа и вложенности |
 | [trace-state](rivet/skills/trace-state/SKILL.md) | Логические условия и последовательности действий |
 

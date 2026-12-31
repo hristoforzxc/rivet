@@ -182,8 +182,12 @@ _HANDLERS = {'KeyError': (DataKeyError,), 'IndexError': (IndexError,),
              'ArithmeticError': (ZeroDivisionError,)}
 
 
-def _handler_names(handler):
+def _handler_names(handler, *, data_catch=False):
     spec = handler.type
+    if data_catch and spec is None and not handler.name:
+        # A bare catch may only observe the same whitelisted *data* failures.
+        # Unsupported syntax, cancellation and interpreter limits stay fatal.
+        return ()
     parts = spec.elts if isinstance(spec, ast.Tuple) else (spec,)
     require(not handler.name and 0 < len(parts) <= 8 and
             all(isinstance(x, ast.Name) and x.id in _HANDLERS for x in parts))
@@ -284,7 +288,11 @@ def _signature(node):
 
 
 def _program(code):
-    tree = ast.parse(code)
+    return _checked_program(ast.parse(code))
+
+
+def _checked_program(tree, *, data_catch=False):
+    """Validate a parsed module before passing its definitions to the interpreter."""
     require(2 <= len(tree.body) <= 10)
     *definitions, last = tree.body
     require(all(isinstance(node, (ast.ImportFrom, ast.Import, ast.FunctionDef)) for node in definitions))
@@ -315,7 +323,7 @@ def _program(code):
         elif isinstance(node, ast.Try):
             require(not node.finalbody and 0 < len(node.handlers) <= 8)
             for handler in node.handlers:
-                _handler_names(handler)
+                _handler_names(handler, data_catch=data_catch)
         elif isinstance(node, ast.Attribute):
             require(not node.attr.startswith('_') and isinstance(node.ctx, ast.Load))
         elif isinstance(node, ast.Import):
@@ -334,6 +342,8 @@ def _program(code):
 
 
 class Trace(Calls):
+    data_catch = False
+
     def run(self, code):
         definitions, call = _program(code)
         env = Scope({}, BUILTINS)
@@ -476,7 +486,7 @@ class Trace(Calls):
                 elif isinstance(node, ast.Try):
                     yield from self.attempt(node, env)
                 elif isinstance(node, (ast.For, ast.While)):
-                    seq = self.iterate(self.expr(node.iter, env)) if isinstance(node, ast.For) else None
+                    seq = self.for_items(node.iter, env) if isinstance(node, ast.For) else None
                     while self.advance(node, env, seq):
                         try:
                             yield from self.walk(node.body, env)
@@ -554,14 +564,17 @@ class Trace(Calls):
             raise
         except (DataKeyError, IndexError, ValueError, Exhausted, ZeroDivisionError) as exc:
             for handler in node.handlers:
-                names = _handler_names(handler)
+                names = _handler_names(handler, data_catch=self.data_catch)
                 require(all(name not in env for name in names))
-                if any(isinstance(exc, _HANDLERS[name]) for name in names):
+                if not names or any(isinstance(exc, _HANDLERS[name]) for name in names):
                     yield from self.walk(handler.body, env)
                     return
             raise
         else:
             yield from self.walk(node.orelse, env)
+
+    def for_items(self, node, env):
+        return self.iterate(self.expr(node, env))
 
     def advance(self, node, env, seq):
         self.tick()
